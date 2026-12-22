@@ -1095,6 +1095,12 @@
   font-family: var(--font-display);
   font-size: 1.25rem;
   font-weight: 700;
+  display: inline;
+}
+
+.product-card__cart-icon {
+  vertical-align: middle;
+  margin-left: 0.5rem;
 }
 
 .product-card__desc {

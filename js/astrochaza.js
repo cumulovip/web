@@ -40,10 +40,8 @@
       <div class="product-card__body">
         <h3 class="product-card__title">${escapeHTML(product.nombre)}</h3>
         <p class="product-card__price">${escapeHTML(price)}</p>
+        <img class="product-card__cart-icon" src="assets/img/cart-icon.png" alt="Agregar al carrito" data-add-to-cart="${escapeHTML(product.id)}" width="24" height="24">
         <p class="product-card__desc">${escapeHTML(product.descripcion)}</p>
-        <div class="product-card__actions">
-          <button class="btn btn--primary btn--sm btn--block product-card__add" type="button" data-add-to-cart="${escapeHTML(product.id)}">Agregar al carrito</button>
-        </div>
       </div>
     `;
     return card;
@@ -66,7 +64,7 @@
     let whatsappNumber = "573332503218";
     let lastFocused = null;
 
-    const getProduct = (id) => products.find((product) => product.id === id);
+    const getProduct = (id) => products.find((product) => product.id == id);
     const getCartItems = () => [...cart.entries()]
       .map(([id, quantity]) => ({ product: getProduct(id), quantity }))
       .filter((item) => item.product && item.quantity > 0);
