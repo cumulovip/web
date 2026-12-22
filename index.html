@@ -25,7 +25,7 @@
   <meta name="twitter:image" content="https://cumulovip.github.io/web/assets/img/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Ancizar+Sans:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/variables.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
@@ -93,15 +93,15 @@
   <main id="contenido">
     <section class="hero view" id="inicio" data-view data-title="Inicio" aria-labelledby="hero-title">
       <div class="container hero__inner">
-        <div class="hero__logo-wrap" data-reveal>
-          <img class="hero__logo" src="assets/img/logo.png" alt="Logo de Cúmulo Sede Bogotá" width="512" height="512">
-        </div>
-        <span class="eyebrow" data-reveal>Semillero abierto de astronomía</span>
-        <h1 class="hero__title" id="hero-title" data-reveal>Cúmulo Sede Bogotá</h1>
-        <p class="hero__description" data-reveal>Cúmulo es un semillero abierto de astronomía para aficionados ubicado en Bogotá, que colabora y usa espacios del Observatorio Astronómico Nacional de Colombia. Nació el 23 de agosto de 2023 como una iniciativa de varios aficionados y del profesor Santiago Vargas Domínguez, actualmente director del Observatorio Astronómico Nacional de Colombia. Cúmulo está enfocado principalmente en la divulgación de la astronomía, buscando llevarla a nuevos territorios mediante actividades en colegios, universidades, festivales y espacios comunitarios.</p>
-        <div class="hero__actions" data-reveal>
-          <a class="btn btn--yellow" href="https://tiny.cc/cumulobogota" target="_blank" rel="noopener noreferrer">tiny.cc/cumulobogota</a>
-          <a class="btn btn--ghost" href="#portafolio">Explorar actividades</a>
+        <div class="hero__visual" data-reveal>
+          <img class="hero__image" id="heroImage" alt="Imagen astronómica de Cúmulo Sede Bogotá" width="1600" height="1000" loading="eager" fetchpriority="high" decoding="async">
+          <div class="hero__content">
+            <span class="eyebrow">Semillero abierto de astronomía</span>
+            <h1 class="hero__title" id="hero-title">Cúmulo Sede Bogotá</h1>
+            <div class="hero__actions">
+              <a class="btn btn--ghost" href="#portafolio">Explorar actividades</a>
+            </div>
+          </div>
         </div>
         <div class="hero__meta" data-reveal>
           <span class="hero__meta-item">Desde el 23 de agosto de 2023</span>
@@ -246,6 +246,10 @@
           </a>
           <p class="footer-about">Semillero abierto de astronomía para aficionados en Bogotá, que colabora y usa espacios del Observatorio Astronómico Nacional de Colombia. Divulgación, observación y formación para llevar la astronomía a nuevos territorios.</p>
           <div class="footer-links contact-links" data-social-links="contact"></div>
+          <div class="contact-cta">
+            <p>¿Quieres ser parte del semillero? Déjanos tus datos y te contactamos para que te unas a Cúmulo.</p>
+            <a class="btn btn--yellow" href="https://tiny.cc/cumulobogota" target="_blank" rel="noopener noreferrer" data-contact-cta>tiny.cc/cumulobogota</a>
+          </div>
         </div>
         <div class="footer-bottom">
           <span>© <span data-year>2026</span> Cúmulo Sede Bogotá. Todos los derechos reservados.</span>
@@ -260,6 +264,7 @@
   </a>
 
   <script src="js/main.js" defer></script>
+  <script src="js/hero.js" defer></script>
   <script src="js/portfolio.js" defer></script>
   <script src="js/youtube.js" defer></script>
   <script src="js/calendar.js" defer></script>

@@ -181,7 +181,8 @@
       const variant = container.dataset.socialLinks || "contact";
       const compact = variant === "compact";
       const fragment = document.createDocumentFragment();
-      Object.values(CONFIG.links).forEach((link) => {
+      Object.entries(CONFIG.links).forEach(([key, link]) => {
+        if (variant === "contact" && key === "form") return;
         const anchor = document.createElement("a");
         anchor.className = `social-btn social-btn--${variant}`;
         anchor.href = link.url;
@@ -195,6 +196,14 @@
       });
       container.replaceChildren(fragment);
     });
+
+    const formLink = CONFIG.links.form;
+    if (formLink) {
+      document.querySelectorAll("[data-contact-cta]").forEach((anchor) => {
+        anchor.href = formLink.url;
+        anchor.textContent = formLink.label || formLink.short || anchor.textContent;
+      });
+    }
   };
 
   const initNavigation = () => {
