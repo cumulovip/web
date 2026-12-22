@@ -1,0 +1,136 @@
+{
+  "titulo": "Hoja de vida de eventos realizados",
+  "descripcion": "Registro de charlas, talleres, observaciones y encuentros realizados por Cúmulo Sede Bogotá.",
+  "eventos": [
+    {
+      "id": "astrolecturas-2026-06-19",
+      "titulo": "Último día de Astrolecturas",
+      "fecha": "2026-06-19",
+      "categoria": "Astrolecturas",
+      "lugar": "Observatorio Astronómico Nacional, UNAL",
+      "ciudad": "Bogotá",
+      "descripcion": "Cierre del ciclo de lectura y conversación sobre libros de astronomía.",
+      "imagen": "assets/img/eventos/astrolecturas.png"
+    },
+    {
+      "id": "charla-rocas-errantes-2026-06-12",
+      "titulo": "Rocas errantes, ¿una amenaza?",
+      "fecha": "2026-06-12",
+      "categoria": "Charla",
+      "lugar": "Observatorio Astronómico Nacional, UNAL",
+      "ciudad": "Bogotá",
+      "descripcion": "Charla sobre objetos cercanos a la Tierra y el estudio de asteroides.",
+      "imagen": "assets/img/eventos/charla.png"
+    },
+    {
+      "id": "charla-neo-2026-06-05",
+      "titulo": "Los NEO y el cinturón de asteroides",
+      "fecha": "2026-06-05",
+      "categoria": "Charla",
+      "lugar": "Observatorio Astronómico Nacional, UNAL",
+      "ciudad": "Bogotá",
+      "descripcion": "Acercamiento a los objetos próximos a la Tierra y su lugar en el sistema solar.",
+      "imagen": "assets/img/eventos/charla.png"
+    },
+    {
+      "id": "charla-agujeros-negros-2026-05-30",
+      "titulo": "Agujeros negros y expansión cósmica",
+      "fecha": "2026-05-30",
+      "categoria": "Charla",
+      "lugar": "Observatorio Astronómico Nacional, UNAL",
+      "ciudad": "Bogotá",
+      "descripcion": "Charla a cargo de Sebastián Rueda Blanco sobre agujeros negros y cosmología.",
+      "imagen": "assets/img/eventos/charla.png"
+    },
+    {
+      "id": "charla-radiotelescopios-2026-05-16",
+      "titulo": "Fabricando radiotelescopios para estudiar el universo",
+      "fecha": "2026-05-16",
+      "categoria": "Charla",
+      "lugar": "Observatorio Astronómico Nacional, UNAL",
+      "ciudad": "Bogotá",
+      "descripcion": "Charla de Laura Palacino sobre radioastronomía y construcción de instrumentos.",
+      "imagen": "assets/img/eventos/charla.png"
+    },
+    {
+      "id": "charla-ia-universo-2026-05-09",
+      "titulo": "¿Cómo le enseñamos a las máquinas a entender el universo?",
+      "fecha": "2026-05-09",
+      "categoria": "Charla",
+      "lugar": "Observatorio Astronómico Nacional, UNAL",
+      "ciudad": "Bogotá",
+      "descripcion": "Charla de la Dra. Ingrid Vanessa Daza Perilla sobre inteligencia artificial y astronomía.",
+      "imagen": "assets/img/eventos/charla.png"
+    },
+    {
+      "id": "domo-oan-2026-04-27",
+      "titulo": "Nuevo domo planetario OAN",
+      "fecha": "2026-04-27",
+      "categoria": "Domo planetario",
+      "lugar": "Observatorio Astronómico Nacional, UNAL",
+      "ciudad": "Bogotá",
+      "descripcion": "Presentación del domo planetario full-HD 360° con capacidad para 60 personas.",
+      "imagen": "assets/img/eventos/domo.png"
+    },
+    {
+      "id": "festival-villa-de-leyva-2026-02-07",
+      "titulo": "Cielos que conectan: astronomía, territorio y astroturismo",
+      "fecha": "2026-02-07",
+      "categoria": "Festival",
+      "lugar": "29 Festival de Astronomía de Villa de Leyva",
+      "ciudad": "Villa de Leyva, Boyacá",
+      "descripcion": "Participación con la experiencia del semillero en festivales y actividades astronómicas en las regiones.",
+      "imagen": "assets/img/eventos/feria.png"
+    },
+    {
+      "id": "boveda-celeste-2025-12-17",
+      "titulo": "Charla-taller La Bóveda Celeste",
+      "fecha": "2025-12-17",
+      "categoria": "Taller",
+      "lugar": "Domo Planetario, Edificio 413, OAN",
+      "ciudad": "Bogotá",
+      "descripcion": "Charla-taller ilustrativa para aprender a orientarse en el cielo y usar un mapa estelar.",
+      "imagen": "assets/img/eventos/taller.png"
+    },
+    {
+      "id": "taller-luna-2025-10-24",
+      "titulo": "Taller de Luna y lanzamiento de cohetes",
+      "fecha": "2025-10-24",
+      "categoria": "Taller",
+      "lugar": "Observatorio Astronómico Nacional, UNAL",
+      "ciudad": "Bogotá",
+      "descripcion": "Historia y planes de exploración lunar con lanzamiento de pequeños cohetes a puntos específicos.",
+      "imagen": "assets/img/eventos/taller.png"
+    },
+    {
+      "id": "charla-galaxia-activa-2025-09-26",
+      "titulo": "¿Qué es una galaxia activa? ¿Vivimos en una?",
+      "fecha": "2025-09-26",
+      "categoria": "Charla",
+      "lugar": "Observatorio Astronómico Nacional, UNAL",
+      "ciudad": "Bogotá",
+      "descripcion": "Charla de Sebastián Rueda Blanco sobre núcleos galácticos activos.",
+      "imagen": "assets/img/eventos/charla.png"
+    },
+    {
+      "id": "charla-matematicas-2025-09-19",
+      "titulo": "Matemáticas y astronomía",
+      "fecha": "2025-09-19",
+      "categoria": "Charla",
+      "lugar": "Observatorio Astronómico Nacional, UNAL",
+      "ciudad": "Bogotá",
+      "descripcion": "Charla de Camilo Arana sobre la relación entre las matemáticas y la astronomía.",
+      "imagen": "assets/img/eventos/charla.png"
+    },
+    {
+      "id": "observacion-aniversario-2025-08-23",
+      "titulo": "Jornada de observación por telescopios",
+      "fecha": "2025-08-23",
+      "categoria": "Observación",
+      "lugar": "Observatorio Astronómico Nacional, UNAL",
+      "ciudad": "Bogotá",
+      "descripcion": "Observación con telescopios refractores, newtonianos y binoculares avanzados.",
+      "imagen": "assets/img/eventos/observacion.png"
+    }
+  ]
+}

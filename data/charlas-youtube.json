@@ -1,0 +1,112 @@
+{
+  "titulo": "Actividades y charlas",
+  "descripcion": "Charlas, talleres y experiencias de Cúmulo Sede Bogotá. Explora por categorías y revive nuestras actividades en YouTube.",
+  "canalUrl": "https://www.youtube.com/@C%C3%BAmuloBogot%C3%A1",
+  "categorias": ["Todas", "Sistema Solar", "Luna", "Galaxias", "Charlas", "Instrumentos", "Actividades"],
+  "videos": [
+    {
+      "id": "DcIXneID4xg",
+      "titulo": "Un viaje por el Sistema Solar",
+      "categoria": "Sistema Solar",
+      "fecha": "2026-06-22",
+      "descripcion": "Recorrido divulgativo por los planetas y cuerpos del sistema solar.",
+      "tipo": "Short"
+    },
+    {
+      "id": "Z96cStQn5ho",
+      "titulo": "Rocas errantes, ¿una amenaza?",
+      "categoria": "Sistema Solar",
+      "fecha": "2026-06-12",
+      "descripcion": "Una mirada a los asteroides y objetos que se acercan a la Tierra.",
+      "tipo": "Video"
+    },
+    {
+      "id": "kY2u9rqpS7M",
+      "titulo": "Los NEO y el cinturón de asteroides",
+      "categoria": "Sistema Solar",
+      "fecha": "2026-06-05",
+      "descripcion": "Objetos cercanos a la Tierra y su relación con el cinturón de asteroides.",
+      "tipo": "Video"
+    },
+    {
+      "id": "GpCLfoOS4PM",
+      "titulo": "Agujeros negros y expansión cósmica",
+      "categoria": "Charlas",
+      "fecha": "2026-05-30",
+      "descripcion": "Charla de Sebastián Rueda Blanco sobre agujeros negros y la expansión del universo.",
+      "tipo": "Charla"
+    },
+    {
+      "id": "BTxR2z_pYL8",
+      "titulo": "Fabricando radiotelescopios para estudiar el universo",
+      "categoria": "Instrumentos",
+      "fecha": "2026-05-16",
+      "descripcion": "Laura Palacino comparte cómo se construyen radiotelescopios para investigación.",
+      "tipo": "Charla"
+    },
+    {
+      "id": "yyjWxnq33K8",
+      "titulo": "¿Cómo le enseñamos a las máquinas a entender el universo?",
+      "categoria": "Charlas",
+      "fecha": "2026-05-09",
+      "descripcion": "Inteligencia artificial y astronomía con la Dra. Ingrid Vanessa Daza Perilla.",
+      "tipo": "Charla"
+    },
+    {
+      "id": "dvTEa78_C8I",
+      "titulo": "Nuevo domo planetario OAN",
+      "categoria": "Actividades",
+      "fecha": "2026-04-27",
+      "descripcion": "Así fue la presentación de nuestro domo planetario full-HD 360°.",
+      "tipo": "Actividad"
+    },
+    {
+      "id": "Juu7TBFpvCo",
+      "titulo": "¿De qué está compuesta la Luna?",
+      "categoria": "Luna",
+      "fecha": "2025",
+      "descripcion": "Composición y características de nuestro satélite natural.",
+      "tipo": "Divulgación"
+    },
+    {
+      "id": "zu3oiposF8E",
+      "titulo": "¿Por qué siempre vemos la misma cara de la Luna?",
+      "categoria": "Luna",
+      "fecha": "2025",
+      "descripcion": "Rotación sincrónica y curiosidades de la cara visible de la Luna.",
+      "tipo": "Divulgación"
+    },
+    {
+      "id": "cFPWaHuqGu0",
+      "titulo": "Caracterización de las galaxias",
+      "categoria": "Galaxias",
+      "fecha": "2025",
+      "descripcion": "Cómo estudiamos y clasificamos las galaxias.",
+      "tipo": "Charla"
+    },
+    {
+      "id": "qFNDRCTRfd0",
+      "titulo": "¿Qué es una galaxia activa? ¿Vivimos en una?",
+      "categoria": "Galaxias",
+      "fecha": "2025-09-26",
+      "descripcion": "Sebastián Rueda Blanco explica los núcleos activos de galaxias.",
+      "tipo": "Charla"
+    },
+    {
+      "id": "WGwD4E967DY",
+      "titulo": "Matemáticas y astronomía",
+      "categoria": "Charlas",
+      "fecha": "2025-09-19",
+      "descripcion": "Camilo Arana explora los vínculos entre las matemáticas y la astronomía.",
+      "tipo": "Charla"
+    },
+    {
+      "id": "tHkfnXbLfUw",
+      "titulo": "Astronomía al viento",
+      "categoria": "Actividades",
+      "fecha": "2025",
+      "descripcion": "Registro de una de nuestras jornadas de divulgación al aire libre.",
+      "tipo": "Actividad"
+    }
+  ]
+}

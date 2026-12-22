@@ -1,0 +1,67 @@
+{
+  "titulo": "Astrochaza",
+  "descripcion": "Productos, libros y recuerdos astronómicos de Cúmulo. Cada compra apoya nuestras actividades de divulgación.",
+  "whatsapp": "573332503218",
+  "productos": [
+    {
+      "id": "camiseta-cumulo",
+      "nombre": "Camiseta Cúmulo",
+      "categoria": "Indumentaria",
+      "precio": 55000,
+      "moneda": "COP",
+      "imagen": "assets/img/astrochaza/camiseta-cumulo.png",
+      "descripcion": "Camiseta oficial del semillero con el logo de Cúmulo Sede Bogotá.",
+      "etiquetas": ["Algodón", "Logo bordado", "Tallas S a XL"]
+    },
+    {
+      "id": "libreta-celeste",
+      "nombre": "Libreta carta celeste",
+      "categoria": "Papelería",
+      "precio": 28000,
+      "moneda": "COP",
+      "imagen": "assets/img/astrochaza/libreta-celeste.png",
+      "descripcion": "Libreta de notas con diseños de constelaciones y mapas del cielo.",
+      "etiquetas": ["Puntos", "Tapa dura", "A5"]
+    },
+    {
+      "id": "postales-universo",
+      "nombre": "Postales del universo",
+      "categoria": "Papelería",
+      "precio": 12000,
+      "moneda": "COP",
+      "imagen": "assets/img/astrochaza/postales-universo.png",
+      "descripcion": "Set de postales con astrofotografías del universo observado desde Colombia.",
+      "etiquetas": ["Set x6", "Astrofotografía", "Regalo"]
+    },
+    {
+      "id": "libro-divulgacion",
+      "nombre": "Libro de divulgación científica",
+      "categoria": "Libros",
+      "precio": 45000,
+      "moneda": "COP",
+      "imagen": "assets/img/astrochaza/libro-divulgacion.png",
+      "descripcion": "Selección de libros de astronomía y divulgación científica para todas las edades.",
+      "etiquetas": ["Astronomía", "Ciencia", "Todos los públicos"]
+    },
+    {
+      "id": "stickers-astronomia",
+      "nombre": "Kit de stickers astronómicos",
+      "categoria": "Accesorios",
+      "precio": 15000,
+      "moneda": "COP",
+      "imagen": "assets/img/astrochaza/stickers-astronomia.png",
+      "descripcion": "Stickers resistentes al agua con planetas, estrellas y el logo de Cúmulo.",
+      "etiquetas": ["Vinilo", "Resistentes al agua", "Set x10"]
+    },
+    {
+      "id": "cartas-celestes",
+      "nombre": "Cartas celestes de bolsillo",
+      "categoria": "Astronomía",
+      "precio": 8000,
+      "moneda": "COP",
+      "imagen": "assets/img/astrochaza/cartas-celestes.png",
+      "descripcion": "Cartas celestes impresas para orientarte en el cielo desde cualquier ciudad.",
+      "etiquetas": ["Impresión profesional", "Portátil", "Edición Bogotá"]
+    }
+  ]
+}
