@@ -1,0 +1,56 @@
+{
+  "titulo": "Publicaciones eSPECTRA",
+  "descripcion": "Participaciones y publicaciones de Cúmulo Sede Bogotá en la Revista eSPECTRA del Observatorio Astronómico Nacional de Colombia.",
+  "sitio": "https://espectra.astronomiaoan.co/",
+  "ediciones": [
+    {
+      "id": "vol4-num2-2026",
+      "titulo": "Volumen 4, Número 2 (2026)",
+      "anio": 2026,
+      "url": "https://espectra.astronomiaoan.co/index-vol4num2.html",
+      "descripcion": "Incluye la reseña «Huellas de Colombia en el Sistema Solar», por Laura Daniela Jiménez Prada, miembro de Cúmulo."
+    },
+    {
+      "id": "vol4-num1-2026",
+      "titulo": "Volumen 4, Número 1 (2026)",
+      "anio": 2026,
+      "url": "https://espectra.astronomiaoan.co/revista-espectra-ediciones.html",
+      "descripcion": "Nueva edición de la Revista eSPECTRA dedicada a la investigación en astronomía, astrofísica y ciencias afines."
+    },
+    {
+      "id": "vol3-num2-2025",
+      "titulo": "Volumen 3, Número 2 (2025)",
+      "anio": 2025,
+      "url": "https://espectra.astronomiaoan.co/revista-espectra-ediciones.html",
+      "descripcion": "Artículos de investigación y contenidos de divulgación astronómica."
+    },
+    {
+      "id": "vol3-num1-2025",
+      "titulo": "Volumen 3, Número 1 (2025)",
+      "anio": 2025,
+      "url": "https://espectra.astronomiaoan.co/revista-espectra-ediciones.html",
+      "descripcion": "Edición de la Revista eSPECTRA con trabajos de investigación y reseñas."
+    },
+    {
+      "id": "vol2-num2-2024",
+      "titulo": "Volumen 2, Número 2 (2024)",
+      "anio": 2024,
+      "url": "https://espectra.astronomiaoan.co/revista-espectra-ediciones.html",
+      "descripcion": "Edición de la Revista eSPECTRA con artículos y notas de astronomía."
+    },
+    {
+      "id": "vol2-num1-2024",
+      "titulo": "Volumen 2, Número 1 (2024)",
+      "anio": 2024,
+      "url": "https://espectra.astronomiaoan.co/revista-espectra-ediciones.html",
+      "descripcion": "Edición de la Revista eSPECTRA con investigaciones y contenidos de divulgación."
+    },
+    {
+      "id": "vol1-num1-2023",
+      "titulo": "Volumen 1, Número 1 (2023)",
+      "anio": 2023,
+      "url": "https://espectra.astronomiaoan.co/index-vol1num1.html",
+      "descripcion": "Número inaugural de la Revista eSPECTRA, con artículos de investigación y divulgación."
+    }
+  ]
+}

@@ -1,69 +1,7 @@
 {
-  "nombre": "Cúmulo Sede Bogotá",
-  "titulo": "Semillero estudiantil de astronomía y divulgación científica",
-  "resumen": "Cúmulo es un semillero estudiantil de astronomía o grupo de aficionados a la astronomía ubicado en Bogotá, con sede en el Observatorio Astronómico Nacional en la Universidad Nacional de Colombia. Nació el 23 de agosto de 2023 como una iniciativa de varios estudiantes y del profesor Santiago Vargas Domínguez, actualmente director del Observatorio Astronómico Nacional de Colombia. Cúmulo es un semillero enfocado principalmente en la divulgación de la astronomía, que trata de llevar la astronomía a nuevos territorios, de hacer actividades en colegios, universidades, etcétera.",
+  "titulo": "Hoja de vida",
+  "descripcion": "Eventos y actividades de Cúmulo Sede Bogotá registrados en la hoja de vida. Cada tarjeta abre una página de detalle con espacio editable para ampliar la información y agregar más fotografías.",
   "canvaUrl": "https://canva.link/39stqt8iw43altp",
-  "datos": [
-    { "etiqueta": "Nombre", "valor": "Cúmulo Sede Bogotá" },
-    { "etiqueta": "Naturaleza", "valor": "Semillero estudiantil de astronomía" },
-    { "etiqueta": "Fundación", "valor": "23 de agosto de 2023" },
-    { "etiqueta": "Sede", "valor": "Observatorio Astronómico Nacional, Universidad Nacional de Colombia, Bogotá" },
-    { "etiqueta": "Director", "valor": "Prof. Santiago Vargas Domínguez" },
-    { "etiqueta": "Enfoque", "valor": "Divulgación de la astronomía y apropiación social del conocimiento" }
-  ],
-  "secciones": [
-    {
-      "id": "perfil",
-      "titulo": "Perfil",
-      "tipo": "texto",
-      "contenido": "Somos un espacio abierto a estudiantes y aficionados que disfrutan aprender y compartir astronomía. Diseñamos experiencias de divulgación para colegios, universidades, festivales y comunidades, combinando observación, charlas, talleres y herramientas interactivas."
-    },
-    {
-      "id": "lineas",
-      "titulo": "Líneas de trabajo",
-      "tipo": "lista",
-      "items": [
-        "Observación astronómica con telescopios y equipos portátiles",
-        "Charlas y talleres de divulgación para distintos públicos",
-        "Formación en manejo de instrumentos y cartas celestes",
-        "Astrofotografía y exposición de imágenes del universo desde Colombia",
-        "Domo planetario y experiencias inmersivas full-HD 360°"
-      ]
-    },
-    {
-      "id": "programas",
-      "titulo": "Programas y actividades",
-      "tipo": "lista",
-      "items": [
-        "Observación por telescopios en el Observatorio Astronómico Nacional",
-        "Charlas de astronomía y ciclo de astrolecturas",
-        "Talleres de Stellarium, Luna y carta celeste",
-        "Salidas a colegios y territorios fuera de Bogotá",
-        "Participación en festivales de astronomía y ferias de ciencia",
-        "Astrochaza: productos y libros de divulgación científica"
-      ]
-    },
-    {
-      "id": "trayectoria",
-      "titulo": "Trayectoria",
-      "tipo": "linea-tiempo",
-      "items": [
-        { "fecha": "23 de agosto de 2023", "titulo": "Nacimiento de Cúmulo", "descripcion": "Inicia como una iniciativa de estudiantes y del profesor Santiago Vargas Domínguez en la Universidad Nacional de Colombia." },
-        { "fecha": "2023 - 2024", "titulo": "Primeras jornadas de divulgación", "descripcion": "Observaciones, talleres y charlas en el Observatorio Astronómico Nacional y en instituciones educativas." },
-        { "fecha": "2024 - 2025", "titulo": "Expansión territorial", "descripcion": "Actividades en colegios, universidades y festivales dentro y fuera de Bogotá." },
-        { "fecha": "2026", "titulo": "Domo planetario y nuevos formatos", "descripcion": "Incorporación del domo planetario full-HD 360° y consolidación de la programación semanal." }
-      ]
-    },
-    {
-      "id": "contacto",
-      "titulo": "Contacto",
-      "tipo": "enlaces",
-      "items": [
-        { "etiqueta": "Formulario de interés", "url": "https://tiny.cc/cumulobogota" },
-        { "etiqueta": "WhatsApp Business", "url": "https://wa.me/573332503218" },
-        { "etiqueta": "Instagram", "url": "https://instagram.com/cumulobogota" },
-        { "etiqueta": "YouTube", "url": "https://www.youtube.com/@C%C3%BAmuloBogot%C3%A1" }
-      ]
-    }
-  ]
+  "eventos": "data/eventos-realizados.json",
+  "espectra": "data/espectra.json"
 }

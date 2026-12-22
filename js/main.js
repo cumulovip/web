@@ -56,13 +56,21 @@
       hojaDeVida: "data/hoja-de-vida.json",
       eventos: "data/eventos-realizados.json",
       charlas: "data/charlas-youtube.json",
-      astrochaza: "data/astrochaza.json"
+      astrochaza: "data/astrochaza.json",
+      espectra: "data/espectra.json"
+    },
+    youtube: {
+      channelId: "UCJqcsfZ0hc9-4fkVA_ezvQQ",
+      feedUrl: "https://www.youtube.com/feeds/videos.xml?channel_id=UCJqcsfZ0hc9-4fkVA_ezvQQ",
+      feedProxyUrl: "https://api.allorigins.win/raw?url={url}",
+      feedFallbackUrl: "https://api.rss2json.com/v1/api.json?rss_url={url}",
+      maxVideos: 0
     }
   };
 
   const icons = {
     link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
-    whatsapp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
+    whatsapp: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>',
     instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>',
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><path d="M20 4L4 20"/></svg>',
     threads: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/></svg>',
@@ -170,7 +178,7 @@
 
   const renderSocialLinks = () => {
     document.querySelectorAll("[data-social-links]").forEach((container) => {
-      const variant = container.dataset.socialLinks || "footer";
+      const variant = container.dataset.socialLinks || "contact";
       const compact = variant === "compact";
       const fragment = document.createDocumentFragment();
       Object.values(CONFIG.links).forEach((link) => {
@@ -193,73 +201,129 @@
     const header = document.getElementById("siteHeader");
     const toggle = document.getElementById("navToggle");
     const menu = document.getElementById("navMenu");
-    if (!header || !toggle || !menu) return;
+    const navLinks = Array.from(document.querySelectorAll(".nav-link"));
+    const views = Array.from(document.querySelectorAll("[data-view]"));
 
     const closeMenu = () => {
+      if (!header || !toggle) return;
       header.classList.remove("is-open");
       toggle.setAttribute("aria-expanded", "false");
       toggle.setAttribute("aria-label", "Abrir menú de navegación");
     };
 
-    toggle.addEventListener("click", () => {
-      const isOpen = header.classList.toggle("is-open");
-      toggle.setAttribute("aria-expanded", String(isOpen));
-      toggle.setAttribute("aria-label", isOpen ? "Cerrar menú de navegación" : "Abrir menú de navegación");
-    });
+    if (header && toggle && menu) {
+      toggle.addEventListener("click", () => {
+        const isOpen = header.classList.toggle("is-open");
+        toggle.setAttribute("aria-expanded", String(isOpen));
+        toggle.setAttribute("aria-label", isOpen ? "Cerrar menú de navegación" : "Abrir menú de navegación");
+      });
 
-    menu.querySelectorAll("a").forEach((link) => link.addEventListener("click", closeMenu));
+      menu.querySelectorAll("a").forEach((link) => link.addEventListener("click", closeMenu));
 
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && header.classList.contains("is-open")) {
-        closeMenu();
-        toggle.focus();
-      }
-    });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && header.classList.contains("is-open")) {
+          closeMenu();
+          toggle.focus();
+        }
+      });
 
-    document.addEventListener("click", (event) => {
-      if (!header.classList.contains("is-open")) return;
-      if (!header.contains(event.target)) closeMenu();
-    });
+      document.addEventListener("click", (event) => {
+        if (!header.classList.contains("is-open")) return;
+        if (!header.contains(event.target)) closeMenu();
+      });
 
-    window.addEventListener("resize", () => {
-      if (window.innerWidth > 980) closeMenu();
-    });
-
-    const navLinks = Array.from(document.querySelectorAll(".nav-link"));
-    const sections = navLinks
-      .map((link) => document.querySelector(link.getAttribute("href")))
-      .filter(Boolean);
+      window.addEventListener("resize", () => {
+        if (window.innerWidth > 980) closeMenu();
+      });
+    }
 
     let ticking = false;
-    const updateOnScroll = () => {
-      header.classList.toggle("is-scrolled", window.scrollY > 8);
-      const offset = header.offsetHeight + 130;
-      let current = sections[0];
-      sections.forEach((section) => {
-        if (section.offsetTop <= window.scrollY + offset) current = section;
-      });
-      if (current) {
-        navLinks.forEach((link) => {
-          const active = link.getAttribute("href") === `#${current.id}`;
-          link.classList.toggle("is-active", active);
-          if (active) {
-            link.setAttribute("aria-current", "true");
-          } else {
-            link.removeAttribute("aria-current");
-          }
-        });
-      }
+    const updateHeader = () => {
+      if (header) header.classList.toggle("is-scrolled", window.scrollY > 8);
       ticking = false;
     };
 
     window.addEventListener("scroll", () => {
       if (!ticking) {
         ticking = true;
-        window.requestAnimationFrame(updateOnScroll);
+        window.requestAnimationFrame(updateHeader);
       }
     }, { passive: true });
 
-    updateOnScroll();
+    updateHeader();
+
+    if (!views.length) return;
+
+    const defaultView = views[0];
+    const defaultTitle = "Cúmulo Sede Bogotá | Semillero abierto de astronomía";
+    let currentId = defaultView.id;
+
+    const getHashId = () => {
+      try {
+        return decodeURIComponent(window.location.hash.replace(/^#/, ""));
+      } catch (error) {
+        return window.location.hash.replace(/^#/, "");
+      }
+    };
+
+    const showView = (id, { updateHash = false, scroll = true } = {}) => {
+      const target = views.find((view) => view.id === id) || defaultView;
+      if (!target) return;
+      currentId = target.id;
+      views.forEach((view) => {
+        const active = view === target;
+        view.hidden = !active;
+        view.classList.toggle("is-active", active);
+      });
+      navLinks.forEach((link) => {
+        const active = link.getAttribute("href") === `#${target.id}`;
+        link.classList.toggle("is-active", active);
+        if (active) {
+          link.setAttribute("aria-current", "true");
+        } else {
+          link.removeAttribute("aria-current");
+        }
+      });
+      document.title = target.id === defaultView.id
+        ? defaultTitle
+        : `${target.dataset.title || "Cúmulo Sede Bogotá"} | Cúmulo Sede Bogotá`;
+      if (updateHash && window.location.hash !== `#${target.id}`) {
+        if (window.history && typeof window.history.pushState === "function") {
+          window.history.pushState(null, "", `#${target.id}`);
+        } else {
+          window.location.hash = target.id;
+        }
+      }
+      closeMenu();
+      if (scroll) window.scrollTo({ top: 0, behavior: "auto" });
+      observeReveals(target);
+    };
+
+    const handleLocation = () => {
+      const id = getHashId();
+      if (views.some((view) => view.id === id)) {
+        showView(id, { updateHash: false, scroll: true });
+      }
+    };
+
+    navLinks.forEach((link) => {
+      link.addEventListener("click", (event) => {
+        const href = link.getAttribute("href") || "";
+        if (!href.startsWith("#")) return;
+        event.preventDefault();
+        const id = href.slice(1);
+        showView(id, { updateHash: id !== currentId, scroll: true });
+      });
+    });
+
+    window.addEventListener("hashchange", handleLocation);
+    window.addEventListener("popstate", handleLocation);
+
+    const initialId = getHashId();
+    showView(views.some((view) => view.id === initialId) ? initialId : defaultView.id, {
+      updateHash: false,
+      scroll: false
+    });
   };
 
   const initYear = () => {

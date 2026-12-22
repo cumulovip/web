@@ -12,21 +12,29 @@
   } = window.Cumulo;
 
   const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-  const CV_STORAGE_KEY = "cumulo-hoja-de-vida";
+  const FALLBACK_EVENT_IMAGE = "assets/img/eventos/charla.png";
 
   const formatEventDate = (iso) => {
     const parts = String(iso || "").split("-");
-    if (parts.length !== 3) return iso || "";
-    const year = Number(parts[0]);
-    const month = Number(parts[1]);
-    const day = Number(parts[2]);
-    if (!year || !month || !day) return iso;
-    return `${day} ${MONTHS[month - 1] || ""} ${year}`;
+    if (parts.length === 3) {
+      const year = Number(parts[0]);
+      const month = Number(parts[1]);
+      const day = Number(parts[2]);
+      if (year && month && day) {
+        return `${day} ${MONTHS[month - 1] || ""} ${year}`;
+      }
+    }
+    return iso || "";
   };
 
   const isActivitiesData = (data) => Boolean(
     data && Array.isArray(data.actividades) && data.actividades.length > 0 &&
     data.actividades.every((item) => item && item.id && item.titulo && item.descripcion && item.imagen)
+  );
+
+  const isEventsData = (data) => Boolean(
+    data && Array.isArray(data.eventos) && data.eventos.length > 0 &&
+    data.eventos.every((item) => item && item.id && item.titulo && item.fecha && item.categoria)
   );
 
   const createActivityCard = (activity, index) => {
@@ -84,192 +92,121 @@
     }
   };
 
-  const isCVData = (data) => Boolean(
-    data && typeof data === "object" &&
-    typeof data.nombre === "string" && data.nombre.trim() &&
-    Array.isArray(data.secciones) && data.secciones.length > 0
-  );
-
-  const renderCVSection = (section) => {
-    const title = `<h4 class="cv-section__title">${escapeHTML(section.titulo || "")}</h4>`;
-    if (section.tipo === "texto") {
-      return `<section class="cv-section">${title}<p class="cv-section__text">${escapeHTML(section.contenido || "")}</p></section>`;
-    }
-    if (section.tipo === "lista") {
-      const items = (section.items || []).map((item) => `<li>${escapeHTML(item)}</li>`).join("");
-      return `<section class="cv-section">${title}<ul class="cv-list">${items}</ul></section>`;
-    }
-    if (section.tipo === "linea-tiempo") {
-      const items = (section.items || []).map((item) => `
-        <div class="cv-timeline__item">
-          <span class="cv-timeline__date">${escapeHTML(item.fecha || "")}</span>
-          <h5 class="cv-timeline__title">${escapeHTML(item.titulo || "")}</h5>
-          <p class="cv-timeline__desc">${escapeHTML(item.descripcion || "")}</p>
-        </div>
-      `).join("");
-      return `<section class="cv-section">${title}<div class="cv-timeline">${items}</div></section>`;
-    }
-    if (section.tipo === "enlaces") {
-      const items = (section.items || []).map((item) => `
-        <a class="btn btn--ghost btn--sm" href="${escapeHTML(item.url || "#")}" target="_blank" rel="noopener noreferrer">${escapeHTML(item.etiqueta || item.url || "")}</a>
-      `).join("");
-      return `<section class="cv-section">${title}<div class="cv-links">${items}</div></section>`;
-    }
-    return `<section class="cv-section">${title}<p class="cv-section__text">${escapeHTML(JSON.stringify(section))}</p></section>`;
-  };
-
-  const renderCV = (data) => {
-    const preview = document.getElementById("cvPreview");
-    const canvaLinks = document.querySelectorAll("[data-cv-canva]");
-    if (!preview) return;
-    canvaLinks.forEach((link) => {
-      if (data.canvaUrl) link.href = data.canvaUrl;
-    });
-    const facts = (data.datos || []).map((item) => `
-      <div class="cv-data__item">
-        <dt>${escapeHTML(item.etiqueta || "")}</dt>
-        <dd>${escapeHTML(item.valor || "")}</dd>
+  const createEventCard = (event, index) => {
+    const card = document.createElement("article");
+    card.className = "event-card";
+    card.dataset.reveal = "";
+    card.style.transitionDelay = `${Math.min(index, 5) * 45}ms`;
+    const dateText = event.fechaTexto || formatEventDate(event.fecha);
+    const place = [event.lugar, event.ciudad].filter(Boolean).join(" · ");
+    const detailUrl = `evento.html?id=${encodeURIComponent(event.id)}`;
+    card.innerHTML = `
+      <div class="event-card__media">
+        <img src="${escapeHTML(event.imagen || FALLBACK_EVENT_IMAGE)}" alt="${escapeHTML(event.titulo)}" loading="lazy" width="1200" height="800" onerror="this.onerror=null;this.src='${FALLBACK_EVENT_IMAGE}';">
       </div>
-    `).join("");
-    const sections = (data.secciones || []).map(renderCVSection).join("");
-    preview.innerHTML = `
-      <header class="cv-preview__header">
-        <img src="assets/img/logo.png" alt="Logo de Cúmulo Sede Bogotá" width="72" height="72">
-        <div>
-          <h3 class="cv-preview__name">${escapeHTML(data.nombre)}</h3>
-          <p class="cv-preview__role">${escapeHTML(data.titulo || "")}</p>
+      <div class="event-card__body">
+        <span class="event-card__date">${escapeHTML(dateText)} · ${escapeHTML(event.categoria)}</span>
+        <h3 class="event-card__title">${escapeHTML(event.titulo)}</h3>
+        ${place ? `<p class="event-card__place">${escapeHTML(place)}</p>` : ""}
+        ${event.descripcion ? `<p class="event-card__desc">${escapeHTML(event.descripcion)}</p>` : ""}
+        <div class="event-card__actions">
+          <a class="btn btn--ghost btn--sm" href="${detailUrl}">Ver más</a>
         </div>
-      </header>
-      <p class="cv-preview__summary">${escapeHTML(data.resumen || "")}</p>
-      ${facts ? `<dl class="cv-data">${facts}</dl>` : ""}
-      ${sections}
+      </div>
     `;
-    observeReveals(preview);
+    return card;
   };
 
-  const initCV = () => {
-    const preview = document.getElementById("cvPreview");
-    if (!preview) return;
-    const editor = document.getElementById("cvEditor");
-    const toggle = document.getElementById("cvEditToggle");
-    const input = document.getElementById("cvEditorInput");
-    const applyButton = document.getElementById("cvApply");
-    const resetButton = document.getElementById("cvReset");
-    const downloadButton = document.getElementById("cvDownload");
-    const status = document.getElementById("cvEditorStatus");
-    let baseData = null;
-    let currentData = null;
-
-    const setStatus = (message, type = "") => {
-      if (!status) return;
-      status.textContent = message;
-      status.className = `cv-editor__status${type ? ` is-${type}` : ""}`;
-    };
-
-    const load = async () => {
-      preview.innerHTML = '<div class="state-box"><span class="spinner" aria-hidden="true"></span><span>Cargando hoja de vida…</span></div>';
-      try {
-        baseData = await fetchJSON(CONFIG.data.hojaDeVida, isCVData);
-        let data = baseData;
-        let fromStorage = false;
-        try {
-          const stored = window.localStorage.getItem(CV_STORAGE_KEY);
-          if (stored) {
-            const parsed = JSON.parse(stored);
-            if (isCVData(parsed)) {
-              data = parsed;
-              fromStorage = true;
-            }
-          }
-        } catch (storageError) {
-          fromStorage = false;
-        }
-        currentData = data;
-        renderCV(data);
-        if (input) input.value = JSON.stringify(data, null, 2);
-        setStatus(fromStorage ? "Mostrando una versión editada guardada en este navegador." : "");
-      } catch (error) {
-        renderState(preview, {
-          type: "error",
-          title: "No se pudo cargar la hoja de vida",
-          message: error.message,
-          actionLabel: "Reintentar",
-          onAction: load
+  const loadCV = async () => {
+    const grid = document.getElementById("cvEventsGrid");
+    if (!grid) return;
+    grid.setAttribute("aria-busy", "true");
+    renderSkeletons(grid, 4);
+    try {
+      const [cv, eventsData] = await Promise.all([
+        fetchJSON(CONFIG.data.hojaDeVida, (data) => Boolean(data && typeof data === "object" && !Array.isArray(data))),
+        fetchJSON(CONFIG.data.eventos, isEventsData)
+      ]);
+      const lead = document.getElementById("cvLead");
+      if (lead && cv.descripcion) lead.textContent = cv.descripcion;
+      document.querySelectorAll("[data-cv-canva]").forEach((link) => {
+        if (cv.canvaUrl) link.href = cv.canvaUrl;
+      });
+      const events = eventsData.eventos
+        .filter((event) => event.enHojaDeVida !== false)
+        .slice()
+        .sort((a, b) => {
+          const orderA = Number(a.orden) || 0;
+          const orderB = Number(b.orden) || 0;
+          return orderA - orderB || String(a.fecha).localeCompare(String(b.fecha));
         });
-      }
-    };
-
-    if (toggle && editor) {
-      toggle.addEventListener("click", () => {
-        const isHidden = editor.classList.toggle("is-hidden");
-        toggle.setAttribute("aria-expanded", String(!isHidden));
-        toggle.textContent = isHidden ? "Editar estructura" : "Cerrar editor";
-        if (!isHidden && input) input.focus();
+      const fragment = document.createDocumentFragment();
+      events.forEach((event, index) => fragment.appendChild(createEventCard(event, index)));
+      grid.replaceChildren(fragment);
+      grid.setAttribute("aria-busy", "false");
+      observeReveals(grid);
+    } catch (error) {
+      grid.setAttribute("aria-busy", "false");
+      renderState(grid, {
+        type: "error",
+        title: "No se pudo cargar la hoja de vida",
+        message: error.message,
+        actionLabel: "Reintentar",
+        onAction: loadCV
       });
     }
-
-    if (applyButton && input) {
-      applyButton.addEventListener("click", () => {
-        try {
-          const parsed = JSON.parse(input.value);
-          if (!isCVData(parsed)) {
-            throw new Error("La estructura debe incluir nombre y al menos una sección.");
-          }
-          currentData = parsed;
-          try {
-            window.localStorage.setItem(CV_STORAGE_KEY, JSON.stringify(parsed));
-          } catch (storageError) {
-            setStatus("Cambios aplicados, pero no se pudieron guardar en este navegador.", "error");
-            renderCV(parsed);
-            return;
-          }
-          renderCV(parsed);
-          setStatus("Cambios aplicados y guardados en este navegador.", "success");
-        } catch (error) {
-          setStatus(error instanceof SyntaxError ? "El JSON tiene un error de sintaxis. Revísalo e intenta de nuevo." : error.message, "error");
-        }
-      });
-    }
-
-    if (resetButton) {
-      resetButton.addEventListener("click", () => {
-        try {
-          window.localStorage.removeItem(CV_STORAGE_KEY);
-        } catch (storageError) {
-          setStatus("No se pudo limpiar el almacenamiento local.", "error");
-        }
-        if (baseData) {
-          currentData = baseData;
-          renderCV(baseData);
-          if (input) input.value = JSON.stringify(baseData, null, 2);
-          setStatus("Contenido restaurado desde data/hoja-de-vida.json.", "success");
-        }
-      });
-    }
-
-    if (downloadButton) {
-      downloadButton.addEventListener("click", () => {
-        if (!currentData) return;
-        const blob = new Blob([JSON.stringify(currentData, null, 2)], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "hoja-de-vida-cumulo.json";
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(url);
-        setStatus("Archivo JSON descargado.", "success");
-      });
-    }
-
-    load();
   };
 
-  const isEventsData = (data) => Boolean(
-    data && Array.isArray(data.eventos) &&
-    data.eventos.every((item) => item && item.id && item.titulo && item.fecha && item.categoria)
+  const isEspectraData = (data) => Boolean(
+    data && Array.isArray(data.ediciones) && data.ediciones.length > 0 &&
+    data.ediciones.every((item) => item && item.id && item.titulo && item.url)
   );
+
+  const loadEspectra = async () => {
+    const grid = document.getElementById("espectraGrid");
+    if (!grid) return;
+    grid.setAttribute("aria-busy", "true");
+    renderSkeletons(grid, 3);
+    try {
+      const data = await fetchJSON(CONFIG.data.espectra, isEspectraData);
+      const lead = document.getElementById("espectraLead");
+      if (lead && data.descripcion) lead.textContent = data.descripcion;
+      document.querySelectorAll("[data-espectra-site]").forEach((link) => {
+        if (data.sitio) link.href = data.sitio;
+      });
+      const fragment = document.createDocumentFragment();
+      data.ediciones.forEach((edition, index) => {
+        const card = document.createElement("article");
+        card.className = "espectra-card";
+        card.dataset.reveal = "";
+        card.style.transitionDelay = `${Math.min(index, 5) * 50}ms`;
+        card.innerHTML = `
+          <div class="espectra-card__head">
+            <span class="badge badge--purple">${escapeHTML(edition.anio || "")}</span>
+            <span class="espectra-card__index">${String(index + 1).padStart(2, "0")}</span>
+          </div>
+          <h3 class="espectra-card__title">${escapeHTML(edition.titulo)}</h3>
+          ${edition.descripcion ? `<p class="espectra-card__desc">${escapeHTML(edition.descripcion)}</p>` : ""}
+          <div class="espectra-card__actions">
+            <a class="btn btn--ghost btn--sm" href="${escapeHTML(edition.url)}" target="_blank" rel="noopener noreferrer">Ver publicación</a>
+          </div>
+        `;
+        fragment.appendChild(card);
+      });
+      grid.replaceChildren(fragment);
+      grid.setAttribute("aria-busy", "false");
+      observeReveals(grid);
+    } catch (error) {
+      grid.setAttribute("aria-busy", "false");
+      renderState(grid, {
+        type: "error",
+        title: "No se pudieron cargar las publicaciones eSPECTRA",
+        message: error.message,
+        actionLabel: "Reintentar",
+        onAction: loadEspectra
+      });
+    }
+  };
 
   const initEvents = () => {
     const grid = document.getElementById("eventsGrid");
@@ -306,25 +243,6 @@
       const years = [...new Set(events.map((event) => String(event.fecha).slice(0, 4)))].sort((a, b) => b.localeCompare(a));
       yearSelect.innerHTML = `<option value="Todos">Todos los años</option>${years.map((year) => `<option value="${escapeHTML(year)}">${escapeHTML(year)}</option>`).join("")}`;
       yearSelect.value = activeYear;
-    };
-
-    const createEventCard = (event, index) => {
-      const card = document.createElement("article");
-      card.className = "event-card";
-      card.dataset.reveal = "";
-      card.style.transitionDelay = `${Math.min(index, 5) * 50}ms`;
-      card.innerHTML = `
-        <div class="event-card__media">
-          <img src="${escapeHTML(event.imagen || "assets/img/eventos/charla.png")}" alt="${escapeHTML(event.titulo)}" loading="lazy" width="1200" height="800">
-        </div>
-        <div class="event-card__body">
-          <span class="event-card__date">${escapeHTML(formatEventDate(event.fecha))} · ${escapeHTML(event.categoria)}</span>
-          <h3 class="event-card__title">${escapeHTML(event.titulo)}</h3>
-          <p class="event-card__place">${escapeHTML([event.lugar, event.ciudad].filter(Boolean).join(" · "))}</p>
-          <p class="event-card__desc">${escapeHTML(event.descripcion || "")}</p>
-        </div>
-      `;
-      return card;
     };
 
     const renderEvents = () => {
@@ -382,6 +300,7 @@
   };
 
   loadActivities();
-  initCV();
+  loadCV();
+  loadEspectra();
   initEvents();
 })();

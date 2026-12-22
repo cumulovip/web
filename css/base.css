@@ -232,7 +232,8 @@ ol {
   top: 1rem;
 }
 
-.is-hidden {
+.is-hidden,
+.view[hidden] {
   display: none !important;
 }
 
