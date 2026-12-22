@@ -1759,6 +1759,10 @@ body.cart-open {
 
   .hero__visual {
     min-height: clamp(380px, 62vh, 560px);
+    border: none;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
   }
 
   .hero__content {

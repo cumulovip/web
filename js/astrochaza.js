@@ -4,8 +4,8 @@
   const { CONFIG, fetchJSON, escapeHTML, renderState, renderSkeletons, observeReveals } = window.Cumulo;
 
   const isAstrochazaData = (data) => Boolean(
-    data && Array.isArray(data.productos) && data.productos.length > 0 &&
-    data.productos.every((product) => (
+    data && Array.isArray(data.Astrochaza) && data.Astrochaza.length > 0 &&
+    data.Astrochaza.every((product) => (
       product &&
       product.id &&
       product.nombre &&
@@ -96,7 +96,7 @@
       if (cartToggle) cartToggle.classList.toggle("has-items", count > 0);
 
       if (!items.length) {
-        cartItems.innerHTML = '<p class="cart-panel__empty">Tu carrito está vacío. Agrega productos de Astrochaza para armar tu pedido.</p>';
+        cartItems.innerHTML = '<p class="cart-panel__empty">Tu carrito está vacío. Agrega Astrochaza de Astrochaza para armar tu pedido.</p>';
         if (cartTotal) cartTotal.textContent = formatPrice(0, "COP");
         if (buyButton) {
           buyButton.classList.add("is-disabled");
@@ -204,7 +204,7 @@
         const lead = document.getElementById("astrochazaLead");
         if (lead && data.descripcion) lead.textContent = data.descripcion;
         whatsappNumber = data.whatsapp || "573332503218";
-        products = data.productos;
+        products = data.Astrochaza;
         const fragment = document.createDocumentFragment();
         products.forEach((product, index) => fragment.appendChild(createProductCard(product, index)));
         grid.replaceChildren(fragment);
