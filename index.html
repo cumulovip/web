@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Cúmulo Sede Bogotá | Semillero abierto de astronomía</title>
-  <meta name="description" content="Cúmulo Sede Bogotá es un semillero abierto de astronomía para aficionados, con sede en Bogotá y colaborador del Observatorio Astronómico Nacional de Colombia. Descubre nuestro portafolio, hoja de vida, eventos, calendario, actividades y charlas, Astrochaza y contacto.">
+  <meta name="description" content="Cúmulo Sede Bogotá es un semillero abierto de astronomía para aficionados, con sede en Bogotá y colaborador del Observatorio Astronómico Nacional de Colombia. Descubre nuestro portafolio de servicios, hoja de vida, calendario, actividades y charlas, Astrochaza y contacto.">
   <meta name="keywords" content="Cúmulo Sede Bogotá, astronomía Bogotá, semillero abierto de astronomía, Observatorio Astronómico Nacional, divulgación científica, talleres de astronomía, domo planetario, Astrochaza, charlas de astronomía">
   <meta name="author" content="Cúmulo Sede Bogotá">
   <meta name="robots" content="index, follow">
@@ -58,16 +58,15 @@
 <body>
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
   <noscript>
-    <p class="noscript">Activa JavaScript para cargar el portafolio, la hoja de vida, el calendario, las actividades y charlas, y Astrochaza.</p>
+    <p class="noscript">Activa JavaScript para cargar el portafolio de servicios, la hoja de vida, el calendario, las actividades y charlas, y Astrochaza.</p>
   </noscript>
 
   <header class="site-header" id="siteHeader">
     <nav class="navbar container" aria-label="Navegación principal">
-      <a class="brand" href="#inicio" aria-label="Cúmulo Sede Bogotá, ir al inicio">
-        <img src="assets/img/logo.png" alt="Logo de Cúmulo Sede Bogotá" width="46" height="46">
+      <a class="brand" href="#inicio" aria-label="Cúmulo, semillero de astronomía, ir al inicio">
+        <img src="assets/img/logo.png" alt="Logo de Cúmulo" width="56" height="56">
         <span class="brand__text">
-          <strong>Cúmulo</strong>
-          <small>Sede Bogotá</small>
+          <strong>Cúmulo, semillero de astronomía</strong>
         </span>
       </a>
       <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="navMenu" aria-label="Abrir menú de navegación">
@@ -77,10 +76,8 @@
       </button>
       <div class="nav-menu" id="navMenu">
         <ul class="nav-links">
-          <li><a class="nav-link is-active" href="#inicio" aria-current="true">Inicio</a></li>
-          <li><a class="nav-link" href="#portafolio">Portafolio</a></li>
+          <li><a class="nav-link" href="#portafolio">Portafolio de servicios</a></li>
           <li><a class="nav-link" href="#hoja-de-vida">Hoja de vida</a></li>
-          <li><a class="nav-link" href="#eventos">Eventos</a></li>
           <li><a class="nav-link" href="#calendario">Calendario</a></li>
           <li><a class="nav-link" href="#charlas">Actividades y charlas</a></li>
           <li><a class="nav-link" href="#astrochaza">Astrochaza</a></li>
@@ -111,11 +108,11 @@
       </div>
     </section>
 
-    <section class="section section--tight view" id="portafolio" data-view data-title="Portafolio" aria-labelledby="portafolio-title" hidden>
+    <section class="section section--tight view" id="portafolio" data-view data-title="Portafolio de servicios" aria-labelledby="portafolio-title" hidden>
       <div class="container">
         <div class="section-head" data-reveal>
-          <span class="eyebrow">Portafolio</span>
-          <h2 class="section-title" id="portafolio-title">Portafolio de <span>actividades</span></h2>
+          <span class="eyebrow">Portafolio de servicios</span>
+          <h2 class="section-title" id="portafolio-title">Portafolio de <span>servicios</span></h2>
           <p class="section-lead" id="portfolioLead">Llevamos la astronomía a colegios, universidades, festivales y territorios de Colombia. Estas son las experiencias que podemos llevar a tu institución o evento.</p>
         </div>
         <div class="portfolio-grid" id="activitiesGrid" aria-live="polite"></div>
@@ -127,10 +124,26 @@
         <div class="section-head" data-reveal>
           <span class="eyebrow">Hoja de vida</span>
           <h2 class="section-title" id="cv-title">Hoja de vida de <span>eventos</span></h2>
-          <p class="section-lead" id="cvLead">Eventos y actividades de Cúmulo Sede Bogotá registrados en la hoja de vida. Cada tarjeta abre una página de detalle con espacio editable para ampliar la información y agregar más fotografías.</p>
+          <p class="section-lead" id="cvLead">Eventos y actividades de Cúmulo Sede Bogotá registrados en la hoja de vida. Cada tarjeta abre una página de detalle con la información completa y una galería de imágenes.</p>
           <div class="section-actions">
             <a class="btn btn--primary btn--sm" href="https://canva.link/39stqt8iw43altp" target="_blank" rel="noopener noreferrer" data-cv-canva>Ver hoja de vida en Canva</a>
           </div>
+        </div>
+        <div class="cv-filters" id="cvFilters" data-reveal>
+          <div class="cv-filters__group">
+            <label class="filters__label" for="cvCity">Ciudad</label>
+            <select class="select" id="cvCity" disabled></select>
+          </div>
+          <div class="cv-filters__group">
+            <label class="filters__label" for="cvYear">Año</label>
+            <select class="select" id="cvYear" disabled></select>
+          </div>
+          <div class="cv-filters__group">
+            <label class="filters__label" for="cvCategory">Categoría</label>
+            <select class="select" id="cvCategory" disabled></select>
+          </div>
+          <button class="btn btn--ghost btn--sm cv-filters__clear" type="button" id="cvClearFilters" disabled>Limpiar filtros</button>
+          <p class="filters__count cv-filters__count" id="cvCount" aria-live="polite"></p>
         </div>
         <div class="events-grid" id="cvEventsGrid" aria-live="polite"></div>
 
@@ -143,28 +156,6 @@
           </div>
         </div>
         <div class="espectra-grid" id="espectraGrid" aria-live="polite"></div>
-      </div>
-    </section>
-
-    <section class="section section--tight view" id="eventos" data-view data-title="Eventos" aria-labelledby="eventos-title" hidden>
-      <div class="container">
-        <div class="section-head" data-reveal>
-          <span class="eyebrow">Eventos realizados</span>
-          <h2 class="section-title" id="eventos-title">Hoja de vida de <span>eventos realizados</span></h2>
-          <p class="section-lead">Un registro de las charlas, talleres, observaciones y encuentros que hemos realizado. Filtra por categoría o año y abre cada ficha para ver más detalles y fotografías.</p>
-        </div>
-        <div class="filters" data-reveal>
-          <div class="filters__group">
-            <span class="filters__label">Categoría</span>
-            <div class="chip-row" id="eventsCategories" role="group" aria-label="Filtrar eventos por categoría"></div>
-          </div>
-          <div class="filters__group">
-            <label class="filters__label" for="eventsYear">Año</label>
-            <select class="select" id="eventsYear" aria-label="Filtrar eventos por año"></select>
-          </div>
-        </div>
-        <p class="filters__count" id="eventsCount" aria-live="polite"></p>
-        <div class="events-grid" id="eventsGrid" aria-live="polite"></div>
       </div>
     </section>
 

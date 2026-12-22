@@ -31,6 +31,6 @@
   --font-display: "Ancizar Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-body: "Ancizar Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   --container: 1180px;
-  --header-h: 68px;
+  --header-h: 76px;
   --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }

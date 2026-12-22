@@ -43,7 +43,7 @@
       canal: {
         label: "Canal de Cúmulo @cumulobogota",
         short: "Canal",
-        url: "https://whatsapp.com/channel/cumulobogota",
+        url: "https://whatsapp.com/channel/0029VaRhpRQHwXbGuyprbB1a",
         icon: "canal"
       }
     },
@@ -324,6 +324,17 @@
         showView(id, { updateHash: id !== currentId, scroll: true });
       });
     });
+
+    const brandLink = header ? header.querySelector(".brand") : null;
+    if (brandLink) {
+      brandLink.addEventListener("click", (event) => {
+        const href = brandLink.getAttribute("href") || "";
+        if (!href.startsWith("#")) return;
+        event.preventDefault();
+        const id = href.slice(1);
+        showView(id, { updateHash: id !== currentId, scroll: true });
+      });
+    }
 
     window.addEventListener("hashchange", handleLocation);
     window.addEventListener("popstate", handleLocation);

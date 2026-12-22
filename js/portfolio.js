@@ -34,8 +34,11 @@
 
   const isEventsData = (data) => Boolean(
     data && Array.isArray(data.eventos) && data.eventos.length > 0 &&
-    data.eventos.every((item) => item && item.id && item.titulo && item.fecha && item.categoria)
+    data.eventos.every((item) => item && item.id && (item.nombre || item.titulo) && item.fecha && item.categoria)
   );
+
+  const getEventTitle = (event) => event.nombre || event.titulo || "";
+  const getEventYear = (event) => String(event.anio || String(event.fecha || "").slice(0, 4));
 
   const createActivityCard = (activity, index) => {
     const card = document.createElement("article");
@@ -84,7 +87,7 @@
       grid.setAttribute("aria-busy", "false");
       renderState(grid, {
         type: "error",
-        title: "No se pudo cargar el portafolio",
+        title: "No se pudo cargar el portafolio de servicios",
         message: error.message,
         actionLabel: "Reintentar",
         onAction: loadActivities
@@ -92,22 +95,35 @@
     }
   };
 
-  const createEventCard = (event, index) => {
+  const createEventCard = (event, index, activeFilters = {}) => {
     const card = document.createElement("article");
     card.className = "event-card";
     card.dataset.reveal = "";
     card.style.transitionDelay = `${Math.min(index, 5) * 45}ms`;
+    const title = getEventTitle(event);
     const dateText = event.fechaTexto || formatEventDate(event.fecha);
-    const place = [event.lugar, event.ciudad].filter(Boolean).join(" · ");
+    const year = getEventYear(event);
+    const city = event.ciudad || "";
+    const category = event.categoria || "";
     const detailUrl = `evento.html?id=${encodeURIComponent(event.id)}`;
+    const tagButton = (type, value) => {
+      if (!value) return "";
+      const active = activeFilters[type] === value;
+      return `<button class="event-tag${active ? " is-active" : ""}" type="button" data-filter="${type}" data-value="${escapeHTML(value)}" aria-pressed="${active}">${escapeHTML(value)}</button>`;
+    };
     card.innerHTML = `
       <div class="event-card__media">
-        <img src="${escapeHTML(event.imagen || FALLBACK_EVENT_IMAGE)}" alt="${escapeHTML(event.titulo)}" loading="lazy" width="1200" height="800" onerror="this.onerror=null;this.src='${FALLBACK_EVENT_IMAGE}';">
+        <img src="${escapeHTML(event.imagen || FALLBACK_EVENT_IMAGE)}" alt="${escapeHTML(title)}" loading="lazy" width="1200" height="800" onerror="this.onerror=null;this.src='${FALLBACK_EVENT_IMAGE}';">
       </div>
       <div class="event-card__body">
-        <span class="event-card__date">${escapeHTML(dateText)} · ${escapeHTML(event.categoria)}</span>
-        <h3 class="event-card__title">${escapeHTML(event.titulo)}</h3>
-        ${place ? `<p class="event-card__place">${escapeHTML(place)}</p>` : ""}
+        <span class="event-card__date">${escapeHTML(dateText)}</span>
+        <h3 class="event-card__title">${escapeHTML(title)}</h3>
+        ${event.lugar ? `<p class="event-card__place">${escapeHTML(event.lugar)}</p>` : ""}
+        <div class="event-card__tags" aria-label="Etiquetas del evento">
+          ${tagButton("city", city)}
+          ${tagButton("year", year)}
+          ${tagButton("category", category)}
+        </div>
         ${event.descripcion ? `<p class="event-card__desc">${escapeHTML(event.descripcion)}</p>` : ""}
         <div class="event-card__actions">
           <a class="btn btn--ghost btn--sm" href="${detailUrl}">Ver más</a>
@@ -117,44 +133,140 @@
     return card;
   };
 
-  const loadCV = async () => {
+  const initCV = () => {
     const grid = document.getElementById("cvEventsGrid");
     if (!grid) return;
-    grid.setAttribute("aria-busy", "true");
-    renderSkeletons(grid, 4);
-    try {
-      const [cv, eventsData] = await Promise.all([
-        fetchJSON(CONFIG.data.hojaDeVida, (data) => Boolean(data && typeof data === "object" && !Array.isArray(data))),
-        fetchJSON(CONFIG.data.eventos, isEventsData)
-      ]);
-      const lead = document.getElementById("cvLead");
-      if (lead && cv.descripcion) lead.textContent = cv.descripcion;
-      document.querySelectorAll("[data-cv-canva]").forEach((link) => {
-        if (cv.canvaUrl) link.href = cv.canvaUrl;
+    const citySelect = document.getElementById("cvCity");
+    const yearSelect = document.getElementById("cvYear");
+    const categorySelect = document.getElementById("cvCategory");
+    const clearButton = document.getElementById("cvClearFilters");
+    const count = document.getElementById("cvCount");
+    const filters = { city: "", year: "", category: "" };
+    let events = [];
+
+    const uniqueSorted = (values, compare) => [...new Set(values.filter(Boolean))].sort(compare);
+    const populateSelect = (select, label, values) => {
+      if (!select) return;
+      select.innerHTML = `<option value="">${escapeHTML(label)}</option>${values.map((value) => `<option value="${escapeHTML(value)}">${escapeHTML(value)}</option>`).join("")}`;
+      select.disabled = false;
+    };
+    const hasActiveFilters = () => Boolean(filters.city || filters.year || filters.category);
+    const syncControls = () => {
+      if (citySelect) citySelect.value = filters.city;
+      if (yearSelect) yearSelect.value = filters.year;
+      if (categorySelect) categorySelect.value = filters.category;
+      if (clearButton) clearButton.disabled = !hasActiveFilters();
+    };
+
+    const renderEvents = () => {
+      const filtered = events.filter((event) => {
+        const cityMatch = !filters.city || event.ciudad === filters.city;
+        const yearMatch = !filters.year || getEventYear(event) === filters.year;
+        const categoryMatch = !filters.category || event.categoria === filters.category;
+        return cityMatch && yearMatch && categoryMatch;
       });
-      const events = eventsData.eventos
-        .filter((event) => event.enHojaDeVida !== false)
-        .slice()
-        .sort((a, b) => {
-          const orderA = Number(a.orden) || 0;
-          const orderB = Number(b.orden) || 0;
-          return orderA - orderB || String(a.fecha).localeCompare(String(b.fecha));
+      if (count) {
+        count.textContent = hasActiveFilters()
+          ? `${filtered.length} de ${events.length} ${events.length === 1 ? "evento" : "eventos"}`
+          : `${events.length} ${events.length === 1 ? "evento" : "eventos"}`;
+      }
+      syncControls();
+      if (!filtered.length) {
+        renderState(grid, {
+          title: "Sin eventos para estos filtros",
+          message: "Prueba seleccionando otra ciudad, año o categoría."
         });
+        return;
+      }
       const fragment = document.createDocumentFragment();
-      events.forEach((event, index) => fragment.appendChild(createEventCard(event, index)));
+      filtered.forEach((event, index) => fragment.appendChild(createEventCard(event, index, filters)));
       grid.replaceChildren(fragment);
-      grid.setAttribute("aria-busy", "false");
       observeReveals(grid);
-    } catch (error) {
-      grid.setAttribute("aria-busy", "false");
-      renderState(grid, {
-        type: "error",
-        title: "No se pudo cargar la hoja de vida",
-        message: error.message,
-        actionLabel: "Reintentar",
-        onAction: loadCV
+    };
+
+    const setFilter = (key, value) => {
+      if (!(key in filters)) return;
+      filters[key] = filters[key] === value ? "" : value;
+      renderEvents();
+    };
+
+    if (citySelect) {
+      citySelect.addEventListener("change", () => {
+        filters.city = citySelect.value;
+        renderEvents();
       });
     }
+    if (yearSelect) {
+      yearSelect.addEventListener("change", () => {
+        filters.year = yearSelect.value;
+        renderEvents();
+      });
+    }
+    if (categorySelect) {
+      categorySelect.addEventListener("change", () => {
+        filters.category = categorySelect.value;
+        renderEvents();
+      });
+    }
+    if (clearButton) {
+      clearButton.addEventListener("click", () => {
+        filters.city = "";
+        filters.year = "";
+        filters.category = "";
+        renderEvents();
+      });
+    }
+    grid.addEventListener("click", (clickEvent) => {
+      const tag = clickEvent.target.closest("[data-filter]");
+      if (!tag || !grid.contains(tag)) return;
+      setFilter(tag.dataset.filter, tag.dataset.value || "");
+    });
+
+    const load = async () => {
+      grid.setAttribute("aria-busy", "true");
+      renderSkeletons(grid, 4);
+      try {
+        const [cv, eventsData] = await Promise.all([
+          fetchJSON(CONFIG.data.hojaDeVida, (data) => Boolean(data && typeof data === "object" && !Array.isArray(data))),
+          fetchJSON(CONFIG.data.eventos, isEventsData)
+        ]);
+        const lead = document.getElementById("cvLead");
+        if (lead && cv.descripcion) lead.textContent = cv.descripcion;
+        document.querySelectorAll("[data-cv-canva]").forEach((link) => {
+          if (cv.canvaUrl) link.href = cv.canvaUrl;
+        });
+        events = eventsData.eventos
+          .filter((event) => event.enHojaDeVida !== false)
+          .slice()
+          .sort((a, b) => {
+            const orderA = Number(a.orden) || 0;
+            const orderB = Number(b.orden) || 0;
+            return orderA - orderB || String(a.fecha).localeCompare(String(b.fecha));
+          });
+        const cities = uniqueSorted(events.map((event) => event.ciudad), (a, b) => a.localeCompare(b, "es"));
+        const years = uniqueSorted(events.map(getEventYear), (a, b) => Number(b) - Number(a));
+        const categories = uniqueSorted(events.map((event) => event.categoria), (a, b) => a.localeCompare(b, "es"));
+        populateSelect(citySelect, "Todas las ciudades", cities);
+        populateSelect(yearSelect, "Todos los años", years);
+        populateSelect(categorySelect, "Todas las categorías", categories);
+        if (!cities.includes(filters.city)) filters.city = "";
+        if (!years.includes(filters.year)) filters.year = "";
+        if (!categories.includes(filters.category)) filters.category = "";
+        renderEvents();
+        grid.setAttribute("aria-busy", "false");
+      } catch (error) {
+        grid.setAttribute("aria-busy", "false");
+        renderState(grid, {
+          type: "error",
+          title: "No se pudo cargar la hoja de vida",
+          message: error.message,
+          actionLabel: "Reintentar",
+          onAction: load
+        });
+      }
+    };
+
+    load();
   };
 
   const isEspectraData = (data) => Boolean(
@@ -208,99 +320,7 @@
     }
   };
 
-  const initEvents = () => {
-    const grid = document.getElementById("eventsGrid");
-    if (!grid) return;
-    const categoriesContainer = document.getElementById("eventsCategories");
-    const yearSelect = document.getElementById("eventsYear");
-    const count = document.getElementById("eventsCount");
-    let events = [];
-    let activeCategory = "Todas";
-    let activeYear = "Todos";
-
-    const renderChips = () => {
-      if (!categoriesContainer) return;
-      const categories = ["Todas", ...new Set(events.map((event) => event.categoria))];
-      const fragment = document.createDocumentFragment();
-      categories.forEach((category) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = `chip${category === activeCategory ? " is-active" : ""}`;
-        button.textContent = category;
-        button.setAttribute("aria-pressed", String(category === activeCategory));
-        button.addEventListener("click", () => {
-          activeCategory = category;
-          renderChips();
-          renderEvents();
-        });
-        fragment.appendChild(button);
-      });
-      categoriesContainer.replaceChildren(fragment);
-    };
-
-    const renderYears = () => {
-      if (!yearSelect) return;
-      const years = [...new Set(events.map((event) => String(event.fecha).slice(0, 4)))].sort((a, b) => b.localeCompare(a));
-      yearSelect.innerHTML = `<option value="Todos">Todos los años</option>${years.map((year) => `<option value="${escapeHTML(year)}">${escapeHTML(year)}</option>`).join("")}`;
-      yearSelect.value = activeYear;
-    };
-
-    const renderEvents = () => {
-      const filtered = events.filter((event) => {
-        const categoryMatch = activeCategory === "Todas" || event.categoria === activeCategory;
-        const yearMatch = activeYear === "Todos" || String(event.fecha).startsWith(activeYear);
-        return categoryMatch && yearMatch;
-      });
-      if (count) {
-        count.textContent = `${filtered.length} ${filtered.length === 1 ? "evento" : "eventos"} encontrados`;
-      }
-      if (!filtered.length) {
-        renderState(grid, {
-          title: "Sin eventos para estos filtros",
-          message: "Prueba seleccionando otra categoría o año."
-        });
-        return;
-      }
-      const fragment = document.createDocumentFragment();
-      filtered.forEach((event, index) => fragment.appendChild(createEventCard(event, index)));
-      grid.replaceChildren(fragment);
-      observeReveals(grid);
-    };
-
-    const load = async () => {
-      grid.setAttribute("aria-busy", "true");
-      renderSkeletons(grid, 4);
-      try {
-        const data = await fetchJSON(CONFIG.data.eventos, isEventsData);
-        events = data.eventos.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
-        renderChips();
-        renderYears();
-        renderEvents();
-        grid.setAttribute("aria-busy", "false");
-      } catch (error) {
-        grid.setAttribute("aria-busy", "false");
-        renderState(grid, {
-          type: "error",
-          title: "No se pudo cargar la hoja de vida de eventos",
-          message: error.message,
-          actionLabel: "Reintentar",
-          onAction: load
-        });
-      }
-    };
-
-    if (yearSelect) {
-      yearSelect.addEventListener("change", () => {
-        activeYear = yearSelect.value;
-        renderEvents();
-      });
-    }
-
-    load();
-  };
-
   loadActivities();
-  loadCV();
+  initCV();
   loadEspectra();
-  initEvents();
 })();
