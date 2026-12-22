@@ -93,7 +93,6 @@
         <div class="hero__visual" data-reveal>
           <img class="hero__image" id="heroImage" alt="Imagen astronómica de Cúmulo Sede Bogotá" width="1600" height="1000" loading="eager" fetchpriority="high" decoding="async">
           <div class="hero__content">
-            <span class="eyebrow">Semillero abierto de astronomía</span>
             <h1 class="hero__title" id="hero-title">Cúmulo Sede Bogotá</h1>
             <div class="hero__actions">
               <a class="btn btn--ghost" href="#portafolio">Explorar actividades</a>
@@ -111,7 +110,6 @@
     <section class="section section--tight view" id="portafolio" data-view data-title="Portafolio de servicios" aria-labelledby="portafolio-title" hidden>
       <div class="container">
         <div class="section-head" data-reveal>
-          <span class="eyebrow">Portafolio de servicios</span>
           <h2 class="section-title" id="portafolio-title">Portafolio de <span>servicios</span></h2>
           <p class="section-lead" id="portfolioLead">Llevamos la astronomía a colegios, universidades, festivales y territorios de Colombia. Estas son las experiencias que podemos llevar a tu institución o evento.</p>
         </div>
@@ -122,7 +120,6 @@
     <section class="section section--tight view" id="hoja-de-vida" data-view data-title="Hoja de vida" aria-labelledby="cv-title" hidden>
       <div class="container">
         <div class="section-head" data-reveal>
-          <span class="eyebrow">Hoja de vida</span>
           <h2 class="section-title" id="cv-title">Hoja de vida de <span>eventos</span></h2>
           <p class="section-lead" id="cvLead">Eventos y actividades de Cúmulo Sede Bogotá registrados en la hoja de vida. Cada tarjeta abre una página de detalle con la información completa y una galería de imágenes.</p>
           <div class="section-actions">
@@ -148,7 +145,6 @@
         <div class="events-grid" id="cvEventsGrid" aria-live="polite"></div>
 
         <div class="subsection-head" data-reveal>
-          <span class="eyebrow">Publicaciones</span>
           <h3 class="subsection-title" id="espectra-title">eSPECTRA</h3>
           <p class="section-lead" id="espectraLead">Participaciones y publicaciones de Cúmulo en la Revista eSPECTRA del Observatorio Astronómico Nacional de Colombia.</p>
           <div class="section-actions">
@@ -162,7 +158,6 @@
     <section class="section section--tight view" id="calendario" data-view data-title="Calendario" aria-labelledby="calendario-title" hidden>
       <div class="container">
         <div class="section-head" data-reveal>
-          <span class="eyebrow">Calendario</span>
           <h2 class="section-title" id="calendario-title">Calendario de <span>eventos</span></h2>
           <p class="section-lead">Nuestra programación está sincronizada con Google Calendar. Consulta próximas charlas, talleres, observaciones y actividades.</p>
         </div>
@@ -189,7 +184,6 @@
     <section class="section view" id="charlas" data-view data-title="Grabaciones" aria-labelledby="charlas-title" hidden>
       <div class="container">
         <div class="section-head" data-reveal>
-          <span class="eyebrow">Grabaciones</span>
           <h2 class="section-title" id="charlas-title">Grabaciones</h2>
           <p class="section-lead" id="youtubeLead">Charlas, talleres y experiencias de Cúmulo Sede Bogotá. Explora por categorías y revive nuestras actividades en YouTube.</p>
           <div class="section-actions">
@@ -212,18 +206,35 @@
     <section class="section astrochaza view" id="astrochaza" data-view data-title="Astrochaza" aria-labelledby="astrochaza-title" hidden>
       <div class="container">
         <div class="section-head" data-reveal>
-          <span class="eyebrow">Astrochaza</span>
           <h2 class="section-title" id="astrochaza-title">Astro<span>chaza</span></h2>
           <p class="section-lead" id="astrochazaLead">Productos, libros y recuerdos astronómicos de Cúmulo. Cada compra apoya nuestras actividades de divulgación.</p>
         </div>
+        <div class="astrochaza-toolbar" data-reveal>
+          <p>Arma tu pedido y envíalo por WhatsApp.</p>
+          <button class="btn btn--primary btn--sm astrochaza-cart-toggle" id="astrochazaCartToggle" type="button" aria-expanded="false" aria-controls="astrochazaCartPanel">
+            Carrito <span class="astrochaza-cart-count" id="astrochazaCartCount">0</span>
+          </button>
+        </div>
         <div class="astrochaza-grid" id="astrochazaGrid" aria-live="polite"></div>
+        <div class="cart-overlay" id="astrochazaCartOverlay" hidden></div>
+        <aside class="cart-panel" id="astrochazaCartPanel" role="dialog" aria-modal="true" aria-labelledby="astrochazaCartTitle" hidden>
+          <div class="cart-panel__head">
+            <h3 class="cart-panel__title" id="astrochazaCartTitle">Tu carrito</h3>
+            <button class="cart-panel__close" id="astrochazaCartClose" type="button" aria-label="Cerrar carrito">×</button>
+          </div>
+          <div class="cart-panel__items" id="astrochazaCartItems"></div>
+          <div class="cart-panel__footer">
+            <p class="cart-panel__total"><span>Total</span><strong id="astrochazaCartTotal">$ 0</strong></p>
+            <a class="btn btn--whatsapp btn--block" id="astrochazaCartBuy" href="https://wa.me/573332503218" target="_blank" rel="noopener noreferrer">Comprar por WhatsApp</a>
+            <p class="cart-panel__note">Se abrirá WhatsApp con tu pedido listo para enviar.</p>
+          </div>
+        </aside>
       </div>
     </section>
 
     <section class="section section--contact view" id="contacto" data-view data-title="Contacto" aria-labelledby="contacto-title" hidden>
       <div class="container">
         <div class="section-head" data-reveal>
-          <span class="eyebrow">Contacto</span>
           <h2 class="section-title" id="contacto-title">Hablemos de <span>astronomía</span></h2>
           <p class="section-lead">¿Quieres llevar una actividad a tu institución, evento o comunidad? Escríbenos por WhatsApp o síguenos en nuestras redes.</p>
         </div>

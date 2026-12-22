@@ -27,27 +27,22 @@
     }
   };
 
-  const createProductCard = (product, index, whatsappNumber) => {
+  const createProductCard = (product, index) => {
     const card = document.createElement("article");
     card.className = "product-card";
     card.dataset.reveal = "";
     card.style.transitionDelay = `${Math.min(index, 5) * 60}ms`;
     const price = formatPrice(product.precio, product.moneda);
-    const tags = (product.etiquetas || []).map((tag) => `<span class="tag">${escapeHTML(tag)}</span>`).join("");
-    const message = `Hola Cúmulo, quiero consultar por ${product.nombre} (${price}).`;
-    const waUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
     card.innerHTML = `
       <div class="product-card__media">
         <img src="${escapeHTML(product.imagen)}" alt="${escapeHTML(product.nombre)}" loading="lazy" width="1200" height="800">
-        <span class="badge badge--yellow">${escapeHTML(product.categoria || "Astrochaza")}</span>
       </div>
       <div class="product-card__body">
         <h3 class="product-card__title">${escapeHTML(product.nombre)}</h3>
         <p class="product-card__price">${escapeHTML(price)}</p>
-        <p class="product-card__desc">${escapeHTML(product.descripcion || "")}</p>
-        ${tags ? `<div class="product-card__tags">${tags}</div>` : ""}
+        <p class="product-card__desc">${escapeHTML(product.descripcion)}</p>
         <div class="product-card__actions">
-          <a class="btn btn--whatsapp btn--sm btn--block" href="${escapeHTML(waUrl)}" target="_blank" rel="noopener noreferrer">Consultar por WhatsApp</a>
+          <button class="btn btn--primary btn--sm btn--block product-card__add" type="button" data-add-to-cart="${escapeHTML(product.id)}">Agregar al carrito</button>
         </div>
       </div>
     `;
@@ -58,6 +53,149 @@
     const grid = document.getElementById("astrochazaGrid");
     if (!grid) return;
 
+    const cartToggle = document.getElementById("astrochazaCartToggle");
+    const cartCount = document.getElementById("astrochazaCartCount");
+    const cartPanel = document.getElementById("astrochazaCartPanel");
+    const cartOverlay = document.getElementById("astrochazaCartOverlay");
+    const cartClose = document.getElementById("astrochazaCartClose");
+    const cartItems = document.getElementById("astrochazaCartItems");
+    const cartTotal = document.getElementById("astrochazaCartTotal");
+    const buyButton = document.getElementById("astrochazaCartBuy");
+    const cart = new Map();
+    let products = [];
+    let whatsappNumber = "573332503218";
+    let lastFocused = null;
+
+    const getProduct = (id) => products.find((product) => product.id === id);
+    const getCartItems = () => [...cart.entries()]
+      .map(([id, quantity]) => ({ product: getProduct(id), quantity }))
+      .filter((item) => item.product && item.quantity > 0);
+    const getCartCount = () => getCartItems().reduce((total, item) => total + item.quantity, 0);
+    const getCartTotal = () => getCartItems().reduce((total, item) => total + (item.product.precio * item.quantity), 0);
+
+    const setCartOpen = (open) => {
+      if (!cartPanel || !cartOverlay) return;
+      cartPanel.hidden = !open;
+      cartOverlay.hidden = !open;
+      document.body.classList.toggle("cart-open", open);
+      if (cartToggle) cartToggle.setAttribute("aria-expanded", String(open));
+      if (open) {
+        lastFocused = document.activeElement;
+        if (cartClose) cartClose.focus();
+      } else if (lastFocused && typeof lastFocused.focus === "function") {
+        lastFocused.focus();
+        lastFocused = null;
+      }
+    };
+
+    const renderCart = () => {
+      if (!cartItems) return;
+      const items = getCartItems();
+      const count = getCartCount();
+      if (cartCount) cartCount.textContent = String(count);
+      if (cartToggle) cartToggle.classList.toggle("has-items", count > 0);
+
+      if (!items.length) {
+        cartItems.innerHTML = '<p class="cart-panel__empty">Tu carrito está vacío. Agrega productos de Astrochaza para armar tu pedido.</p>';
+        if (cartTotal) cartTotal.textContent = formatPrice(0, "COP");
+        if (buyButton) {
+          buyButton.classList.add("is-disabled");
+          buyButton.setAttribute("aria-disabled", "true");
+          buyButton.setAttribute("tabindex", "-1");
+          buyButton.href = `https://wa.me/${whatsappNumber}`;
+        }
+        return;
+      }
+
+      cartItems.innerHTML = items.map(({ product, quantity }) => {
+        const unitPrice = formatPrice(product.precio, product.moneda);
+        const subtotal = formatPrice(product.precio * quantity, product.moneda);
+        return `
+          <div class="cart-item" data-cart-id="${escapeHTML(product.id)}">
+            <img class="cart-item__image" src="${escapeHTML(product.imagen)}" alt="" width="64" height="64" loading="lazy">
+            <div class="cart-item__info">
+              <p class="cart-item__name">${escapeHTML(product.nombre)}</p>
+              <p class="cart-item__price">${escapeHTML(unitPrice)} c/u</p>
+              <div class="cart-item__controls">
+                <button type="button" class="cart-item__qty-btn" data-cart-action="decrement" aria-label="Restar una unidad de ${escapeHTML(product.nombre)}">−</button>
+                <span class="cart-item__qty" aria-label="Cantidad">${quantity}</span>
+                <button type="button" class="cart-item__qty-btn" data-cart-action="increment" aria-label="Sumar una unidad de ${escapeHTML(product.nombre)}">+</button>
+                <button type="button" class="cart-item__remove" data-cart-action="remove" aria-label="Quitar ${escapeHTML(product.nombre)}">Quitar</button>
+              </div>
+            </div>
+            <p class="cart-item__subtotal">${escapeHTML(subtotal)}</p>
+          </div>
+        `;
+      }).join("");
+
+      const total = formatPrice(getCartTotal(), "COP");
+      if (cartTotal) cartTotal.textContent = total;
+
+      if (buyButton) {
+        const lines = items.map(({ product, quantity }) => {
+          const subtotal = formatPrice(product.precio * quantity, product.moneda);
+          return `- ${quantity} x ${product.nombre}: ${subtotal}`;
+        });
+        const message = `Hola Cúmulo, quiero hacer este pedido de Astrochaza:\n${lines.join("\n")}\nTotal: ${total}`;
+        buyButton.classList.remove("is-disabled");
+        buyButton.removeAttribute("aria-disabled");
+        buyButton.removeAttribute("tabindex");
+        buyButton.href = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+      }
+    };
+
+    const addToCart = (id) => {
+      if (!getProduct(id)) return;
+      cart.set(id, (cart.get(id) || 0) + 1);
+      renderCart();
+    };
+
+    const changeCartItem = (id, action) => {
+      if (!cart.has(id)) return;
+      if (action === "increment") {
+        cart.set(id, cart.get(id) + 1);
+      } else if (action === "decrement") {
+        if (cart.get(id) <= 1) cart.delete(id);
+        else cart.set(id, cart.get(id) - 1);
+      } else if (action === "remove") {
+        cart.delete(id);
+      }
+      renderCart();
+    };
+
+    grid.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-add-to-cart]");
+      if (!button || !grid.contains(button)) return;
+      addToCart(button.dataset.addToCart);
+    });
+
+    if (cartItems) {
+      cartItems.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-cart-action]");
+        if (!button || !cartItems.contains(button)) return;
+        const row = button.closest("[data-cart-id]");
+        if (!row) return;
+        changeCartItem(row.dataset.cartId, button.dataset.cartAction);
+      });
+    }
+
+    if (cartToggle) {
+      cartToggle.addEventListener("click", () => setCartOpen(cartPanel ? cartPanel.hidden : false));
+    }
+    if (cartClose) cartClose.addEventListener("click", () => setCartOpen(false));
+    if (cartOverlay) cartOverlay.addEventListener("click", () => setCartOpen(false));
+    if (buyButton) {
+      buyButton.addEventListener("click", (event) => {
+        if (buyButton.getAttribute("aria-disabled") === "true") event.preventDefault();
+      });
+    }
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && cartPanel && !cartPanel.hidden) setCartOpen(false);
+    });
+    window.addEventListener("hashchange", () => {
+      if (cartPanel && !cartPanel.hidden) setCartOpen(false);
+    });
+
     const load = async () => {
       grid.setAttribute("aria-busy", "true");
       renderSkeletons(grid, 3);
@@ -65,11 +203,13 @@
         const data = await fetchJSON(CONFIG.data.astrochaza, isAstrochazaData);
         const lead = document.getElementById("astrochazaLead");
         if (lead && data.descripcion) lead.textContent = data.descripcion;
-        const whatsappNumber = data.whatsapp || "573332503218";
+        whatsappNumber = data.whatsapp || "573332503218";
+        products = data.productos;
         const fragment = document.createDocumentFragment();
-        data.productos.forEach((product, index) => fragment.appendChild(createProductCard(product, index, whatsappNumber)));
+        products.forEach((product, index) => fragment.appendChild(createProductCard(product, index)));
         grid.replaceChildren(fragment);
         grid.setAttribute("aria-busy", "false");
+        renderCart();
         observeReveals(grid);
       } catch (error) {
         grid.setAttribute("aria-busy", "false");
@@ -83,6 +223,7 @@
       }
     };
 
+    renderCart();
     load();
   };
 

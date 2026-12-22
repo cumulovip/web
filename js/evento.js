@@ -175,6 +175,7 @@
     const title = getEventTitle(event);
     const dateText = event.fechaTexto || formatEventDate(event.fecha);
     const place = event.lugar || event.ciudad || "";
+    const tags = [event.ciudad, event.anio ? String(event.anio) : "", event.categoria].filter(Boolean);
     document.title = `${title} | Cúmulo Sede Bogotá`;
     container.innerHTML = `
       <article class="event-detail__card">
@@ -183,11 +184,11 @@
         </div>
         <div class="event-detail__body">
           <div class="event-detail__meta">
-            <span class="badge badge--yellow">${escapeHTML(event.categoria)}</span>
             <span>${escapeHTML(dateText)}</span>
           </div>
           <h1 class="event-detail__title">${escapeHTML(title)}</h1>
           ${place ? `<p class="event-detail__place">${escapeHTML(place)}</p>` : ""}
+          ${tags.length ? `<div class="event-detail__tags" aria-label="Etiquetas del evento">${tags.map((tag) => `<span class="event-tag">${escapeHTML(tag)}</span>`).join("")}</div>` : ""}
           ${event.descripcion ? `<p class="event-detail__description">${escapeHTML(event.descripcion)}</p>` : ""}
           <section class="event-detail__section" aria-labelledby="event-gallery-title">
             <div class="event-detail__section-head">

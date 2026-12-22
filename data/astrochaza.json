@@ -6,7 +6,6 @@
     {
       "id": "aretes-de-astronauta",
       "nombre": "Aretes de astronauta",
-      "categoria": "Accesorios",
       "precio": 15000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/aretes-de-astronauta.jpg",
@@ -15,7 +14,6 @@
     {
       "id": "astrogola",
       "nombre": "Astrogola",
-      "categoria": "Juguetes",
       "precio": 5000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/astrogola.jpg",
@@ -24,7 +22,6 @@
     {
       "id": "astronauta-3d-normal",
       "nombre": "Astronauta 3D normal",
-      "categoria": "Decoración",
       "precio": 3000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/astronauta-3d-normal.jpg",
@@ -33,7 +30,6 @@
     {
       "id": "astronauta-luminoso-grande",
       "nombre": "Astronauta luminoso grande",
-      "categoria": "Decoración",
       "precio": 5000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/astronauta-luminoso-grande.jpg",
@@ -42,7 +38,6 @@
     {
       "id": "astronauta-luminoso-pequeno",
       "nombre": "Astronauta luminoso pequeño",
-      "categoria": "Decoración",
       "precio": 4000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/astronauta-luminoso-pequeno.jpg",
@@ -51,7 +46,6 @@
     {
       "id": "borrador-de-astronauta",
       "nombre": "Borrador de astronauta",
-      "categoria": "Papelería",
       "precio": 2500,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/borrador-de-astronauta.jpg",
@@ -60,7 +54,6 @@
     {
       "id": "cacharro-de-astronauta",
       "nombre": "Cacharro de astronauta",
-      "categoria": "Accesorios",
       "precio": 15000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/cacharro-de-astronauta.jpg",
@@ -69,7 +62,6 @@
     {
       "id": "carrito-de-astronauta",
       "nombre": "Carrito de astronauta",
-      "categoria": "Juguetes",
       "precio": 1000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/carrito-de-astronauta.jpg",
@@ -78,7 +70,6 @@
     {
       "id": "cartuchera-de-astronomia",
       "nombre": "Cartuchera de astronomía",
-      "categoria": "Papelería",
       "precio": 20000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/cartuchera-de-astronomia.jpg",
@@ -87,7 +78,6 @@
     {
       "id": "collares-de-astronomia",
       "nombre": "Collares de astronomía",
-      "categoria": "Accesorios",
       "precio": 15000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/collares-de-astronomia.jpg",
@@ -96,7 +86,6 @@
     {
       "id": "esfera-de-luz-grande",
       "nombre": "Esfera de luz grande",
-      "categoria": "Decoración",
       "precio": 40000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/esfera-de-luz-grande.jpg",
@@ -105,7 +94,6 @@
     {
       "id": "esfera-de-luz-mediana",
       "nombre": "Esfera de luz mediana",
-      "categoria": "Decoración",
       "precio": 30000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/esfera-de-luz-mediana.jpg",
@@ -114,7 +102,6 @@
     {
       "id": "esfera-de-halloween",
       "nombre": "Esfera de Halloween",
-      "categoria": "Decoración",
       "precio": 30000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/esfera-de-halloween.jpg",
@@ -123,7 +110,6 @@
     {
       "id": "esfera-movil-grande",
       "nombre": "Esfera móvil grande",
-      "categoria": "Decoración",
       "precio": 50000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/esfera-movil-grande.jpg",
@@ -132,7 +118,6 @@
     {
       "id": "esfera-movil-pequena",
       "nombre": "Esfera móvil pequeña",
-      "categoria": "Decoración",
       "precio": 40000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/esfera-movil-pequena.jpg",
@@ -141,7 +126,6 @@
     {
       "id": "esfero-arcoiris",
       "nombre": "Esfero arcoíris",
-      "categoria": "Papelería",
       "precio": 6000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/esfero-arcoiris.jpg",
@@ -150,7 +134,6 @@
     {
       "id": "esfero-borrable",
       "nombre": "Esfero borrable",
-      "categoria": "Papelería",
       "precio": 6000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/esfero-borrable.jpg",
@@ -159,7 +142,6 @@
     {
       "id": "esfero-cohete",
       "nombre": "Esfero cohete",
-      "categoria": "Papelería",
       "precio": 10000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/esfero-cohete.jpg",
@@ -168,7 +150,6 @@
     {
       "id": "cohete-pequeno",
       "nombre": "Cohete pequeño",
-      "categoria": "Juguetes",
       "precio": 5000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/cohete-pequeno.jpg",
@@ -177,7 +158,6 @@
     {
       "id": "esfero-flexible",
       "nombre": "Esfero flexible",
-      "categoria": "Papelería",
       "precio": 5000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/esfero-flexible.jpg",
@@ -186,7 +166,6 @@
     {
       "id": "esfero-multicolor",
       "nombre": "Esfero multicolor",
-      "categoria": "Papelería",
       "precio": 10000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/esfero-multicolor.jpg",
@@ -195,7 +174,6 @@
     {
       "id": "gafas-de-sol",
       "nombre": "Gafas de sol",
-      "categoria": "Accesorios",
       "precio": 10000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/gafas-de-sol.jpg",
@@ -204,7 +182,6 @@
     {
       "id": "gorra",
       "nombre": "Gorra",
-      "categoria": "Accesorios",
       "precio": 15000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/gorra.jpg",
@@ -213,7 +190,6 @@
     {
       "id": "imanes",
       "nombre": "Imanes",
-      "categoria": "Accesorios",
       "precio": 5000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/imanes.jpg",
@@ -222,7 +198,6 @@
     {
       "id": "lapiz-de-astronomia",
       "nombre": "Lápiz de astronomía",
-      "categoria": "Papelería",
       "precio": 2000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/lapiz-de-astronomia.jpg",
@@ -231,7 +206,6 @@
     {
       "id": "libro-de-ariadna-max",
       "nombre": "Libro de Ariadna Max",
-      "categoria": "Libros",
       "precio": 30000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/libro-de-ariadna-max.jpg",
@@ -240,7 +214,6 @@
     {
       "id": "libro-universo",
       "nombre": "Libro Universo",
-      "categoria": "Libros",
       "precio": 20000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/libro-universo.jpg",
@@ -249,7 +222,6 @@
     {
       "id": "libro-de-juno",
       "nombre": "Libro de Juno",
-      "categoria": "Libros",
       "precio": 30000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/libro-de-juno.jpg",
@@ -258,7 +230,6 @@
     {
       "id": "libro-de-la-luna",
       "nombre": "Libro de la Luna",
-      "categoria": "Libros",
       "precio": 85000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/libro-de-la-luna.jpg",
@@ -267,7 +238,6 @@
     {
       "id": "llavero-del-astronauta",
       "nombre": "Llavero del astronauta",
-      "categoria": "Accesorios",
       "precio": 5000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/llavero-del-astronauta.jpg",
@@ -276,7 +246,6 @@
     {
       "id": "llavero-de-cohete",
       "nombre": "Llavero de cohete",
-      "categoria": "Accesorios",
       "precio": 2000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/llavero-de-cohete.jpg",
@@ -285,7 +254,6 @@
     {
       "id": "llavero-de-planetas",
       "nombre": "Llavero de planetas",
-      "categoria": "Accesorios",
       "precio": 10000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/llavero-de-planetas.jpg",
@@ -294,7 +262,6 @@
     {
       "id": "manillas-de-ninos",
       "nombre": "Manillas de niños",
-      "categoria": "Accesorios",
       "precio": 1500,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/manillas-de-ninos.jpg",
@@ -303,7 +270,6 @@
     {
       "id": "mouse-pad",
       "nombre": "Mouse pad",
-      "categoria": "Accesorios",
       "precio": 15000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/mouse-pad.jpg",
@@ -312,7 +278,6 @@
     {
       "id": "paleta-de-chocolate",
       "nombre": "Paleta de chocolate",
-      "categoria": "Dulces",
       "precio": 2500,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/paleta-de-chocolate.jpg",
@@ -321,7 +286,6 @@
     {
       "id": "panitos-humedos",
       "nombre": "Pañitos húmedos",
-      "categoria": "Cuidado personal",
       "precio": 6000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/panitos-humedos.jpg",
@@ -330,7 +294,6 @@
     {
       "id": "paquete-de-estrellas-grande",
       "nombre": "Paquete de estrellas grande",
-      "categoria": "Decoración",
       "precio": 10000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/paquete-de-estrellas-grande.jpg",
@@ -339,7 +302,6 @@
     {
       "id": "paquete-de-estrellas-pequeno",
       "nombre": "Paquete de estrellas pequeño",
-      "categoria": "Decoración",
       "precio": 4000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/paquete-de-estrellas-pequeno.jpg",
@@ -348,7 +310,6 @@
     {
       "id": "pegante-de-astronauta",
       "nombre": "Pegante de astronauta",
-      "categoria": "Papelería",
       "precio": 5000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/pegante-de-astronauta.jpg",
@@ -357,7 +318,6 @@
     {
       "id": "pin-metalico",
       "nombre": "Pin metálico",
-      "categoria": "Accesorios",
       "precio": 10000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/pin-metalico.jpg",
@@ -366,7 +326,6 @@
     {
       "id": "popsocket",
       "nombre": "PopSocket",
-      "categoria": "Accesorios",
       "precio": 15000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/popsocket.jpg",
@@ -375,7 +334,6 @@
     {
       "id": "portavasos",
       "nombre": "Portavasos",
-      "categoria": "Accesorios",
       "precio": 5000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/portavasos.jpg",
@@ -384,7 +342,6 @@
     {
       "id": "postal-grande",
       "nombre": "Postal grande",
-      "categoria": "Papelería",
       "precio": 3000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/postal-grande.jpg",
@@ -393,7 +350,6 @@
     {
       "id": "postal-pequena",
       "nombre": "Postal pequeña",
-      "categoria": "Papelería",
       "precio": 2000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/postal-pequena.jpg",
@@ -402,7 +358,6 @@
     {
       "id": "proyector-de-astronauta",
       "nombre": "Proyector de astronauta",
-      "categoria": "Decoración",
       "precio": 60000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/proyector-de-astronauta.jpg",
@@ -411,7 +366,6 @@
     {
       "id": "proyector-de-aurora-boreal",
       "nombre": "Proyector de aurora boreal",
-      "categoria": "Decoración",
       "precio": 50000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/proyector-de-aurora-boreal.jpg",
@@ -420,7 +374,6 @@
     {
       "id": "pulsera-de-astronomia",
       "nombre": "Pulsera de astronomía",
-      "categoria": "Accesorios",
       "precio": 10000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/pulsera-de-astronomia.jpg",
@@ -429,7 +382,6 @@
     {
       "id": "pulsera-de-sistema-solar",
       "nombre": "Pulsera de sistema solar",
-      "categoria": "Accesorios",
       "precio": 15000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/pulsera-de-sistema-solar.jpg",
@@ -438,7 +390,6 @@
     {
       "id": "sacapuntas",
       "nombre": "Sacapuntas",
-      "categoria": "Papelería",
       "precio": 6000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/sacapuntas.jpg",
@@ -447,7 +398,6 @@
     {
       "id": "sellos-de-astronomia",
       "nombre": "Sellos de astronomía",
-      "categoria": "Papelería",
       "precio": 2000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/sellos-de-astronomia.jpg",
@@ -456,7 +406,6 @@
     {
       "id": "separadores",
       "nombre": "Separadores",
-      "categoria": "Papelería",
       "precio": 1000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/separadores.jpg",
@@ -465,7 +414,6 @@
     {
       "id": "separadores-magneticos",
       "nombre": "Separadores magnéticos",
-      "categoria": "Papelería",
       "precio": 3000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/separadores-magneticos.jpg",
@@ -474,7 +422,6 @@
     {
       "id": "soportes-de-astronauta",
       "nombre": "Soportes de astronauta",
-      "categoria": "Accesorios",
       "precio": 15000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/soportes-de-astronauta.jpg",
@@ -483,7 +430,6 @@
     {
       "id": "stickers",
       "nombre": "Stickers",
-      "categoria": "Papelería",
       "precio": 1000,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/stickers.jpg",
@@ -492,7 +438,6 @@
     {
       "id": "stickers-luminosos",
       "nombre": "Stickers luminosos",
-      "categoria": "Papelería",
       "precio": 1500,
       "moneda": "COP",
       "imagen": "assets/img/astrochaza/stickers-luminosos.jpg",

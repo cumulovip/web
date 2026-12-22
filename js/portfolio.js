@@ -11,21 +11,7 @@
     observeReveals
   } = window.Cumulo;
 
-  const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
   const FALLBACK_EVENT_IMAGE = "assets/img/eventos/charla.png";
-
-  const formatEventDate = (iso) => {
-    const parts = String(iso || "").split("-");
-    if (parts.length === 3) {
-      const year = Number(parts[0]);
-      const month = Number(parts[1]);
-      const day = Number(parts[2]);
-      if (year && month && day) {
-        return `${day} ${MONTHS[month - 1] || ""} ${year}`;
-      }
-    }
-    return iso || "";
-  };
 
   const isActivitiesData = (data) => Boolean(
     data && Array.isArray(data.actividades) && data.actividades.length > 0 &&
@@ -95,40 +81,25 @@
     }
   };
 
-  const createEventCard = (event, index, activeFilters = {}) => {
+  const createEventCard = (event, index) => {
     const card = document.createElement("article");
     card.className = "event-card";
     card.dataset.reveal = "";
     card.style.transitionDelay = `${Math.min(index, 5) * 45}ms`;
     const title = getEventTitle(event);
-    const dateText = event.fechaTexto || formatEventDate(event.fecha);
-    const year = getEventYear(event);
-    const city = event.ciudad || "";
-    const category = event.categoria || "";
     const detailUrl = `evento.html?id=${encodeURIComponent(event.id)}`;
-    const tagButton = (type, value) => {
-      if (!value) return "";
-      const active = activeFilters[type] === value;
-      return `<button class="event-tag${active ? " is-active" : ""}" type="button" data-filter="${type}" data-value="${escapeHTML(value)}" aria-pressed="${active}">${escapeHTML(value)}</button>`;
-    };
+    const description = event.descripcion || "";
     card.innerHTML = `
-      <div class="event-card__media">
-        <img src="${escapeHTML(event.imagen || FALLBACK_EVENT_IMAGE)}" alt="${escapeHTML(title)}" loading="lazy" width="1200" height="800" onerror="this.onerror=null;this.src='${FALLBACK_EVENT_IMAGE}';">
-      </div>
-      <div class="event-card__body">
-        <span class="event-card__date">${escapeHTML(dateText)}</span>
-        <h3 class="event-card__title">${escapeHTML(title)}</h3>
-        ${event.lugar ? `<p class="event-card__place">${escapeHTML(event.lugar)}</p>` : ""}
-        <div class="event-card__tags" aria-label="Etiquetas del evento">
-          ${tagButton("city", city)}
-          ${tagButton("year", year)}
-          ${tagButton("category", category)}
+      <a class="event-card__link" href="${detailUrl}">
+        <div class="event-card__media">
+          <img src="${escapeHTML(event.imagen || FALLBACK_EVENT_IMAGE)}" alt="${escapeHTML(title)}" loading="lazy" width="1200" height="800" onerror="this.onerror=null;this.src='${FALLBACK_EVENT_IMAGE}';">
         </div>
-        ${event.descripcion ? `<p class="event-card__desc">${escapeHTML(event.descripcion)}</p>` : ""}
-        <div class="event-card__actions">
-          <a class="btn btn--ghost btn--sm" href="${detailUrl}">Ver más</a>
+        <div class="event-card__body">
+          <h3 class="event-card__title">${escapeHTML(title)}</h3>
+          ${description ? `<p class="event-card__desc">${escapeHTML(description)}</p>` : ""}
+          <span class="event-card__cta">Ver evento <span aria-hidden="true">→</span></span>
         </div>
-      </div>
+      </a>
     `;
     return card;
   };
@@ -179,15 +150,9 @@
         return;
       }
       const fragment = document.createDocumentFragment();
-      filtered.forEach((event, index) => fragment.appendChild(createEventCard(event, index, filters)));
+      filtered.forEach((event, index) => fragment.appendChild(createEventCard(event, index)));
       grid.replaceChildren(fragment);
       observeReveals(grid);
-    };
-
-    const setFilter = (key, value) => {
-      if (!(key in filters)) return;
-      filters[key] = filters[key] === value ? "" : value;
-      renderEvents();
     };
 
     if (citySelect) {
@@ -216,11 +181,6 @@
         renderEvents();
       });
     }
-    grid.addEventListener("click", (clickEvent) => {
-      const tag = clickEvent.target.closest("[data-filter]");
-      if (!tag || !grid.contains(tag)) return;
-      setFilter(tag.dataset.filter, tag.dataset.value || "");
-    });
 
     const load = async () => {
       grid.setAttribute("aria-busy", "true");
