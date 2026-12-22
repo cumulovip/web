@@ -4,8 +4,15 @@
   const { CONFIG, fetchJSON, escapeHTML, renderState, renderSkeletons, observeReveals } = window.Cumulo;
 
   const isAstrochazaData = (data) => Boolean(
-    data && Array.isArray(data.productos) &&
-    data.productos.every((product) => product && product.id && product.nombre && product.imagen && typeof product.precio === "number")
+    data && Array.isArray(data.productos) && data.productos.length > 0 &&
+    data.productos.every((product) => (
+      product &&
+      product.id &&
+      product.nombre &&
+      product.descripcion &&
+      typeof product.precio === "number" &&
+      /^assets\/img\/astrochaza\/[^/]+\.jpg$/i.test(product.imagen || "")
+    ))
   );
 
   const formatPrice = (price, currency) => {
