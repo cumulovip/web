@@ -81,7 +81,7 @@
     }
   };
 
-  const createEventCard = (event, index) => {
+    const createEventCard = (event, index) => {
     const card = document.createElement("article");
     card.className = "event-card";
     card.dataset.reveal = "";
@@ -89,6 +89,7 @@
     const title = getEventTitle(event);
     const detailUrl = `evento.html?id=${encodeURIComponent(event.id)}`;
     const description = event.descripcion || "";
+    const dateText = event.fechaTexto || event.fecha || "";
     card.innerHTML = `
       <a class="event-card__link" href="${detailUrl}">
         <div class="event-card__media">
@@ -96,6 +97,7 @@
         </div>
         <div class="event-card__body">
           <h3 class="event-card__title">${escapeHTML(title)}</h3>
+          ${dateText ? `<p class="event-card__date">${escapeHTML(dateText)}</p>` : ""}
           ${description ? `<p class="event-card__desc">${escapeHTML(description)}</p>` : ""}
           <span class="event-card__cta">Ver evento <span aria-hidden="true">→</span></span>
         </div>

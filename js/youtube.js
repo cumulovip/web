@@ -151,19 +151,7 @@
         if (poster) poster.addEventListener("click", () => renderPlayer(video, true));
       }
 
-      info.innerHTML = `
-        <div class="youtube-info__meta">
-          <span class="badge badge--yellow">${escapeHTML(video.categoria)}</span>
-          ${video.fecha ? `<span>${escapeHTML(formatDate(video.fecha))}</span>` : ""}
-          ${video.tipo ? `<span>${video.fecha ? "· " : ""}${escapeHTML(video.tipo)}</span>` : ""}
-        </div>
-        <h3 class="youtube-info__title">${escapeHTML(video.titulo)}</h3>
-        <p class="youtube-info__desc">${escapeHTML(video.descripcion || "Actividad de Cúmulo Sede Bogotá disponible en nuestro canal de YouTube.")}</p>
-        <div class="youtube-info__actions">
-          <a class="btn btn--primary btn--sm" href="https://www.youtube.com/watch?v=${encodeURIComponent(video.id)}" target="_blank" rel="noopener noreferrer">Ver en YouTube</a>
-          <a class="btn btn--ghost btn--sm" href="${escapeHTML(channelUrl)}" target="_blank" rel="noopener noreferrer">Visitar el canal</a>
-        </div>
-      `;
+      info.innerHTML = "";
 
       grid.querySelectorAll(".video-card").forEach((card) => {
         const active = card.dataset.videoId === selectedId;
@@ -322,18 +310,16 @@
         videos = data.videos.slice();
         channelUrl = data.canalUrl || CONFIG.links.youtube.url;
         if (channelButton) channelButton.href = channelUrl;
+        // Force only the desired categories
+        categories = ["Charlas", "Astrolecturas", "Divulgación"];
+        activeCategory = categories[0];
         rebuildCategories();
-        if (Array.isArray(data.categorias) && data.categorias.length) {
-          const configured = data.categorias.includes("Todas") ? data.categorias : ["Todas", ...data.categorias];
-          categories = [...new Set([...configured, ...categories])];
-        }
         const lead = document.getElementById("youtubeLead");
         if (lead && data.descripcion) lead.textContent = data.descripcion;
         const maxVideos = Number(data.maxVideos ?? CONFIG.youtube.maxVideos ?? 0);
         if (maxVideos > 0) videos = videos.slice(0, maxVideos);
-        featured.classList.remove("is-hidden");
-        renderCategories();
-        renderPlayer(videos[0], false);
+        // featured.classList.remove("is-hidden"); // keep featured hidden
+        renderGallery();
         renderGallery();
         grid.setAttribute("aria-busy", "false");
         loadFeed();

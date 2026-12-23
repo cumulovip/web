@@ -41,6 +41,7 @@
         <h3 class="product-card__title">${escapeHTML(product.nombre)}</h3>
         <p class="product-card__price">${escapeHTML(price)}</p>
         <img class="product-card__cart-icon" src="assets/img/cart-icon.png" alt="Agregar al carrito" data-add-to-cart="${escapeHTML(product.id)}" width="24" height="24">
+        <span class="cart-qty">0</span>
         <p class="product-card__desc">${escapeHTML(product.descripcion)}</p>
       </div>
     `;
@@ -51,7 +52,6 @@
     const grid = document.getElementById("astrochazaGrid");
     if (!grid) return;
 
-    const cartToggle = document.getElementById("astrochazaCartToggle");
     const cartCount = document.getElementById("astrochazaCartCount");
     const cartPanel = document.getElementById("astrochazaCartPanel");
     const cartOverlay = document.getElementById("astrochazaCartOverlay");
@@ -91,8 +91,11 @@
       const items = getCartItems();
       const count = getCartCount();
       if (cartCount) cartCount.textContent = String(count);
-      if (cartToggle) cartToggle.classList.toggle("has-items", count > 0);
-
+      // actualizar cantidad en botón flotante de carrito
+      const floatingQty = document.querySelector('.floating-cart .cart-qty');
+      if (floatingQty) floatingQty.textContent = count;
+      // actualizar cantidad en tarjetas de producto
+      document.querySelectorAll('.product-card .cart-qty')?.forEach(el => el.textContent = count);
       if (!items.length) {
         cartItems.innerHTML = '<p class="cart-panel__empty">Tu carrito está vacío. Agrega Astrochaza de Astrochaza para armar tu pedido.</p>';
         if (cartTotal) cartTotal.textContent = formatPrice(0, "COP");
@@ -177,14 +180,17 @@
       });
     }
 
-    if (cartToggle) {
-      cartToggle.addEventListener("click", () => setCartOpen(cartPanel ? cartPanel.hidden : false));
-    }
     if (cartClose) cartClose.addEventListener("click", () => setCartOpen(false));
     if (cartOverlay) cartOverlay.addEventListener("click", () => setCartOpen(false));
     if (buyButton) {
       buyButton.addEventListener("click", (event) => {
         if (buyButton.getAttribute("aria-disabled") === "true") event.preventDefault();
+      });
+    }
+    if (document.querySelector('.floating-cart')) {
+      document.querySelector('.floating-cart').addEventListener('click', (e) => {
+        e.preventDefault();
+        setCartOpen(!cartPanel.hidden);
       });
     }
     document.addEventListener("keydown", (event) => {
