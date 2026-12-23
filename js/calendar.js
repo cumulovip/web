@@ -6,13 +6,11 @@
   const initCalendar = () => {
     const iframe = document.getElementById("calendarFrame");
     const shell = document.getElementById("calendarShell");
-    const fallbackLink = document.getElementById("calendarFallbackLink");
     const reloadButton = document.getElementById("calendarReload");
     const loadingText = document.querySelector("#calendarLoading span:last-child");
     if (!iframe || !shell) return;
 
-    const { embedSrc, publicUrl } = CONFIG.calendar;
-    if (fallbackLink) fallbackLink.href = publicUrl;
+    const { embedSrc } = CONFIG.calendar;
 
     let timeoutId = null;
 
@@ -31,7 +29,7 @@
       if (timeoutId) window.clearTimeout(timeoutId);
       timeoutId = window.setTimeout(() => {
         if (!shell.classList.contains("is-loaded")) {
-          if (loadingText) loadingText.textContent = "El calendario está tardando en cargar. Puedes abrirlo en Google Calendar.";
+          if (loadingText) loadingText.textContent = "El calendario está tardando en cargar.";
           shell.classList.add("is-loaded");
         }
       }, 9000);

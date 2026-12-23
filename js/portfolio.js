@@ -5,7 +5,6 @@
     CONFIG,
     fetchJSON,
     escapeHTML,
-    whatsappUrl,
     renderState,
     renderSkeletons,
     observeReveals
@@ -31,24 +30,16 @@
     card.className = "activity-card";
     card.dataset.reveal = "";
     card.style.transitionDelay = `${Math.min(index, 5) * 60}ms`;
-    const tags = (activity.etiquetas || []).map((tag) => `<span class="tag">${escapeHTML(tag)}</span>`).join("");
-    const message = `Hola Cúmulo, me interesa la actividad "${activity.titulo}". ¿Podrían darme más información?`;
     card.innerHTML = `
       <div class="activity-card__media">
         <img src="${escapeHTML(activity.imagen)}" alt="${escapeHTML(activity.titulo)}" loading="lazy" width="1200" height="800">
-        <span class="badge badge--yellow">${escapeHTML(activity.categoria || "Actividad")}</span>
         <span class="activity-card__index">${String(index + 1).padStart(2, "0")}</span>
       </div>
       <div class="activity-card__body">
         <h3 class="activity-card__title">${escapeHTML(activity.titulo)}</h3>
         <p class="activity-card__desc">${escapeHTML(activity.descripcion)}</p>
-        ${tags ? `<div class="activity-card__tags">${tags}</div>` : ""}
         <div class="activity-card__meta">
-          ${activity.idealPara ? `<span><strong>Ideal para:</strong> ${escapeHTML(activity.idealPara)}</span>` : ""}
           ${activity.duracion ? `<span><strong>Duración:</strong> ${escapeHTML(activity.duracion)}</span>` : ""}
-        </div>
-        <div class="activity-card__actions">
-          <a class="btn btn--whatsapp btn--sm btn--block" href="${escapeHTML(whatsappUrl(message))}" target="_blank" rel="noopener noreferrer">Consultar por WhatsApp</a>
         </div>
       </div>
     `;
@@ -81,6 +72,32 @@
     }
   };
 
+    const CITY_DEPARTMENTS = {
+      "Palmira": "Valle del Cauca",
+      "Fómeque": "Cundinamarca",
+      "Villa de Leyva": "Boyacá",
+      "Cajicá": "Cundinamarca",
+      "Mosquera": "Cundinamarca",
+      "Chía": "Cundinamarca",
+      "Villavieja": "Huila",
+      "Prado": "Tolima",
+      "Macaravita": "Santander",
+      "Ráquira": "Boyacá",
+      "Sopó": "Cundinamarca",
+      "Tocancipá": "Cundinamarca"
+    };
+
+    const getCityLabel = (event) => {
+      const city = String(event.ciudad || "").trim();
+      if (!city) return "";
+      if (CITY_DEPARTMENTS[city]) return `${city}, ${CITY_DEPARTMENTS[city]}`;
+      if (city === "Bogotá" || city === "Virtual") return city;
+      const place = String(event.lugar || "").trim();
+      const match = place.match(/,\s*([^,]+)$/);
+      if (match && match[1].trim() !== "Colombia") return `${city}, ${match[1].trim()}`;
+      return city;
+    };
+
     const createEventCard = (event, index) => {
     const card = document.createElement("article");
     card.className = "event-card";
@@ -90,6 +107,7 @@
     const detailUrl = `evento.html?id=${encodeURIComponent(event.id)}`;
     const description = event.descripcion || "";
     const dateText = event.fechaTexto || event.fecha || "";
+    const cityLabel = getCityLabel(event);
     card.innerHTML = `
       <a class="event-card__link" href="${detailUrl}">
         <div class="event-card__media">
@@ -97,7 +115,10 @@
         </div>
         <div class="event-card__body">
           <h3 class="event-card__title">${escapeHTML(title)}</h3>
-          ${dateText ? `<p class="event-card__date">${escapeHTML(dateText)}</p>` : ""}
+          ${dateText || cityLabel ? `<div class="event-card__when">
+            ${dateText ? `<p class="event-card__date">${escapeHTML(dateText)}</p>` : ""}
+            ${cityLabel ? `<p class="event-card__city">${escapeHTML(cityLabel)}</p>` : ""}
+          </div>` : ""}
           ${description ? `<p class="event-card__desc">${escapeHTML(description)}</p>` : ""}
           <span class="event-card__cta">Ver evento <span aria-hidden="true">→</span></span>
         </div>
@@ -105,6 +126,22 @@
     `;
     return card;
   };
+
+  const CV_REGIONS = [
+    { value: "bogota", label: "Bogotá" },
+    { value: "fuera-bogota", label: "Fuera de Bogotá" },
+    { value: "virtual", label: "Eventos virtuales" }
+  ];
+
+  const CV_CATEGORIES = [
+    { value: "festival", label: "Festival", aliases: ["Festival"] },
+    { value: "conferencias", label: "Conferencias", aliases: ["Conferencia", "Charla"] },
+    { value: "talleres", label: "Talleres", aliases: ["Taller"] },
+    { value: "eventos-astronomicos", label: "Eventos astronómicos", aliases: ["Observación", "Observatorio", "Encuentro", "Feria", "Comunidad", "Medio"] },
+    { value: "visitas-colegios", label: "Visitas a colegios", aliases: ["Visita a colegio", "Colegio"] },
+    { value: "visitas-universidades", label: "Visitas a universidades", aliases: ["Visita a universidad", "Visita"] },
+    { value: "domo-planetario", label: "Domo planetario", aliases: ["Domo"] }
+  ];
 
   const initCV = () => {
     const grid = document.getElementById("cvEventsGrid");
@@ -117,11 +154,31 @@
     const filters = { city: "", year: "", category: "" };
     let events = [];
 
+    const matchesRegion = (value, event) => {
+      if (!value) return true;
+      if (value === "bogota") return event.ciudad === "Bogotá";
+      if (value === "fuera-bogota") return Boolean(event.ciudad) && event.ciudad !== "Bogotá" && event.ciudad !== "Virtual";
+      if (value === "virtual") return event.ciudad === "Virtual";
+      return true;
+    };
+
     const uniqueSorted = (values, compare) => [...new Set(values.filter(Boolean))].sort(compare);
     const populateSelect = (select, label, values) => {
       if (!select) return;
       select.innerHTML = `<option value="">${escapeHTML(label)}</option>${values.map((value) => `<option value="${escapeHTML(value)}">${escapeHTML(value)}</option>`).join("")}`;
       select.disabled = false;
+    };
+    const populateOptions = (select, label, options) => {
+      if (!select) return;
+      select.innerHTML = `<option value="">${escapeHTML(label)}</option>${options.map((option) => `<option value="${escapeHTML(option.value)}">${escapeHTML(option.label)}</option>`).join("")}`;
+      select.disabled = false;
+    };
+    const matchesCategory = (event) => {
+      if (!filters.category) return true;
+      const category = CV_CATEGORIES.find((item) => item.value === filters.category);
+      if (!category) return true;
+      const eventCategory = String(event.categoria || "").trim();
+      return eventCategory === category.label || category.aliases.includes(eventCategory);
     };
     const hasActiveFilters = () => Boolean(filters.city || filters.year || filters.category);
     const syncControls = () => {
@@ -133,9 +190,9 @@
 
     const renderEvents = () => {
       const filtered = events.filter((event) => {
-        const cityMatch = !filters.city || event.ciudad === filters.city;
+        const cityMatch = matchesRegion(filters.city, event);
         const yearMatch = !filters.year || getEventYear(event) === filters.year;
-        const categoryMatch = !filters.category || event.categoria === filters.category;
+        const categoryMatch = matchesCategory(event);
         return cityMatch && yearMatch && categoryMatch;
       });
       if (count) {
@@ -205,15 +262,13 @@
             const orderB = Number(b.orden) || 0;
             return orderA - orderB || String(a.fecha).localeCompare(String(b.fecha));
           });
-        const cities = uniqueSorted(events.map((event) => event.ciudad), (a, b) => a.localeCompare(b, "es"));
         const years = uniqueSorted(events.map(getEventYear), (a, b) => Number(b) - Number(a));
-        const categories = uniqueSorted(events.map((event) => event.categoria), (a, b) => a.localeCompare(b, "es"));
-        populateSelect(citySelect, "Todas las ciudades", cities);
+        populateOptions(citySelect, "Todas las ciudades", CV_REGIONS);
         populateSelect(yearSelect, "Todos los años", years);
-        populateSelect(categorySelect, "Todas las categorías", categories);
-        if (!cities.includes(filters.city)) filters.city = "";
+        populateOptions(categorySelect, "Todas las categorías", CV_CATEGORIES);
+        if (!CV_REGIONS.some((region) => region.value === filters.city)) filters.city = "";
         if (!years.includes(filters.year)) filters.year = "";
-        if (!categories.includes(filters.category)) filters.category = "";
+        if (!CV_CATEGORIES.some((category) => category.value === filters.category)) filters.category = "";
         renderEvents();
         grid.setAttribute("aria-busy", "false");
       } catch (error) {

@@ -36,12 +36,14 @@
     card.innerHTML = `
       <div class="product-card__media">
         <img src="${escapeHTML(product.imagen)}" alt="${escapeHTML(product.nombre)}" loading="lazy" width="1200" height="800">
+        <button class="product-card__cart" type="button" data-add-to-cart="${escapeHTML(product.id)}" aria-label="Agregar ${escapeHTML(product.nombre)} al carrito">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1"/><circle cx="17" cy="20" r="1"/><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 8H6"/></svg>
+          <span class="cart-qty" data-product-qty="${escapeHTML(product.id)}" hidden>0</span>
+        </button>
       </div>
       <div class="product-card__body">
         <h3 class="product-card__title">${escapeHTML(product.nombre)}</h3>
         <p class="product-card__price">${escapeHTML(price)}</p>
-        <img class="product-card__cart-icon" src="assets/img/cart-icon.png" alt="Agregar al carrito" data-add-to-cart="${escapeHTML(product.id)}" width="24" height="24">
-        <span class="cart-qty">0</span>
         <p class="product-card__desc">${escapeHTML(product.descripcion)}</p>
       </div>
     `;
@@ -59,6 +61,7 @@
     const cartItems = document.getElementById("astrochazaCartItems");
     const cartTotal = document.getElementById("astrochazaCartTotal");
     const buyButton = document.getElementById("astrochazaCartBuy");
+    const cartToggle = document.querySelector(".floating-cart");
     const cart = new Map();
     let products = [];
     let whatsappNumber = "573332503218";
@@ -76,7 +79,10 @@
       cartPanel.hidden = !open;
       cartOverlay.hidden = !open;
       document.body.classList.toggle("cart-open", open);
-      if (cartToggle) cartToggle.setAttribute("aria-expanded", String(open));
+      if (cartToggle) {
+        cartToggle.setAttribute("aria-expanded", String(open));
+        cartToggle.setAttribute("aria-pressed", String(open));
+      }
       if (open) {
         lastFocused = document.activeElement;
         if (cartClose) cartClose.focus();
@@ -91,13 +97,20 @@
       const items = getCartItems();
       const count = getCartCount();
       if (cartCount) cartCount.textContent = String(count);
-      // actualizar cantidad en botón flotante de carrito
-      const floatingQty = document.querySelector('.floating-cart .cart-qty');
-      if (floatingQty) floatingQty.textContent = count;
-      // actualizar cantidad en tarjetas de producto
-      document.querySelectorAll('.product-card .cart-qty')?.forEach(el => el.textContent = count);
+      if (cartToggle) {
+        const floatingQty = cartToggle.querySelector(".cart-qty");
+        if (floatingQty) {
+          floatingQty.textContent = String(count);
+          floatingQty.hidden = count <= 0;
+        }
+      }
+      document.querySelectorAll("[data-product-qty]").forEach((element) => {
+        const quantity = cart.get(element.dataset.productQty) || 0;
+        element.textContent = String(quantity);
+        element.hidden = quantity <= 0;
+      });
       if (!items.length) {
-        cartItems.innerHTML = '<p class="cart-panel__empty">Tu carrito está vacío. Agrega Astrochaza de Astrochaza para armar tu pedido.</p>';
+        cartItems.innerHTML = '<p class="cart-panel__empty">Tu carrito está vacío. Agrega productos de Cúmulo para armar tu pedido.</p>';
         if (cartTotal) cartTotal.textContent = formatPrice(0, "COP");
         if (buyButton) {
           buyButton.classList.add("is-disabled");
@@ -187,10 +200,10 @@
         if (buyButton.getAttribute("aria-disabled") === "true") event.preventDefault();
       });
     }
-    if (document.querySelector('.floating-cart')) {
-      document.querySelector('.floating-cart').addEventListener('click', (e) => {
-        e.preventDefault();
-        setCartOpen(!cartPanel.hidden);
+    if (cartToggle) {
+      cartToggle.addEventListener("click", (event) => {
+        event.preventDefault();
+        setCartOpen(!cartPanel || cartPanel.hidden);
       });
     }
     document.addEventListener("keydown", (event) => {

@@ -45,6 +45,12 @@
         short: "Canal",
         url: "https://whatsapp.com/channel/0029VaRhpRQHwXbGuyprbB1a",
         icon: "canal"
+      },
+      email: {
+        label: "Correo: cumulobogota@gmail.com",
+        short: "Correo",
+        url: "mailto:cumulobogota@gmail.com",
+        icon: "email"
       }
     },
     calendar: {
@@ -75,7 +81,8 @@
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l16 16"/><path d="M20 4L4 20"/></svg>',
     threads: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/></svg>',
     youtube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4"/><polygon points="10 9 15 12 10 15 10 9"/></svg>',
-    canal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49"/><path d="M7.76 16.24a6 6 0 0 1 0-8.49"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M4.93 19.07a10 10 0 0 1 0-14.14"/></svg>'
+    canal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49"/><path d="M7.76 16.24a6 6 0 0 1 0-8.49"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M4.93 19.07a10 10 0 0 1 0-14.14"/></svg>',
+    email: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/></svg>'
   };
 
   const escapeHTML = (value) => String(value ?? "")
@@ -186,12 +193,17 @@
         const anchor = document.createElement("a");
         anchor.className = `social-btn social-btn--${variant}`;
         anchor.href = link.url;
-        anchor.target = "_blank";
-        anchor.rel = "noopener noreferrer";
+        if (!link.url.startsWith("mailto:")) {
+          anchor.target = "_blank";
+          anchor.rel = "noopener noreferrer";
+        }
         anchor.title = link.label;
         anchor.setAttribute("aria-label", link.label);
         const label = compact ? (link.short || link.label) : link.label;
-        anchor.innerHTML = `${icons[link.icon] || icons.link}<span>${escapeHTML(label)}</span>`;
+        const iconOnly = variant === "contact" || variant === "footer";
+        anchor.innerHTML = iconOnly
+          ? (icons[link.icon] || icons.link)
+          : `${icons[link.icon] || icons.link}<span>${escapeHTML(label)}</span>`;
         fragment.appendChild(anchor);
       });
       container.replaceChildren(fragment);
@@ -284,6 +296,19 @@
         view.hidden = !active;
         view.classList.toggle("is-active", active);
       });
+      document.body.classList.toggle("view-productos", target.id === "astrochaza");
+      if (target.id !== "astrochaza") {
+        document.body.classList.remove("cart-open");
+        const cartPanel = document.getElementById("astrochazaCartPanel");
+        const cartOverlay = document.getElementById("astrochazaCartOverlay");
+        if (cartPanel) cartPanel.hidden = true;
+        if (cartOverlay) cartOverlay.hidden = true;
+        const cartToggle = document.querySelector(".floating-cart");
+        if (cartToggle) {
+          cartToggle.setAttribute("aria-expanded", "false");
+          cartToggle.setAttribute("aria-pressed", "false");
+        }
+      }
       navLinks.forEach((link) => {
         const active = link.getAttribute("href") === `#${target.id}`;
         link.classList.toggle("is-active", active);
@@ -308,10 +333,27 @@
       observeReveals(target);
     };
 
+    const scrollToHashTarget = (id) => {
+      const target = document.getElementById(id);
+      if (!target) return false;
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (window.location.hash !== `#${id}`) {
+        if (window.history && typeof window.history.pushState === "function") {
+          window.history.pushState(null, "", `#${id}`);
+        } else {
+          window.location.hash = id;
+        }
+      }
+      closeMenu();
+      return true;
+    };
+
     const handleLocation = () => {
       const id = getHashId();
       if (views.some((view) => view.id === id)) {
         showView(id, { updateHash: false, scroll: true });
+      } else if (id && document.getElementById(id)) {
+        document.getElementById(id).scrollIntoView({ behavior: "auto", block: "start" });
       }
     };
 
@@ -321,7 +363,11 @@
         if (!href.startsWith("#")) return;
         event.preventDefault();
         const id = href.slice(1);
-        showView(id, { updateHash: id !== currentId, scroll: true });
+        if (views.some((view) => view.id === id)) {
+          showView(id, { updateHash: id !== currentId, scroll: true });
+        } else {
+          scrollToHashTarget(id);
+        }
       });
     });
 
@@ -344,6 +390,10 @@
       updateHash: false,
       scroll: false
     });
+    if (initialId && !views.some((view) => view.id === initialId)) {
+      const target = document.getElementById(initialId);
+      if (target) window.requestAnimationFrame(() => target.scrollIntoView({ behavior: "auto", block: "start" }));
+    }
   };
 
   const initYear = () => {

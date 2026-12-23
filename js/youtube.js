@@ -5,6 +5,10 @@
 
   const FALLBACK_THUMB = "assets/img/actividades/charlas-astronomia.png";
   const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+  const TARGET_CATEGORIES = ["Charlas", "Astrolecturas", "Divulgación"];
+  const normalizeCategory = (category) => (
+    TARGET_CATEGORIES.includes(category) ? category : "Divulgación"
+  );
 
   const isYouTubeData = (data) => Boolean(
     data && Array.isArray(data.videos) && data.videos.length > 0 &&
@@ -111,10 +115,9 @@
     const grid = document.getElementById("youtubeGrid");
     const featured = document.getElementById("youtubeFeatured");
     const player = document.getElementById("youtubePlayer");
-    const info = document.getElementById("youtubeInfo");
     const categoriesContainer = document.getElementById("youtubeCategories");
     const count = document.getElementById("youtubeCount");
-    if (!grid || !featured || !player || !info) return;
+    if (!grid || !featured || !player) return;
 
     let videos = [];
     let categories = [];
@@ -130,8 +133,7 @@
       const offset = (header ? header.offsetHeight : 0) + 16;
       const rect = player.getBoundingClientRect();
       if (rect.top < offset || rect.bottom > window.innerHeight) {
-        const top = player.getBoundingClientRect().top + window.scrollY - offset;
-        window.scrollTo({ top, behavior: "smooth" });
+        player.scrollIntoView({ behavior: "smooth", block: "center" });
       }
     };
 
@@ -139,7 +141,7 @@
       if (!video) return;
       selectedId = video.id;
       if (autoplay) {
-        player.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.id)}?autoplay=1&rel=0" title="${escapeHTML(video.titulo)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy"></iframe>`;
+        player.innerHTML = `<iframe src="https://www.youtube.com/embed/${encodeURIComponent(video.id)}?autoplay=1&rel=0&playsinline=1" title="${escapeHTML(video.titulo)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
       } else {
         const thumb = `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/hqdefault.jpg`;
         player.innerHTML = `
@@ -151,8 +153,6 @@
         if (poster) poster.addEventListener("click", () => renderPlayer(video, true));
       }
 
-      info.innerHTML = "";
-
       grid.querySelectorAll(".video-card").forEach((card) => {
         const active = card.dataset.videoId === selectedId;
         card.classList.toggle("is-active", active);
@@ -161,6 +161,8 @@
     };
 
     const selectVideo = (video, autoplay, shouldScroll = false) => {
+      featured.classList.remove("is-hidden");
+      featured.classList.add("is-visible");
       renderPlayer(video, autoplay);
       if (shouldScroll) scrollPlayerIntoView();
     };
@@ -232,9 +234,8 @@
     };
 
     const rebuildCategories = () => {
-      const unique = [...new Set(videos.map((video) => video.categoria).filter(Boolean))];
-      categories = ["Todas", ...unique];
-      if (activeCategory !== "Todas" && !categories.includes(activeCategory)) {
+      categories = ["Todas", ...TARGET_CATEGORIES];
+      if (!categories.includes(activeCategory)) {
         activeCategory = "Todas";
       }
     };
@@ -242,7 +243,7 @@
     const applyFeedItems = (feedItems) => {
       if (!feedItems.length) return;
       const byId = new Map(videos.map((video) => [video.id, video]));
-      const defaultCategory = feedConfig.feedCategory || "Actividades";
+      const defaultCategory = normalizeCategory(feedConfig.feedCategory || "Actividades");
       let added = 0;
       feedItems.forEach((item) => {
         if (!item.id) return;
@@ -256,7 +257,7 @@
           id: item.id,
           titulo: item.titulo || "Video de Cúmulo",
           fecha: item.fecha || "",
-          categoria: item.categoria || defaultCategory,
+          categoria: normalizeCategory(item.categoria || defaultCategory),
           tipo: item.tipo || "Video",
           descripcion: item.descripcion || "Video del canal de YouTube de Cúmulo Sede Bogotá.",
           url: `https://www.youtube.com/watch?v=${item.id}`
@@ -285,8 +286,8 @@
 
       rebuildCategories();
       renderCategories();
-      if (!videos.some((video) => video.id === selectedId)) {
-        renderPlayer(videos[0], false);
+      if (selectedId && !videos.some((video) => video.id === selectedId)) {
+        selectedId = null;
       }
       renderGallery();
     };
@@ -307,19 +308,20 @@
       try {
         const data = await fetchJSON(CONFIG.data.charlas, isYouTubeData);
         feedConfig = data;
-        videos = data.videos.slice();
+        videos = data.videos.map((video) => ({
+          ...video,
+          categoria: normalizeCategory(video.categoria)
+        }));
         channelUrl = data.canalUrl || CONFIG.links.youtube.url;
         if (channelButton) channelButton.href = channelUrl;
-        // Force only the desired categories
-        categories = ["Charlas", "Astrolecturas", "Divulgación"];
-        activeCategory = categories[0];
-        rebuildCategories();
+        categories = ["Todas", ...TARGET_CATEGORIES];
+        activeCategory = "Todas";
         const lead = document.getElementById("youtubeLead");
         if (lead && data.descripcion) lead.textContent = data.descripcion;
         const maxVideos = Number(data.maxVideos ?? CONFIG.youtube.maxVideos ?? 0);
         if (maxVideos > 0) videos = videos.slice(0, maxVideos);
-        // featured.classList.remove("is-hidden"); // keep featured hidden
-        renderGallery();
+        rebuildCategories();
+        renderCategories();
         renderGallery();
         grid.setAttribute("aria-busy", "false");
         loadFeed();

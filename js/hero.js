@@ -7,6 +7,16 @@
 
   const MANIFEST_URL = "data/hero-images.json";
   const DEFAULT_ALT = "Imagen astronómica de Cúmulo Sede Bogotá";
+  const AUTOPLAY_MS = 6000;
+
+  const prevButton = document.getElementById("heroPrev");
+  const nextButton = document.getElementById("heroNext");
+  const dotsContainer = document.getElementById("heroDots");
+
+  let images = [];
+  let currentIndex = 0;
+  let switchToken = 0;
+  let autoplayTimer = null;
 
   const normalizeImages = (data) => {
     const list = Array.isArray(data)
@@ -32,31 +42,116 @@
     return decoded.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
   };
 
-  const showImage = (src) => {
-    const title = titleFromPath(src);
-    image.src = encodeURI(src);
-    image.alt = title ? `${title} — Cúmulo Sede Bogotá` : DEFAULT_ALT;
-    if (visual) visual.classList.add("is-loaded");
+  const updateControls = () => {
+    if (!dotsContainer) return;
+    Array.from(dotsContainer.children).forEach((dot, index) => {
+      const isActive = index === currentIndex;
+      dot.classList.toggle("is-active", isActive);
+      dot.setAttribute("aria-current", isActive ? "true" : "false");
+    });
   };
 
-  const loadRandomImage = async () => {
+  const showImage = (nextIndex) => {
+    if (!images.length) return;
+    currentIndex = (nextIndex + images.length) % images.length;
+    const src = images[currentIndex];
+    const title = titleFromPath(src);
+    const alt = title ? `${title} — Cúmulo Sede Bogotá` : DEFAULT_ALT;
+    const encoded = encodeURI(src);
+    const token = ++switchToken;
+
+    visual?.classList.remove("is-loaded");
+
+    const loader = new Image();
+    loader.onload = () => {
+      if (token !== switchToken) return;
+      image.src = encoded;
+      image.alt = alt;
+      requestAnimationFrame(() => visual?.classList.add("is-loaded"));
+      updateControls();
+    };
+    loader.onerror = () => {
+      if (token !== switchToken) return;
+      updateControls();
+    };
+    loader.src = encoded;
+  };
+
+  const stopAutoplay = () => {
+    if (autoplayTimer) {
+      clearInterval(autoplayTimer);
+      autoplayTimer = null;
+    }
+  };
+
+  const startAutoplay = () => {
+    stopAutoplay();
+    if (images.length < 2) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    autoplayTimer = setInterval(() => showImage(currentIndex + 1), AUTOPLAY_MS);
+  };
+
+  const goTo = (index) => {
+    showImage(index);
+    startAutoplay();
+  };
+
+  const buildDots = () => {
+    if (!dotsContainer) return;
+    const fragment = document.createDocumentFragment();
+    images.forEach((src, index) => {
+      const title = titleFromPath(src);
+      const dot = document.createElement("button");
+      dot.type = "button";
+      dot.className = "hero__dot";
+      dot.setAttribute("aria-label", title ? `Ver imagen: ${title}` : `Ver imagen ${index + 1}`);
+      dot.addEventListener("click", () => goTo(index));
+      fragment.appendChild(dot);
+    });
+    dotsContainer.replaceChildren(fragment);
+  };
+
+  const initCarousel = () => {
+    const hasMultiple = images.length > 1;
+    if (prevButton) {
+      prevButton.hidden = !hasMultiple;
+      prevButton.addEventListener("click", () => goTo(currentIndex - 1));
+    }
+    if (nextButton) {
+      nextButton.hidden = !hasMultiple;
+      nextButton.addEventListener("click", () => goTo(currentIndex + 1));
+    }
+    if (dotsContainer) dotsContainer.hidden = !hasMultiple;
+
+    buildDots();
+    showImage(0);
+    startAutoplay();
+
+    if (visual) {
+      visual.addEventListener("pointerenter", stopAutoplay);
+      visual.addEventListener("pointerleave", startAutoplay);
+      visual.addEventListener("focusin", stopAutoplay);
+      visual.addEventListener("focusout", startAutoplay);
+    }
+  };
+
+  const loadImages = async () => {
     try {
       const response = await fetch(MANIFEST_URL, { cache: "no-store" });
       if (!response.ok) {
         throw new Error(`No se pudo cargar ${MANIFEST_URL} (HTTP ${response.status}).`);
       }
       const data = await response.json();
-      const images = normalizeImages(data);
+      images = normalizeImages(data);
       if (!images.length) {
         throw new Error("No hay imágenes disponibles en assets/img/images.");
       }
-      const randomIndex = Math.floor(Math.random() * images.length);
-      showImage(images[randomIndex]);
+      initCarousel();
     } catch (error) {
       if (visual) visual.classList.add("is-empty");
-      console.warn("No se pudo mostrar la imagen aleatoria del inicio:", error.message);
+      console.warn("No se pudo mostrar el carrusel del inicio:", error.message);
     }
   };
 
-  loadRandomImage();
+  loadImages();
 })();
