@@ -222,30 +222,28 @@
 
     <section class="section view" id="libreria-virtual" data-view data-title="Librería virtual" hidden>
       <div class="container">
-        <div class="section-head" data-reveal>
-          <h2 class="section-title" id="libreria-title">Librería virtual</h2>
-          <p class="section-lead">Aquí puedes leer y descargar libros y artículos de Cúmulo.</p>
-        </div>
         <div class="libreria-grid" id="libreriaGrid" aria-live="polite">
           <div class="book-reader" data-reveal>
             <div class="book" id="bookReader">
+              <div class="book__heading">
+                <h3 class="book__title">Astronomía al viento</h3>
+                <a class="book__download" href="data/Astronom%C3%ADa%20al%20viento.pdf" download="Astronomía al viento.pdf" aria-label="Descargar libro" title="Descargar libro">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                </a>
+              </div>
               <div class="book__stage" id="bookStage">
+                <button class="book__nav book__nav--prev" id="bookPrev" type="button" aria-label="Página anterior">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+                </button>
                 <div class="book__viewport" id="bookViewport">
                   <canvas id="bookCanvas" aria-label="Página del libro Astronomía al viento"></canvas>
-                  <button class="book__nav book__nav--prev" id="bookPrev" type="button" aria-label="Página anterior">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
-                  </button>
-                  <button class="book__nav book__nav--next" id="bookNext" type="button" aria-label="Página siguiente">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
-                  </button>
                 </div>
+                <button class="book__nav book__nav--next" id="bookNext" type="button" aria-label="Página siguiente">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+                </button>
               </div>
               <p class="book__page" id="bookPage" aria-live="polite">1 / 1</p>
             </div>
-            <a class="btn btn--brand" href="data/Astronom%C3%ADa%20al%20viento.pdf" download="Astronomía al viento.pdf">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              Descargar libro
-            </a>
           </div>
         </div>
       </div>

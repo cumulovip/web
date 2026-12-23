@@ -866,6 +866,18 @@
   font-size: 0.85rem;
 }
 
+#charlas .section-head {
+  margin-bottom: 1.5rem;
+}
+
+#charlas-title {
+  font-size: clamp(1.6rem, 3vw, 2.15rem);
+}
+
+#youtubeLead {
+  font-size: 0.9rem;
+}
+
 .youtube-featured {
   display: flex;
   justify-content: center;
@@ -1495,7 +1507,7 @@ body.cart-open {
 
 .site-footer {
   position: relative;
-  padding: 2.5rem 0 1.8rem;
+  padding: 1.25rem 0 1.25rem;
   border-top: 1px solid var(--border);
   background: rgba(5, 7, 18, 0.88);
 }
@@ -1561,13 +1573,15 @@ body.cart-open {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 0.75rem;
-  margin-top: 2.5rem;
-  padding-top: 1.4rem;
-  border-top: 1px solid var(--border);
+  margin-top: 0.4rem;
+  padding-top: 0;
+  border-top: 0;
   color: var(--muted);
   font-size: 0.78rem;
+  line-height: 1.4;
+  text-align: center;
 }
 
 .footer-bottom a {
@@ -1649,7 +1663,7 @@ body.cart-open {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1.25rem;
+  gap: 0.5rem;
 }
 
 .contact-links {
@@ -1969,6 +1983,11 @@ body.cart-open {
   }
 }
 
+#libreria-virtual {
+  padding-top: calc(var(--header-h) + 0.75rem);
+  padding-bottom: 1.5rem;
+}
+
 .libreria-grid {
   display: flex;
   align-items: center;
@@ -1981,7 +2000,7 @@ body.cart-open {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1.25rem;
+  gap: 0.85rem;
   width: 100%;
   min-width: 0;
   max-width: 100%;
@@ -1994,11 +2013,48 @@ body.cart-open {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.75rem;
+  gap: 0.45rem;
   width: 100%;
   min-width: 0;
   max-width: 100%;
   margin: 0 auto;
+}
+
+.book__heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.book__title {
+  margin: 0;
+  font-size: clamp(1.2rem, 2.2vw, 1.55rem);
+  line-height: 1.25;
+}
+
+.book__download {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: rgba(5, 7, 18, 0.65);
+  color: var(--yellow-soft);
+  transition: background var(--transition), border-color var(--transition), color var(--transition), transform var(--transition);
+}
+
+.book__download:hover {
+  background: var(--brand);
+  border-color: rgba(165, 180, 252, 0.6);
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.book__download svg {
+  width: 17px;
+  height: 17px;
 }
 
 .book__stage {
@@ -2006,6 +2062,7 @@ body.cart-open {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 0.75rem;
   width: 100%;
   min-width: 0;
   margin: 0 auto;
@@ -2017,6 +2074,14 @@ body.cart-open {
   flex: 0 0 auto;
   max-width: 100%;
   margin: 0 auto;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.book__viewport.is-dragging {
+  cursor: grabbing;
 }
 
 .book__viewport canvas {
@@ -2050,9 +2115,7 @@ body.cart-open {
 }
 
 .book__nav {
-  position: absolute;
-  top: 50%;
-  z-index: 3;
+  flex: 0 0 auto;
   display: grid;
   place-items: center;
   width: 42px;
@@ -2062,7 +2125,6 @@ body.cart-open {
   border-radius: 50%;
   background: rgba(5, 7, 18, 0.65);
   color: #fff;
-  transform: translateY(-50%);
   backdrop-filter: blur(6px);
   transition: background var(--transition), border-color var(--transition), color var(--transition), opacity var(--transition);
 }
@@ -2081,14 +2143,6 @@ body.cart-open {
 .book__nav svg {
   width: 22px;
   height: 22px;
-}
-
-.book__nav--prev {
-  left: 0.75rem;
-}
-
-.book__nav--next {
-  right: 0.75rem;
 }
 
 .book__page {

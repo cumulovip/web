@@ -141,7 +141,23 @@
       if (!video) return;
       selectedId = video.id;
       if (autoplay) {
-        player.innerHTML = `<iframe src="https://www.youtube.com/embed/${encodeURIComponent(video.id)}?autoplay=1&rel=0&playsinline=1" title="${escapeHTML(video.titulo)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
+        const iframe = document.createElement("iframe");
+        iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.id)}?autoplay=1&rel=0&playsinline=1&enablejsapi=1`;
+        iframe.title = video.titulo;
+        iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+        iframe.allowFullscreen = true;
+        iframe.referrerPolicy = "strict-origin-when-cross-origin";
+        const requestPlay = () => {
+          const target = iframe.contentWindow;
+          if (!target) return;
+          target.postMessage(JSON.stringify({ event: "command", func: "playVideo", args: [] }), "*");
+        };
+        iframe.addEventListener("load", () => {
+          requestPlay();
+          window.setTimeout(requestPlay, 400);
+        });
+        player.replaceChildren(iframe);
+        requestPlay();
       } else {
         const thumb = `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/hqdefault.jpg`;
         player.innerHTML = `
@@ -218,7 +234,6 @@
         card.innerHTML = `
           <span class="video-card__media">
             <img src="${thumb}" alt="Miniatura de ${escapeHTML(video.titulo)}" loading="lazy" width="480" height="360" onerror="this.onerror=null;this.src='${FALLBACK_THUMB}';">
-            <span class="badge badge--purple">${escapeHTML(video.categoria)}</span>
             <span class="video-card__play">${PLAY_ICON}</span>
           </span>
           <span class="video-card__body">

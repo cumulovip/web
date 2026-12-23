@@ -33,10 +33,12 @@
   };
 
   const computeDisplaySize = () => {
+    const arrowWidth = (prevButton ? prevButton.offsetWidth : 42) + (nextButton ? nextButton.offsetWidth : 42);
+    const arrowSpace = arrowWidth + 24;
     const measuredWidth = stage.clientWidth;
     const stageWidth = measuredWidth > 0
-      ? measuredWidth
-      : Math.max(260, window.innerWidth - 40);
+      ? Math.max(160, measuredWidth - arrowSpace)
+      : Math.max(200, window.innerWidth - 40 - arrowSpace);
     const aspect = baseViewport.width / baseViewport.height;
 
     const header = document.querySelector(".site-header");
@@ -122,6 +124,52 @@
 
   if (prevButton) prevButton.addEventListener("click", prevPage);
   if (nextButton) nextButton.addEventListener("click", nextPage);
+
+  let pointerId = null;
+  let startX = 0;
+  let startY = 0;
+  let dragging = false;
+
+  const finishDrag = (event) => {
+    if (!dragging || event.pointerId !== pointerId) return;
+    dragging = false;
+    pointerId = null;
+    viewportEl.classList.remove("is-dragging");
+    const deltaX = event.clientX - startX;
+    const deltaY = event.clientY - startY;
+    if (Math.abs(deltaX) < 40 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
+    if (deltaX < 0) {
+      nextPage();
+    } else {
+      prevPage();
+    }
+  };
+
+  viewportEl.addEventListener("pointerdown", (event) => {
+    if (busy || !pdf || !baseViewport) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    pointerId = event.pointerId;
+    startX = event.clientX;
+    startY = event.clientY;
+    dragging = true;
+    viewportEl.classList.add("is-dragging");
+    if (viewportEl.setPointerCapture) {
+      try {
+        viewportEl.setPointerCapture(event.pointerId);
+      } catch (error) {
+        dragging = false;
+        pointerId = null;
+      }
+    }
+  });
+
+  viewportEl.addEventListener("pointerup", finishDrag);
+  viewportEl.addEventListener("pointercancel", (event) => {
+    if (event.pointerId !== pointerId) return;
+    dragging = false;
+    pointerId = null;
+    viewportEl.classList.remove("is-dragging");
+  });
 
   document.addEventListener("keydown", (event) => {
     if (!section || section.hidden) return;
