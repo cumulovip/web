@@ -183,6 +183,28 @@
     items.forEach((item) => revealObserver.observe(item));
   };
 
+  const isMobileDevice = () => (
+    window.matchMedia("(max-width: 820px)").matches &&
+    (navigator.maxTouchPoints > 0 ||
+      window.matchMedia("(pointer: coarse)").matches ||
+      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))
+  );
+
+  const requestMobileFullscreen = () => {
+    if (!isMobileDevice()) return;
+    const root = document.documentElement;
+    const active = document.fullscreenElement || document.webkitFullscreenElement;
+    if (active) return;
+    const request = root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen;
+    if (!request) return;
+    try {
+      const result = request.call(root);
+      if (result && typeof result.catch === "function") result.catch(() => {});
+    } catch (error) {
+      void error;
+    }
+  };
+
   const renderSocialLinks = () => {
     document.querySelectorAll("[data-social-links]").forEach((container) => {
       const variant = container.dataset.socialLinks || "contact";
@@ -291,6 +313,7 @@
       const target = views.find((view) => view.id === id) || defaultView;
       if (!target) return;
       currentId = target.id;
+      if (target.id === "inicio") requestMobileFullscreen();
       views.forEach((view) => {
         const active = view === target;
         view.hidden = !active;

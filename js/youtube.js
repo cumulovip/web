@@ -9,6 +9,11 @@
   const normalizeCategory = (category) => (
     TARGET_CATEGORIES.includes(category) ? category : "Divulgación"
   );
+  const resolveCategory = (video) => (
+    String(video.tipo || "").toLowerCase() === "short"
+      ? "Divulgación"
+      : normalizeCategory(video.categoria)
+  );
 
   const isYouTubeData = (data) => Boolean(
     data && Array.isArray(data.videos) && data.videos.length > 0 &&
@@ -122,7 +127,7 @@
     let videos = [];
     let categories = [];
     let channelUrl = CONFIG.links.youtube.url;
-    let activeCategory = "Todas";
+    let activeCategory = "Charlas";
     let selectedId = null;
     let feedConfig = {};
 
@@ -203,9 +208,7 @@
     };
 
     const renderGallery = () => {
-      const filtered = activeCategory === "Todas"
-        ? videos
-        : videos.filter((video) => video.categoria === activeCategory);
+      const filtered = videos.filter((video) => video.categoria === activeCategory);
 
       if (count) {
         count.textContent = `${filtered.length} ${filtered.length === 1 ? "video" : "videos"}`;
@@ -249,9 +252,9 @@
     };
 
     const rebuildCategories = () => {
-      categories = ["Todas", ...TARGET_CATEGORIES];
+      categories = [...TARGET_CATEGORIES];
       if (!categories.includes(activeCategory)) {
-        activeCategory = "Todas";
+        activeCategory = "Charlas";
       }
     };
 
@@ -272,7 +275,7 @@
           id: item.id,
           titulo: item.titulo || "Video de Cúmulo",
           fecha: item.fecha || "",
-          categoria: normalizeCategory(item.categoria || defaultCategory),
+          categoria: resolveCategory({ tipo: item.tipo, categoria: item.categoria || defaultCategory }),
           tipo: item.tipo || "Video",
           descripcion: item.descripcion || "Video del canal de YouTube de Cúmulo Sede Bogotá.",
           url: `https://www.youtube.com/watch?v=${item.id}`
@@ -325,12 +328,12 @@
         feedConfig = data;
         videos = data.videos.map((video) => ({
           ...video,
-          categoria: normalizeCategory(video.categoria)
+          categoria: resolveCategory(video)
         }));
         channelUrl = data.canalUrl || CONFIG.links.youtube.url;
         if (channelButton) channelButton.href = channelUrl;
-        categories = ["Todas", ...TARGET_CATEGORIES];
-        activeCategory = "Todas";
+        categories = [...TARGET_CATEGORIES];
+        activeCategory = "Charlas";
         const lead = document.getElementById("youtubeLead");
         if (lead && data.descripcion) lead.textContent = data.descripcion;
         const maxVideos = Number(data.maxVideos ?? CONFIG.youtube.maxVideos ?? 0);
