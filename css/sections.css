@@ -2,7 +2,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  padding: var(--header-h) 0 3rem;
+  padding: var(--header-h) 0 0.75rem;
   overflow: hidden;
 }
 
@@ -35,6 +35,14 @@
   box-shadow: none;
   border: none;
   border-radius: 0;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hero__visual.is-dragging {
+  cursor: grabbing;
 }
 
 .hero__visual::after {
@@ -137,7 +145,8 @@
   position: relative;
   z-index: 2;
   width: 100%;
-  max-width: none;
+  max-width: 70%;
+  margin-inline: auto;
   padding: 0;
   color: var(--text-soft);
   text-align: center;
@@ -1923,6 +1932,7 @@ body.cart-open {
   }
 
   .hero__intro {
+    max-width: 100%;
     padding: 0;
   }
 

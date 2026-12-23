@@ -9,8 +9,6 @@
   const DEFAULT_ALT = "Imagen astronómica de Cúmulo Sede Bogotá";
   const AUTOPLAY_MS = 6000;
 
-  const prevButton = document.getElementById("heroPrev");
-  const nextButton = document.getElementById("heroNext");
   const dotsContainer = document.getElementById("heroDots");
 
   let images = [];
@@ -111,21 +109,64 @@
     dotsContainer.replaceChildren(fragment);
   };
 
+  const initSwipe = () => {
+    if (!visual) return;
+    let pointerId = null;
+    let startX = 0;
+    let startY = 0;
+    let dragging = false;
+
+    const finishDrag = (event) => {
+      if (!dragging || event.pointerId !== pointerId) return;
+      dragging = false;
+      pointerId = null;
+      visual.classList.remove("is-dragging");
+      const deltaX = event.clientX - startX;
+      const deltaY = event.clientY - startY;
+      if (Math.abs(deltaX) < 40 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
+      if (deltaX < 0) {
+        goTo(currentIndex + 1);
+      } else {
+        goTo(currentIndex - 1);
+      }
+    };
+
+    visual.addEventListener("pointerdown", (event) => {
+      if (images.length < 2) return;
+      if (event.target.closest && event.target.closest("button")) return;
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      pointerId = event.pointerId;
+      startX = event.clientX;
+      startY = event.clientY;
+      dragging = true;
+      visual.classList.add("is-dragging");
+      if (visual.setPointerCapture) {
+        try {
+          visual.setPointerCapture(event.pointerId);
+        } catch (error) {
+          dragging = false;
+          pointerId = null;
+        }
+      }
+    });
+
+    visual.addEventListener("pointerup", finishDrag);
+    visual.addEventListener("pointercancel", (event) => {
+      if (event.pointerId !== pointerId) return;
+      dragging = false;
+      pointerId = null;
+      visual.classList.remove("is-dragging");
+    });
+  };
+
   const initCarousel = () => {
     const hasMultiple = images.length > 1;
-    if (prevButton) {
-      prevButton.hidden = !hasMultiple;
-      prevButton.addEventListener("click", () => goTo(currentIndex - 1));
-    }
-    if (nextButton) {
-      nextButton.hidden = !hasMultiple;
-      nextButton.addEventListener("click", () => goTo(currentIndex + 1));
-    }
     if (dotsContainer) dotsContainer.hidden = !hasMultiple;
 
     buildDots();
     showImage(0);
     startAutoplay();
+    initSwipe();
 
     if (visual) {
       visual.addEventListener("pointerenter", stopAutoplay);
