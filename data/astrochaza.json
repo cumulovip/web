@@ -13,11 +13,11 @@
     },
     {
       "id": 2,
-      "nombre": "Astrogola",
+      "nombre": "Astrobola",
       "precio": 10000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/astrogola.jpg",
-      "descripcion": "Gola con estampado astronómico."
+      "imagen": "assets/img/astrochaza/astrobola.jpg",
+      "descripcion": "Bola con estampado astronómico."
     },
     {
       "id": 3,
