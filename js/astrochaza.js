@@ -11,7 +11,7 @@
       product.nombre &&
       product.descripcion &&
       typeof product.precio === "number" &&
-      /^assets\/img\/astrochaza\/[^/]+\.jpg$/i.test(product.imagen || "")
+      /^assets\/img\/astrochaza\/[^/]+\.webp$/i.test(product.imagen || "")
     ))
   );
 

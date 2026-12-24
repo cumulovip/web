@@ -13,7 +13,7 @@ css/        variables.css · base.css · components.css · sections.css
 js/         main.js · profile.js · portfolio.js · youtube.js · calendar.js · astrochaza.js · evento.js
 data/       actividades.json · hoja-de-vida.json · eventos-realizados.json
             charlas-youtube.json · astrochaza.json · espectra.json · admins.json
-assets/img/ logo.png · actividades/ · astrochaza/ · eventos/
+assets/img/ logo.webp · actividades/ · astrochaza/ · eventos/
 google-apps-script.gs
 ```
 
@@ -51,4 +51,4 @@ La lista `data/admins.json` controla qué perfiles ven el enlace para editar eve
 - **eSPECTRA:** las ediciones y enlaces se configuran en `data/espectra.json` y se muestran dentro de la vista de hoja de vida.
 - **YouTube y grabaciones:** `data/charlas-youtube.json` incluye el listado base del canal (39 videos) y la configuración del feed: `channelId`, `feedUrl`, `feedProxyUrl`, `feedFallbackUrl` y `maxVideos`. Con `maxVideos: 0` no hay límite; el sitio intenta leer el feed RSS directamente y, si el navegador bloquea CORS, prueba los proxies configurables (por defecto AllOrigins y rss2json). Si el feed falla, se mantiene el listado base completo. Puedes reemplazar los proxies por otros que acepten `{url}` o por la URL de un JSON/XML propio.
 - **Calendario:** la URL del embed y el enlace de respaldo están en `CONFIG.calendar` dentro de `js/main.js`.
-- **Imágenes:** reemplaza los archivos de `assets/img/` conservando los mismos nombres, o actualiza las rutas en los JSON. El logo del sitio es `assets/img/logo.png`.
+- **Imágenes:** reemplaza los archivos de `assets/img/` conservando los mismos nombres, o actualiza las rutas en los JSON. El logo del sitio es `assets/img/logo.webp`.

@@ -10,7 +10,7 @@
     observeReveals
   } = window.Cumulo;
 
-  const FALLBACK_EVENT_IMAGE = "assets/img/eventos/charla.png";
+  const FALLBACK_EVENT_IMAGE = "assets/img/eventos/charla.webp";
 
   const isActivitiesData = (data) => Boolean(
     data && Array.isArray(data.actividades) && data.actividades.length > 0 &&

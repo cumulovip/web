@@ -83,7 +83,7 @@
     const label = menuToggle.querySelector("[data-profile-label]");
     if (label) {
       label.innerHTML = currentProfile
-        ? `<img class="profile-menu__toggle-avatar" src="assets/img/helmet.png" alt="" width="26" height="26"><span class="profile-menu__username">${escapeHTML(currentProfile.username)}</span>`
+        ? `<img class="profile-menu__toggle-avatar" src="assets/img/helmet.webp" alt="" width="26" height="26"><span class="profile-menu__username">${escapeHTML(currentProfile.username)}</span>`
         : "Iniciar<br>sesión";
     }
     menuToggle.classList.toggle("has-avatar", Boolean(currentProfile));

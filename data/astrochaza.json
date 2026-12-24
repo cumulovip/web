@@ -8,7 +8,7 @@
       "nombre": "Aretes de astronauta",
       "precio": 15000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/aretes-de-astronauta.jpg",
+      "imagen": "assets/img/astrochaza/aretes-de-astronauta.webp",
       "descripcion": "Aretes con diseño de astronauta."
     },
     {
@@ -16,7 +16,7 @@
       "nombre": "Astrobola",
       "precio": 5000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/astrobola.jpg",
+      "imagen": "assets/img/astrochaza/astrobola.webp",
       "descripcion": "Bola con estampado astronómico."
     },
     {
@@ -24,7 +24,7 @@
       "nombre": "Astronauta 3D normal",
       "precio": 3000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/astronauta-3d-normal.jpg",
+      "imagen": "assets/img/astrochaza/astronauta-3d-normal.webp",
       "descripcion": "Figura tridimensional de astronauta."
     },
     {
@@ -32,7 +32,7 @@
       "nombre": "Astronauta luminoso grande",
       "precio": 5000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/astronauta-luminoso-grande.jpg",
+      "imagen": "assets/img/astrochaza/astronauta-luminoso-grande.webp",
       "descripcion": "Astronauta luminoso grande con forma de astronauta."
     },
     {
@@ -40,7 +40,7 @@
       "nombre": "Astronauta luminoso pequeño",
       "precio": 4000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/astronauta-luminoso-pequeno.jpg",
+      "imagen": "assets/img/astrochaza/astronauta-luminoso-pequeno.webp",
       "descripcion": "Astronauta luminoso pequeña con forma de astronauta."
     },
     {
@@ -48,7 +48,7 @@
       "nombre": "Borrador de astronauta",
       "precio": 2500,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/borrador-de-astronauta.jpg",
+      "imagen": "assets/img/astrochaza/borrador-de-astronauta.webp",
       "descripcion": "Borrador con forma de astronauta."
     },
     {
@@ -56,7 +56,7 @@
       "nombre": "Cacharro de astronauta",
       "precio": 15000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/cacharro-de-astronauta.jpg",
+      "imagen": "assets/img/astrochaza/cacharro-de-astronauta.webp",
       "descripcion": "Figura decorativa con diseño de astronauta."
     },
     {
@@ -64,7 +64,7 @@
       "nombre": "Carrito de astronauta",
       "precio": 1000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/carrito-de-astronauta.jpg",
+      "imagen": "assets/img/astrochaza/carrito-de-astronauta.webp",
       "descripcion": "Mini carrito temático."
     },
     {
@@ -72,7 +72,7 @@
       "nombre": "Cartuchera de astronomía",
       "precio": 20000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/cartuchera-de-astronomia.jpg",
+      "imagen": "assets/img/astrochaza/cartuchera-de-astronomia.webp",
       "descripcion": "Cartuchera con motivos astronómicos."
     },
     {
@@ -80,7 +80,7 @@
       "nombre": "Collares de astronomía",
       "precio": 15000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/collares-de-astronomia.jpg",
+      "imagen": "assets/img/astrochaza/collares-de-astronomia.webp",
       "descripcion": "Collar con diseños celestiales."
     },
     {
@@ -88,7 +88,7 @@
       "nombre": "Esfera de luz grande",
       "precio": 40000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/esfera-de-luz-grande.jpg",
+      "imagen": "assets/img/astrochaza/esfera-de-luz-grande.webp",
       "descripcion": "Esfera decorativa iluminada grande."
     },
     {
@@ -96,7 +96,7 @@
       "nombre": "Esfera de luz mediana",
       "precio": 30000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/esfera-de-luz-mediana.jpg",
+      "imagen": "assets/img/astrochaza/esfera-de-luz-mediana.webp",
       "descripcion": "Esfera decorativa iluminada mediana."
     },
     {
@@ -104,7 +104,7 @@
       "nombre": "Esfera de halloween",
       "precio": 30000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/esfera-de-halloween.jpg",
+      "imagen": "assets/img/astrochaza/esfera-de-halloween.webp",
       "descripcion": "Esfera con tema de Halloween espacial."
     },
     {
@@ -112,7 +112,7 @@
       "nombre": "Esfera móvil grande",
       "precio": 50000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/esfera-movil-grande.jpg",
+      "imagen": "assets/img/astrochaza/esfera-movil-grande.webp",
       "descripcion": "Esfera móvil grande para colgar."
     },
     {
@@ -120,7 +120,7 @@
       "nombre": "Esfera móvil pequeña",
       "precio": 40000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/esfera-movil-pequena.jpg",
+      "imagen": "assets/img/astrochaza/esfera-movil-pequena.webp",
       "descripcion": "Esfera móvil pequeña para colgar."
     },
     {
@@ -128,7 +128,7 @@
       "nombre": "Esfero arcoíris",
       "precio": 6000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/esfero-arcoiris.jpg",
+      "imagen": "assets/img/astrochaza/esfero-arcoiris.webp",
       "descripcion": "Esfera con efecto arcoíris."
     },
     {
@@ -136,7 +136,7 @@
       "nombre": "Esfero borrable",
       "precio": 6000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/esfero-borrable.jpg",
+      "imagen": "assets/img/astrochaza/esfero-borrable.webp",
       "descripcion": "Esfera borrable para notas."
     },
     {
@@ -144,7 +144,7 @@
       "nombre": "Esfero cohete",
       "precio": 6000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/esfero-cohete.jpg",
+      "imagen": "assets/img/astrochaza/esfero-cohete.webp",
       "descripcion": "Esfera con forma de cohete."
     },
     {
@@ -152,7 +152,7 @@
       "nombre": "Esfero flexible",
       "precio": 6000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/esfero-flexible.jpg",
+      "imagen": "assets/img/astrochaza/esfero-flexible.webp",
       "descripcion": "Esfera flexible resistente."
     },
     {
@@ -160,7 +160,7 @@
       "nombre": "Esfero multicolor",
       "precio": 10000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/esfero-multicolor.jpg",
+      "imagen": "assets/img/astrochaza/esfero-multicolor.webp",
       "descripcion": "Esfera con múltiples colores."
     },
     {
@@ -168,7 +168,7 @@
       "nombre": "Gafas de sol",
       "precio": 10000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/gafas-de-sol.jpg",
+      "imagen": "assets/img/astrochaza/gafas-de-sol.webp",
       "descripcion": "Gafas de sol con diseño espacial."
     },
     {
@@ -176,7 +176,7 @@
       "nombre": "Gorra",
       "precio": 10000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/gorra.jpg",
+      "imagen": "assets/img/astrochaza/gorra.webp",
       "descripcion": "Gorra con logo de Cúmulo."
     },
     {
@@ -184,7 +184,7 @@
       "nombre": "Imanes",
       "precio": 5000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/imanes.jpg",
+      "imagen": "assets/img/astrochaza/imanes.webp",
       "descripcion": "Imanes con diseños astronómicos."
     },
     {
@@ -192,7 +192,7 @@
       "nombre": "Lápiz de astronomía",
       "precio": 2000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/lapiz-de-astronomia.jpg",
+      "imagen": "assets/img/astrochaza/lapiz-de-astronomia.webp",
       "descripcion": "Lápiz con tema espacial."
     },
     {
@@ -200,7 +200,7 @@
       "nombre": "Libro de Ari y Max",
       "precio": 30000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/libro-de-ari-y-max.jpg",
+      "imagen": "assets/img/astrochaza/libro-de-ari-y-max.webp",
       "descripcion": "Libro de ilustraciones astronómicas."
     },
     {
@@ -208,7 +208,7 @@
       "nombre": "Libro Universo",
       "precio": 20000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/libro-universo.jpg",
+      "imagen": "assets/img/astrochaza/libro-universo.webp",
       "descripcion": "Libro sobre el universo."
     },
     {
@@ -216,7 +216,7 @@
       "nombre": "Libro Juno",
       "precio": 30000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/libro-de-juno.jpg",
+      "imagen": "assets/img/astrochaza/libro-de-juno.webp",
       "descripcion": "Libro sobre la misión Juno."
     },
     {
@@ -224,7 +224,7 @@
       "nombre": "Libro de la Luna",
       "precio": 85000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/libro-de-la-luna.jpg",
+      "imagen": "assets/img/astrochaza/libro-de-la-luna.webp",
       "descripcion": "Libro sobre la Luna."
     },
     {
@@ -232,7 +232,7 @@
       "nombre": "Llavero del astronauta",
       "precio": 6000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/llavero-del-astronauta.jpg",
+      "imagen": "assets/img/astrochaza/llavero-del-astronauta.webp",
       "descripcion": "Llavero con figura de astronauta."
     },
     {
@@ -240,7 +240,7 @@
       "nombre": "Llavero de cohete",
       "precio": 2000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/llavero-de-cohete.jpg",
+      "imagen": "assets/img/astrochaza/llavero-de-cohete.webp",
       "descripcion": "Llavero en forma de cohete."
     },
     {
@@ -248,7 +248,7 @@
       "nombre": "Llavero de planetas",
       "precio": 10000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/llavero-de-planetas.jpg",
+      "imagen": "assets/img/astrochaza/llavero-de-planetas.webp",
       "descripcion": "Llavero con los planetas."
     },
     {
@@ -256,7 +256,7 @@
       "nombre": "Manillas de niños",
       "precio": 1500,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/manillas-de-ninos.jpg",
+      "imagen": "assets/img/astrochaza/manillas-de-ninos.webp",
       "descripcion": "Manillas ajustables para niños."
     },
     {
@@ -264,7 +264,7 @@
       "nombre": "Mousepad",
       "precio": 15000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/mouse-pad.jpg",
+      "imagen": "assets/img/astrochaza/mouse-pad.webp",
       "descripcion": "Mouse pad con diseño espacial."
     },
     {
@@ -272,7 +272,7 @@
       "nombre": "Paleta de chocolate",
       "precio": 2500,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/paleta-de-chocolate.jpg",
+      "imagen": "assets/img/astrochaza/paleta-de-chocolate.webp",
       "descripcion": "Paleta de chocolate con decoración espacial."
     },
     {
@@ -280,7 +280,7 @@
       "nombre": "Panitos humedos",
       "precio": 6000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/panitos-humedos.jpg",
+      "imagen": "assets/img/astrochaza/panitos-humedos.webp",
       "descripcion": "Paños de limpieza con diseño."
     },
     {
@@ -288,7 +288,7 @@
       "nombre": "Paquete de estrellas grande",
       "precio": 10000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/paquete-de-estrellas-grande.jpg",
+      "imagen": "assets/img/astrochaza/paquete-de-estrellas-grande.webp",
       "descripcion": "Paquete grande de estrellas decorativas."
     },
     {
@@ -296,7 +296,7 @@
       "nombre": "Paquete de estrellas pequeño",
       "precio": 4000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/paquete-de-estrellas-pequeno.jpg",
+      "imagen": "assets/img/astrochaza/paquete-de-estrellas-pequeno.webp",
       "descripcion": "Paquete pequeño de estrellas decorativas."
     },
     {
@@ -304,7 +304,7 @@
       "nombre": "Pegante de astronauta",
       "precio": 5000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/pegante-de-astronauta.jpg",
+      "imagen": "assets/img/astrochaza/pegante-de-astronauta.webp",
       "descripcion": "Pegante o adhesivo de astronauta."
     },
     {
@@ -312,7 +312,7 @@
       "nombre": "Pin metálico",
       "precio": 10000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/pin-metalico.jpg",
+      "imagen": "assets/img/astrochaza/pin-metalico.webp",
       "descripcion": "Pin metálico con diseño espacial."
     },
     {
@@ -320,7 +320,7 @@
       "nombre": "Popsocket",
       "precio": 15000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/popsocket.jpg",
+      "imagen": "assets/img/astrochaza/popsocket.webp",
       "descripcion": "PopSocket para celular con tema espacial."
     },
     {
@@ -328,7 +328,7 @@
       "nombre": "Portavasos",
       "precio": 5000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/portavasos.jpg",
+      "imagen": "assets/img/astrochaza/portavasos.webp",
       "descripcion": "Portavasos con diseño astronómico."
     },
     {
@@ -336,7 +336,7 @@
       "nombre": "Postal grande",
       "precio": 3000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/postal-grande.jpg",
+      "imagen": "assets/img/astrochaza/postal-grande.webp",
       "descripcion": "Postal grande con imagen del espacio."
     },
     {
@@ -344,7 +344,7 @@
       "nombre": "Postal pequeña",
       "precio": 2000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/postal-pequena.jpg",
+      "imagen": "assets/img/astrochaza/postal-pequena.webp",
       "descripcion": "Postal pequeña con imagen del espacio."
     },
     {
@@ -352,7 +352,7 @@
       "nombre": "Proyector de astronauta",
       "precio": 60000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/proyector-de-astronauta.jpg",
+      "imagen": "assets/img/astrochaza/proyector-de-astronauta.webp",
       "descripcion": "Proyector con forma de astronauta."
     },
     {
@@ -360,7 +360,7 @@
       "nombre": "Proyector de Auroras",
       "precio": 50000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/proyector-de-aurora-boreal.jpg",
+      "imagen": "assets/img/astrochaza/proyector-de-aurora-boreal.webp",
       "descripcion": "Proyector de auroras para techo."
     },
     {
@@ -368,7 +368,7 @@
       "nombre": "Pulsera de astronomía",
       "precio": 10000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/pulsera-de-astronomia.jpg",
+      "imagen": "assets/img/astrochaza/pulsera-de-astronomia.webp",
       "descripcion": "Pulsera con motivos celestiales."
     },
     {
@@ -376,7 +376,7 @@
       "nombre": "Pulsera de sistema solar",
       "precio": 15000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/pulsera-de-sistema-solar.jpg",
+      "imagen": "assets/img/astrochaza/pulsera-de-sistema-solar.webp",
       "descripcion": "Pulsera con representación del sistema solar."
     },
     {
@@ -384,7 +384,7 @@
       "nombre": "Sacapuntas",
       "precio": 6000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/sacapuntas.jpg",
+      "imagen": "assets/img/astrochaza/sacapuntas.webp",
       "descripcion": "Sacapuntas con diseño espacial."
     },
     {
@@ -392,7 +392,7 @@
       "nombre": "Sellos de astronomía",
       "precio": 2000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/sellos-de-astronomia.jpg",
+      "imagen": "assets/img/astrochaza/sellos-de-astronomia.webp",
       "descripcion": "Sellos con diseños del espacio."
     },
     {
@@ -400,7 +400,7 @@
       "nombre": "Separadores",
       "precio": 1000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/separadores.jpg",
+      "imagen": "assets/img/astrochaza/separadores.webp",
       "descripcion": "Separadores de libro con tema espacial."
     },
     {
@@ -408,7 +408,7 @@
       "nombre": "Separadores magnéticos",
       "precio": 3000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/separadores-magneticos.jpg",
+      "imagen": "assets/img/astrochaza/separadores-magneticos.webp",
       "descripcion": "Separadores magnéticos con diseños astronómicos."
     },
     {
@@ -416,7 +416,7 @@
       "nombre": "Soportes de astronauta",
       "precio": 15000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/soportes-de-astronauta.jpg",
+      "imagen": "assets/img/astrochaza/soportes-de-astronauta.webp",
       "descripcion": "Soportes o displays de astronauta."
     },
     {
@@ -424,7 +424,7 @@
       "nombre": "Stickers",
       "precio": 1000,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/stickers.jpg",
+      "imagen": "assets/img/astrochaza/stickers.webp",
       "descripcion": "Set de stickers temáticos."
     },
     {
@@ -432,7 +432,7 @@
       "nombre": "Stickers luminosos",
       "precio": 1500,
       "moneda": "COP",
-      "imagen": "assets/img/astrochaza/stickers-luminosos.jpg",
+      "imagen": "assets/img/astrochaza/stickers-luminosos.webp",
       "descripcion": "Stickers que brillan en la oscuridad."
     }
   ]

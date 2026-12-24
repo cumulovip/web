@@ -3,7 +3,7 @@
 
   const { CONFIG, fetchJSON, escapeHTML, renderState, observeReveals } = window.Cumulo;
 
-  const FALLBACK_THUMB = "assets/img/actividades/charlas-astronomia.png";
+  const FALLBACK_THUMB = "assets/img/actividades/charlas-astronomia.webp";
   const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
   const TARGET_CATEGORIES = ["Charlas", "Astrolecturas", "Divulgación"];
   const normalizeCategory = (category) => (

@@ -57,7 +57,7 @@
   );
   const toMobileSrc = (src) => {
     if (!src.startsWith(MOBILE_SRC_PREFIX)) return src;
-    const fileName = src.slice(MOBILE_SRC_PREFIX.length).replace(/\.[^.]+$/, ".jpg");
+    const fileName = src.slice(MOBILE_SRC_PREFIX.length).replace(/\.[^.]+$/, ".webp");
     return `${MOBILE_DEST_PREFIX}${fileName}`;
   };
 
@@ -205,9 +205,9 @@
       const startIndex = images.findIndex((src) => {
         const file = src.split("/").pop() || "";
         try {
-          return decodeURIComponent(file).toLowerCase() === "1.jpg";
+          return decodeURIComponent(file).toLowerCase() === "1.webp";
         } catch (error) {
-          return file.toLowerCase() === "1.jpg";
+          return file.toLowerCase() === "1.webp";
         }
       });
       if (startIndex > 0) {

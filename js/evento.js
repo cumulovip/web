@@ -3,7 +3,7 @@
 
   const { CONFIG, fetchJSON, escapeHTML, renderState, renderSkeletons } = window.Cumulo;
 
-  const FALLBACK_EVENT_IMAGE = "assets/img/eventos/charla.png";
+  const FALLBACK_EVENT_IMAGE = "assets/img/eventos/charla.webp";
 
   const isEventsData = (data) => Boolean(
     data && Array.isArray(data.eventos) && data.eventos.length > 0 &&
