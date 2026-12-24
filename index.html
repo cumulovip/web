@@ -119,7 +119,7 @@
       </div>
       <div class="profile-menu" id="profileMenu">
         <button class="profile-menu__toggle" id="profileMenuToggle" type="button" aria-label="Iniciar sesión" aria-expanded="false" aria-controls="profileMenuDropdown">
-          <span data-profile-label>Iniciar sesión</span>
+          <span data-profile-label>Iniciar<br>sesión</span>
         </button>
         <div class="profile-menu__dropdown" id="profileMenuDropdown" hidden>
           <a class="profile-menu__item" href="https://forms.gle/e2Yremz1zDkMmZvq9" target="_blank" rel="noopener noreferrer">
@@ -162,7 +162,7 @@
       <div class="container">
         <div class="section-head" data-reveal>
           <h2 class="section-title" id="portafolio-title">Portafolio de <span>servicios</span></h2>
-          <p class="section-lead" id="portfolioLead">Llevamos la astronomía a colegios, universidades, festivales y territorios de Colombia. Estas son las experiencias que podemos llevar a tu institución o evento. Para mayor información o solicitar una cotización, escríbenos por WhatsApp al 333 250 3218.</p>
+          <p class="section-lead" id="portfolioLead">Llevamos la astronomía a colegios, universidades, festivales y territorios de Colombia. Para mayor información o solicitar una cotización, escríbenos por WhatsApp.</p>
         </div>
         <div class="portfolio-grid" id="activitiesGrid" aria-live="polite"></div>
       </div>
@@ -176,16 +176,13 @@
         </div>
         <div class="cv-filters" id="cvFilters" data-reveal>
           <div class="cv-filters__group">
-            <label class="filters__label" for="cvCity">Ciudad</label>
-            <select class="select" id="cvCity" disabled></select>
+            <select class="select" id="cvCity" aria-label="Ciudad" disabled></select>
           </div>
           <div class="cv-filters__group">
-            <label class="filters__label" for="cvYear">Año</label>
-            <select class="select" id="cvYear" disabled></select>
+            <select class="select" id="cvYear" aria-label="Año" disabled></select>
           </div>
           <div class="cv-filters__group">
-            <label class="filters__label" for="cvCategory">Categoría</label>
-            <select class="select" id="cvCategory" disabled>
+            <select class="select" id="cvCategory" aria-label="Categoría" disabled>
               <option value="">Todas las categorías</option>
               <option value="festival">Festival</option>
               <option value="conferencias">Conferencias</option>
@@ -196,7 +193,6 @@
               <option value="domo-planetario">Domo planetario</option>
             </select>
           </div>
-          <button class="btn btn--ghost btn--sm cv-filters__clear" type="button" id="cvClearFilters" disabled>Limpiar filtros</button>
           <p class="filters__count cv-filters__count" id="cvCount" aria-live="polite"></p>
         </div>
         <div class="events-grid" id="cvEventsGrid" aria-live="polite"></div>
@@ -251,11 +247,10 @@
         <div class="astrochaza-toolbar" data-reveal>
           <label for="astrochazaSort">Ordenar productos</label>
           <select class="select" id="astrochazaSort">
-            <option value="featured">Orden original</option>
+            <option value="name-asc" selected>Nombre: A-Z</option>
+            <option value="name-desc">Nombre: Z-A</option>
             <option value="price-asc">Precio: menor a mayor</option>
             <option value="price-desc">Precio: mayor a menor</option>
-            <option value="name-asc">Nombre: A-Z</option>
-            <option value="name-desc">Nombre: Z-A</option>
           </select>
         </div>
         <div class="astrochaza-grid" id="astrochazaGrid" aria-live="polite"></div>

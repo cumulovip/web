@@ -77,14 +77,15 @@
     const renderProducts = () => {
       const sortedProducts = [...products];
       const compareNames = (a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" });
-      if (sortSelect && sortSelect.value === "price-asc") {
+      const sortValue = sortSelect ? sortSelect.value : "name-asc";
+      if (sortValue === "price-asc") {
         sortedProducts.sort((a, b) => a.precio - b.precio || compareNames(a, b));
-      } else if (sortSelect && sortSelect.value === "price-desc") {
+      } else if (sortValue === "price-desc") {
         sortedProducts.sort((a, b) => b.precio - a.precio || compareNames(a, b));
-      } else if (sortSelect && sortSelect.value === "name-asc") {
-        sortedProducts.sort(compareNames);
-      } else if (sortSelect && sortSelect.value === "name-desc") {
+      } else if (sortValue === "name-desc") {
         sortedProducts.sort((a, b) => compareNames(b, a));
+      } else {
+        sortedProducts.sort(compareNames);
       }
 
       const fragment = document.createDocumentFragment();

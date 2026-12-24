@@ -30,6 +30,11 @@
     <span>Cerrar sesión</span>
   `;
   logoutButton.hidden = true;
+
+  const greeting = document.createElement("p");
+  greeting.className = "profile-menu__greeting";
+  greeting.hidden = true;
+  dropdown.prepend(greeting);
   dropdown.append(eventEditorLink, logoutButton);
 
   const dialog = document.createElement("dialog");
@@ -78,12 +83,19 @@
   };
   const updateHeaderTrigger = () => {
     const label = menuToggle.querySelector("[data-profile-label]");
-    if (label) label.textContent = currentProfile ? currentProfile.username : "Iniciar sesión";
+    if (label) {
+      label.innerHTML = currentProfile
+        ? '<img class="profile-menu__toggle-avatar" src="assets/img/helmet.png" alt="" width="32" height="32">'
+        : "Iniciar<br>sesión";
+    }
+    menuToggle.classList.toggle("has-avatar", Boolean(currentProfile));
     menuToggle.setAttribute(
       "aria-label",
       currentProfile ? `Abrir menú de ${currentProfile.username}` : "Iniciar sesión"
     );
     menuToggle.title = currentProfile ? currentProfile.email : "";
+    greeting.textContent = currentProfile ? `Hola ${currentProfile.username}` : "";
+    greeting.hidden = !currentProfile;
     logoutButton.hidden = !currentProfile;
   };
 
@@ -216,26 +228,23 @@
     if (!String(CONFIG.profile && CONFIG.profile.appsScriptUrl || "").trim()) {
       notices.push("Para crear o consultar perfiles, publica google-apps-script.gs y configura su URL en js/main.js.");
     }
-    notices.push("El acceso solo solicita el correo y no comprueba que seas su titular.");
     dialogBody.innerHTML = `
       ${notices.map((notice) => `<p class="profile-dialog__notice">${escapeHTML(notice)}</p>`).join("")}
       ${storageReadError ? `<p class="profile-dialog__notice" role="status">${escapeHTML(storageReadError)}</p>` : ""}
-      <p class="profile-dialog__intro">Ingresa el correo asociado a tu perfil.</p>
       <form class="profile-form" data-profile-form="login">
         <label class="profile-form__field">Correo
           <input name="email" type="email" autocomplete="email" maxlength="254" required>
         </label>
         <p class="profile-dialog__status" id="profileActionStatus" data-type="error" role="status" hidden></p>
         <button class="btn btn--primary btn--block" type="submit">Continuar</button>
-        <button class="profile-form__back" type="button" data-profile-action="register">Crear perfil</button>
       </form>
     `;
     dialogBody.querySelector('[name="email"]').focus();
     if (statusMessage) setStatus(statusMessage, "error");
   };
 
-  const renderRegisterForm = () => {
-    dialogTitle.textContent = "Crear perfil";
+  const renderRegisterForm = (prefilledEmail = "") => {
+    dialogTitle.textContent = "Crear nombre de usuario";
     dialogBody.innerHTML = `
       <p class="profile-dialog__intro">Registra tu nombre de usuario y correo.</p>
       <form class="profile-form" data-profile-form="register">
@@ -243,14 +252,14 @@
           <input name="username" type="text" autocomplete="username" maxlength="80" required>
         </label>
         <label class="profile-form__field">Correo
-          <input name="email" type="email" autocomplete="email" maxlength="254" required>
+          <input name="email" type="email" autocomplete="email" maxlength="254" value="${escapeHTML(prefilledEmail)}" required>
         </label>
         <p class="profile-dialog__status" id="profileActionStatus" data-type="error" role="status" hidden></p>
-        <button class="btn btn--primary btn--block" type="submit">Crear perfil</button>
+        <button class="btn btn--primary btn--block" type="submit">Crear nombre de usuario</button>
         <button class="profile-form__back" type="button" data-profile-action="login">Volver a iniciar sesión</button>
       </form>
     `;
-    dialogBody.querySelector('[name="username"]').focus();
+    dialogBody.querySelector(prefilledEmail ? '[name="username"]' : '[name="email"]').focus();
   };
 
   const saveSession = (profile) => {
@@ -383,7 +392,10 @@
         const email = normalizeEmail(formData.get("email"));
         const response = await requestProfile("GET", { email });
         const profile = normalizeProfile(response.profile);
-        if (!profile) throw new Error("No encontramos ese correo. Puedes crear un perfil con tu nombre y correo.");
+        if (!profile) {
+          renderRegisterForm(email);
+          return;
+        }
         const storageMessage = saveSession(profile);
         if (storageMessage) setStatus(storageMessage, "error");
         else dialog.close();

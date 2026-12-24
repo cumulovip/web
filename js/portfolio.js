@@ -120,7 +120,6 @@
             ${cityLabel ? `<p class="event-card__city">${escapeHTML(cityLabel)}</p>` : ""}
           </div>` : ""}
           ${description ? `<p class="event-card__desc">${escapeHTML(description)}</p>` : ""}
-          <span class="event-card__cta">Ver evento <span aria-hidden="true">→</span></span>
         </div>
       </a>
     `;
@@ -149,7 +148,6 @@
     const citySelect = document.getElementById("cvCity");
     const yearSelect = document.getElementById("cvYear");
     const categorySelect = document.getElementById("cvCategory");
-    const clearButton = document.getElementById("cvClearFilters");
     const count = document.getElementById("cvCount");
     const filters = { city: "", year: "", category: "" };
     let events = [];
@@ -180,12 +178,10 @@
       const eventCategory = String(event.categoria || "").trim();
       return eventCategory === category.label || category.aliases.includes(eventCategory);
     };
-    const hasActiveFilters = () => Boolean(filters.city || filters.year || filters.category);
     const syncControls = () => {
       if (citySelect) citySelect.value = filters.city;
       if (yearSelect) yearSelect.value = filters.year;
       if (categorySelect) categorySelect.value = filters.category;
-      if (clearButton) clearButton.disabled = !hasActiveFilters();
     };
 
     const renderEvents = () => {
@@ -196,9 +192,7 @@
         return cityMatch && yearMatch && categoryMatch;
       });
       if (count) {
-        count.textContent = hasActiveFilters()
-          ? `${filtered.length} de ${events.length} ${events.length === 1 ? "evento" : "eventos"}`
-          : `${events.length} ${events.length === 1 ? "evento" : "eventos"}`;
+        count.textContent = `A continuación, se muestran ${filtered.length} ${filtered.length === 1 ? "evento" : "eventos"}.`;
       }
       syncControls();
       if (!filtered.length) {
@@ -232,15 +226,6 @@
         renderEvents();
       });
     }
-    if (clearButton) {
-      clearButton.addEventListener("click", () => {
-        filters.city = "";
-        filters.year = "";
-        filters.category = "";
-        renderEvents();
-      });
-    }
-
     const load = async () => {
       grid.setAttribute("aria-busy", "true");
       renderSkeletons(grid, 4);
@@ -249,8 +234,6 @@
           fetchJSON(CONFIG.data.hojaDeVida, (data) => Boolean(data && typeof data === "object" && !Array.isArray(data))),
           fetchJSON(CONFIG.data.eventos, isEventsData)
         ]);
-        const lead = document.getElementById("cvLead");
-        if (lead && cv.descripcion) lead.textContent = cv.descripcion;
         document.querySelectorAll("[data-cv-canva]").forEach((link) => {
           if (cv.canvaUrl) link.href = cv.canvaUrl;
         });
@@ -262,6 +245,8 @@
             const orderB = Number(b.orden) || 0;
             return orderA - orderB || String(a.fecha).localeCompare(String(b.fecha));
           });
+        const lead = document.getElementById("cvLead");
+        if (lead) lead.textContent = `Hasta el día de hoy hemos realizado más de ${events.length} actividades.`;
         const years = uniqueSorted(events.map(getEventYear), (a, b) => Number(b) - Number(a));
         populateOptions(citySelect, "Todas las ciudades", CV_REGIONS);
         populateSelect(yearSelect, "Todos los años", years);

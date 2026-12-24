@@ -49,30 +49,54 @@
     });
   };
 
+  const MOBILE_SRC_PREFIX = "assets/img/images/";
+  const MOBILE_DEST_PREFIX = "assets/img/images-mobile/";
+  const isMobileViewport = () => Boolean(
+    window.matchMedia && window.matchMedia("(max-width: 760px)").matches
+  );
+  const toMobileSrc = (src) => {
+    if (!src.startsWith(MOBILE_SRC_PREFIX)) return src;
+    const fileName = src.slice(MOBILE_SRC_PREFIX.length).replace(/\.[^.]+$/, ".jpg");
+    return `${MOBILE_DEST_PREFIX}${fileName}`;
+  };
+
   const showImage = (nextIndex) => {
     if (!images.length) return;
     currentIndex = (nextIndex + images.length) % images.length;
     const src = images[currentIndex];
     const title = titleFromPath(src);
     const alt = title ? `${title} — Cúmulo Bogotá` : DEFAULT_ALT;
-    const encoded = encodeURI(src);
     const token = ++switchToken;
 
     visual?.classList.remove("is-loaded");
 
-    const loader = new Image();
-    loader.onload = () => {
-      if (token !== switchToken) return;
-      image.src = encoded;
-      image.alt = alt;
-      requestAnimationFrame(() => visual?.classList.add("is-loaded"));
-      updateControls();
+    const load = (source, fallback) => {
+      const loader = new Image();
+      loader.onload = () => {
+        if (token !== switchToken) return;
+        image.src = encodeURI(source);
+        image.alt = alt;
+        requestAnimationFrame(() => visual?.classList.add("is-loaded"));
+        updateControls();
+      };
+      loader.onerror = () => {
+        if (token !== switchToken) return;
+        if (fallback) {
+          load(fallback, null);
+          return;
+        }
+        updateControls();
+      };
+      loader.src = encodeURI(source);
     };
-    loader.onerror = () => {
-      if (token !== switchToken) return;
-      updateControls();
-    };
-    loader.src = encoded;
+
+    const desktopSrc = src;
+    const mobileSrc = toMobileSrc(src);
+    if (isMobileViewport() && mobileSrc !== desktopSrc) {
+      load(mobileSrc, desktopSrc);
+    } else {
+      load(desktopSrc, null);
+    }
   };
 
   const stopAutoplay = () => {

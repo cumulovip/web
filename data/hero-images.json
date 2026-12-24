@@ -1,8 +1,9 @@
 {
   "carpeta": "assets/img/images",
-  "total": 2,
+  "total": 3,
   "imagenes": [
     "assets/img/images/Carina Nebula Complex Roman.jpg",
-    "assets/img/images/Fornax A Roman.jpg"
+    "assets/img/images/Fornax A Roman.jpg",
+    "assets/img/images/fotogrupal.jpg"
   ]
 }

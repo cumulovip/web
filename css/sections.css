@@ -645,14 +645,13 @@
 
 .cv-filters {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
-  align-items: end;
-  gap: 0.85rem 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 0.6rem 0.75rem;
   margin-bottom: 1.2rem;
-  padding: 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: rgba(13, 18, 40, 0.55);
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .cv-filters__group {
@@ -667,13 +666,14 @@
   border-radius: 12px;
 }
 
-.cv-filters__clear {
-  align-self: end;
-}
-
 .cv-filters__count {
   grid-column: 1 / -1;
   margin: 0;
+  text-align: center;
+}
+
+#hoja-de-vida .section-head {
+  margin-bottom: 1.25rem;
 }
 
 .events-grid {
@@ -764,22 +764,6 @@
   -webkit-line-clamp: 3;
 }
 
-.event-card__cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin-top: auto;
-  padding-top: 0.55rem;
-  color: var(--yellow-soft);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-.event-card:hover .event-card__cta {
-  color: #fff;
-}
-
 .event-tag {
   display: inline-flex;
   align-items: center;
@@ -834,6 +818,7 @@
   height: 620px;
   border: 0;
   background: #0b1024;
+  filter: invert(1) hue-rotate(180deg) brightness(0.92);
 }
 
 .calendar-shell__loading {
@@ -1318,7 +1303,7 @@
 .cart-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1100;
+  z-index: 1300;
   background: rgba(2, 4, 14, 0.72);
   backdrop-filter: blur(4px);
 }
@@ -1328,7 +1313,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  z-index: 1101;
+  z-index: 1301;
   display: flex;
   flex-direction: column;
   width: min(420px, 100%);
@@ -1955,7 +1940,8 @@ body.cart-open {
   }
 
   .events-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
   }
 
   .cv-data {
@@ -1979,10 +1965,6 @@ body.cart-open {
 
   .cv-filters {
     grid-template-columns: 1fr;
-  }
-
-  .cv-filters__clear {
-    width: 100%;
   }
 
   .filters {
@@ -2009,6 +1991,25 @@ body.cart-open {
     align-items: flex-start;
     flex-direction: column;
   }
+
+  .event-card__body {
+    gap: 0.3rem;
+    padding: 0.7rem 0.75rem 0.8rem;
+  }
+
+  .event-card__title {
+    font-size: 0.84rem;
+  }
+
+  .event-card__when p {
+    font-size: 0.7rem;
+  }
+
+  .event-card__desc {
+    font-size: 0.72rem;
+    -webkit-line-clamp: 2;
+  }
+
 }
 
 #libreria-virtual {

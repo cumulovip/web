@@ -54,7 +54,7 @@
       }
     },
     calendar: {
-      embedSrc: "https://calendar.google.com/calendar/embed?src=ZjRlMGQ5MWZiZGUzN2JhNDMxZTEwNDdiZDVjMTE2MjJkMTRmMzBiZjYzNDQ1YTk0MGU4NWI2OGUxOWE0NGU0Y0Bncm91cC5jYWxlbmRhci5nb29nbGUuY29t&ctz=America%2FBogota&hl=es&mode=MONTH&showTitle=0&showPrint=0&showTabs=1&showCalendars=1&showTz=1",
+      embedSrc: "https://calendar.google.com/calendar/embed?src=ZjRlMGQ5MWZiZGUzN2JhNDMxZTEwNDdiZDVjMTE2MjJkMTRmMzBiZjYzNDQ1YTk0MGU4NWI2OGUxOWE0NGU0Y0Bncm91cC5jYWxlbmRhci5nb29nbGUuY29t&ctz=America%2FBogota&hl=es&mode=AGENDA&showTitle=0&showPrint=0&showTabs=1&showCalendars=1&showTz=1",
       publicUrl: "https://calendar.google.com/calendar/u/0?cid=ZjRlMGQ5MWZiZGUzN2JhNDMxZTEwNDdiZDVjMTE2MjJkMTRmMzBiZjYzNDQ1YTk0MGU4NWI2OGUxOWE0NGU0Y0Bncm91cC5jYWxlbmRhci5nb29nbGUuY29t"
     },
     profile: {
