@@ -75,7 +75,12 @@
       { value: "eventos-astronomicos", label: "Eventos astronómicos", aliases: ["Observación", "Observatorio", "Encuentro", "Feria", "Comunidad", "Medio"] },
       { value: "visitas-colegios", label: "Visitas a colegios", aliases: ["Visita a colegio", "Colegio"] },
       { value: "visitas-universidades", label: "Visitas a universidades", aliases: ["Visita a universidad", "Visita"] },
-      { value: "domo-planetario", label: "Domo planetario", aliases: ["Domo"] }
+      { value: "domo-planetario", label: "Domo planetario", aliases: ["Domo"] },
+      { value: "actividades-del-semillero", label: "Actividades del semillero", aliases: [], semilleroMarker: true },
+      { value: "astrolecturas", label: "Astrolecturas", aliases: [], semilleroOnly: true },
+      { value: "capacitaciones", label: "Capacitaciones", aliases: [], semilleroOnly: true },
+      { value: "astrocine", label: "Astrocine", aliases: [], semilleroOnly: true },
+      { value: "juegos-y-concursos", label: "Juegos y concursos", aliases: [], semilleroOnly: true }
     ],
     youtube: {
       channelId: "UCJqcsfZ0hc9-4fkVA_ezvQQ",

@@ -156,6 +156,16 @@
   ];
 
   const CV_CATEGORIES = Array.isArray(CONFIG.eventCategories) ? CONFIG.eventCategories : [];
+  const CV_EXTERNAL_CATEGORIES = CV_CATEGORIES.filter((category) => !category.semilleroOnly && !category.semilleroMarker);
+  const CV_SEMILLERO_CATEGORIES = [
+    "astrolecturas", "conferencias", "capacitaciones", "talleres", "astrocine", "juegos-y-concursos"
+  ].map((value) => CV_CATEGORIES.find((category) => category.value === value)).filter(Boolean);
+  const SEMILLERO_MARKER = "Actividades del semillero";
+  const normalizeCategory = (value) => String(value || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 
   const initCV = () => {
     const grid = document.getElementById("cvEventsGrid");
@@ -163,8 +173,9 @@
     const citySelect = document.getElementById("cvCity");
     const yearSelect = document.getElementById("cvYear");
     const categorySelect = document.getElementById("cvCategory");
+    const semilleroToggle = document.getElementById("cvSemillero");
     const count = document.getElementById("cvCount");
-    const filters = { city: "", year: "", category: "" };
+    const filters = { city: "", year: "", category: "", semillero: false };
     let events = [];
 
     const matchesRegion = (value, event) => !value || getRegion(event) === value;
@@ -186,22 +197,33 @@
       if (!category) return true;
       const categories = Array.isArray(event.categorias) ? event.categorias : [];
       return categories.some((eventCategory) => {
-        const text = String(eventCategory || "").trim();
-        return text === category.label || category.aliases.includes(text);
+        const key = normalizeCategory(eventCategory);
+        return [category.label].concat(category.aliases || []).some((value) => normalizeCategory(value) === key);
       });
+    };
+    const hasSemilleroMarker = (event) => (
+      Array.isArray(event.categorias) &&
+      event.categorias.some((category) => normalizeCategory(category) === normalizeCategory(SEMILLERO_MARKER))
+    );
+    const syncCategoryOptions = () => {
+      const categories = filters.semillero ? CV_SEMILLERO_CATEGORIES : CV_EXTERNAL_CATEGORIES;
+      if (!categories.some((category) => category.value === filters.category)) filters.category = "";
+      populateOptions(categorySelect, "Todas las categorías", categories);
     };
     const syncControls = () => {
       if (citySelect) citySelect.value = filters.city;
       if (yearSelect) yearSelect.value = filters.year;
       if (categorySelect) categorySelect.value = filters.category;
+      if (semilleroToggle) semilleroToggle.checked = filters.semillero;
     };
 
     const renderEvents = () => {
       const filtered = events.filter((event) => {
+        const semilleroMatch = filters.semillero ? hasSemilleroMarker(event) : !hasSemilleroMarker(event);
         const cityMatch = matchesRegion(filters.city, event);
         const yearMatch = !filters.year || getEventYear(event) === filters.year;
         const categoryMatch = matchesCategory(event);
-        return cityMatch && yearMatch && categoryMatch;
+        return semilleroMatch && cityMatch && yearMatch && categoryMatch;
       });
       if (count) {
         count.textContent = `A continuación, se muestran ${filtered.length} ${filtered.length === 1 ? "evento" : "eventos"}.`;
@@ -238,6 +260,13 @@
         renderEvents();
       });
     }
+    if (semilleroToggle) {
+      semilleroToggle.addEventListener("change", () => {
+        filters.semillero = semilleroToggle.checked;
+        syncCategoryOptions();
+        renderEvents();
+      });
+    }
     const load = async () => {
       grid.setAttribute("aria-busy", "true");
       renderSkeletons(grid, 4);
@@ -255,10 +284,9 @@
         const years = uniqueSorted(events.map(getEventYear), (a, b) => Number(b) - Number(a));
         populateOptions(citySelect, "Todas las ciudades", CV_REGIONS);
         populateSelect(yearSelect, "Todos los años", years);
-        populateOptions(categorySelect, "Todas las categorías", CV_CATEGORIES);
+        syncCategoryOptions();
         if (!CV_REGIONS.some((region) => region.value === filters.city)) filters.city = "";
         if (!years.includes(filters.year)) filters.year = "";
-        if (!CV_CATEGORIES.some((category) => category.value === filters.category)) filters.category = "";
         renderEvents();
         grid.setAttribute("aria-busy", "false");
       } catch (error) {

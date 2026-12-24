@@ -14,7 +14,12 @@ const EVENT_CATEGORIES = [
   "Eventos astronómicos",
   "Visitas a colegios",
   "Visitas a universidades",
-  "Domo planetario"
+  "Domo planetario",
+  "Actividades del semillero",
+  "Astrolecturas",
+  "Capacitaciones",
+  "Astrocine",
+  "Juegos y concursos"
 ];
 const EVENT_CATEGORY_ALIASES = {
   "festival": "Festival",
@@ -40,7 +45,12 @@ const EVENT_CATEGORY_ALIASES = {
   "visitas a universidades": "Visitas a universidades",
   "visita": "Visitas a universidades",
   "domo": "Domo planetario",
-  "domo planetario": "Domo planetario"
+  "domo planetario": "Domo planetario",
+  "actividades del semillero": "Actividades del semillero",
+  "astrolecturas": "Astrolecturas",
+  "capacitaciones": "Capacitaciones",
+  "astrocine": "Astrocine",
+  "juegos y concursos": "Juegos y concursos"
 };
 
 function doGet(e) {

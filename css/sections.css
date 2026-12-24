@@ -758,6 +758,23 @@
   border-radius: 12px;
 }
 
+.cv-filters__toggle {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--text-soft);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.cv-filters__toggle input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--yellow);
+}
+
 .cv-filters__count {
   grid-column: 1 / -1;
   margin: 0;
