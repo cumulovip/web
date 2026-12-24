@@ -58,7 +58,7 @@
       publicUrl: "https://calendar.google.com/calendar/u/0?cid=ZjRlMGQ5MWZiZGUzN2JhNDMxZTEwNDdiZDVjMTE2MjJkMTRmMzBiZjYzNDQ1YTk0MGU4NWI2OGUxOWE0NGU0Y0Bncm91cC5jYWxlbmRhci5nb29nbGUuY29t"
     },
     profile: {
-      appsScriptUrl: "",
+      appsScriptUrl: "https://script.google.com/macros/s/AKfycbzXLTWIy8mi1amvpGCp4l2IYY_iLodRqGlU6jalXvATqwlcbTV8iJUDs4ZpL1cc1yAq7A/exec",
       passportUrl: ""
     },
     data: {

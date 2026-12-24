@@ -34,11 +34,11 @@ Luego abre `http://localhost:8000`.
 
 ## Perfiles y Google Sheets
 
-1. Abre la hoja de cálculo de perfiles, ve a **Extensiones → Apps Script** y copia el contenido de `google-apps-script.gs` en el editor. El script usa la primera pestaña y crea encabezados si la hoja está vacía.
-2. En Apps Script, selecciona **Implementar → Nueva implementación → Aplicación web**, configura **Ejecutar como: yo** y el acceso como **Cualquier persona**. Autoriza el script y copia la URL terminada en `/exec`.
+1. Abre la hoja de cálculo de perfiles, ve a **Extensiones → Apps Script** y reemplaza el código por `google-apps-script.gs`. El script usa la pestaña `perfiles` y crea los encabezados `id`, `nombre`, `correo`, `actualizado_en` si está vacía.
+2. En **Implementar → Administrar implementaciones**, edita la implementación web existente, selecciona **Nueva versión** y confirma. Debe ejecutarse como tú y permitir acceso a **Cualquier persona**. Así conservas la URL `/exec` configurada en el sitio.
 3. Pega esa URL en `CONFIG.profile.appsScriptUrl` en `js/main.js`. El enlace al pasaporte virtual se configura en `CONFIG.profile.passportUrl`.
 
-El endpoint guarda o actualiza las columnas A (nombre de usuario), B (correo) y C (descripción), y permite consultar un perfil por correo. La lectura usa JSONP y el guardado se verifica consultando el perfil después del envío para funcionar desde GitHub Pages sin cabeceras CORS personalizadas. El acceso solicitado solo pide el correo y no verifica que quien lo ingresa sea su titular; cualquier persona con el endpoint puede consultar o actualizar un perfil si conoce su correo. No uses descripciones sensibles. Para una autenticación real, integra verificación por correo o un proveedor de identidad antes de recopilar datos personales.
+El registro solo solicita nombre de usuario y correo. El frontend envía `id`, `nombre`, `correo` y `actualizado_en`; Apps Script conserva o genera el ID y registra la hora de actualización. La lectura requiere que `doGet` admita JSONP y busque solo el correo solicitado; no devuelvas todos los perfiles. El guardado se verifica consultando el perfil después del envío para funcionar desde GitHub Pages sin cabeceras CORS personalizadas. El acceso solo pide el correo y no comprueba que quien lo ingresa sea su titular.
 
 La lista `data/admins.json` controla qué perfiles ven el enlace para editar eventos. Esto solo oculta o muestra el enlace en el sitio: limita también los permisos de edición de la hoja de eventos desde Google Sheets, ya que el correo de la sesión del sitio no verifica la identidad de Google.
 

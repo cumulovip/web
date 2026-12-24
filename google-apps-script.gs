@@ -1,4 +1,5 @@
-const PROFILE_SPREADSHEET_ID = "1O8M6umC4RU6pJpSPOrW2BW6gzFb_AgGyAqdnldiCRMk";
+const SHEET_NAME = "perfiles";
+const PROFILE_HEADERS = ["id", "nombre", "correo", "actualizado_en"];
 
 function doGet(e) {
   const callback = String(e && e.parameter && e.parameter.callback || "");
@@ -14,16 +15,17 @@ function doGet(e) {
     const lastRow = sheet.getLastRow();
     if (lastRow < firstDataRow) return jsonOutput_({ ok: true, profile: null }, callback);
 
-    const rows = sheet.getRange(firstDataRow, 1, lastRow - firstDataRow + 1, 3).getDisplayValues();
-    const row = rows.find((values) => normalizeEmail_(values[1]) === email);
+    const rows = sheet.getRange(firstDataRow, 1, lastRow - firstDataRow + 1, PROFILE_HEADERS.length).getDisplayValues();
+    const row = rows.find((values) => normalizeEmail_(values[2]) === email);
     if (!row) return jsonOutput_({ ok: true, profile: null }, callback);
 
     return jsonOutput_({
       ok: true,
       profile: {
-        username: row[0],
-        email: normalizeEmail_(row[1]),
-        description: row[2]
+        id: row[0],
+        nombre: row[1],
+        correo: normalizeEmail_(row[2]),
+        actualizado_en: row[3]
       }
     }, callback);
   } catch (error) {
@@ -39,9 +41,8 @@ function doPost(e) {
       throw new Error("Acción POST no válida.");
     }
 
-    const username = normalizeText_(payload.username, 80, "nombre de usuario");
-    const email = normalizeEmail_(payload.email);
-    const description = normalizeText_(payload.description, 1000, "descripción");
+    const username = normalizeText_(payload.nombre, 80, "nombre");
+    const email = normalizeEmail_(payload.correo);
     if (!isValidEmail_(email)) throw new Error("Ingresa un correo válido.");
 
     lock.waitLock(10000);
@@ -49,18 +50,27 @@ function doPost(e) {
     const firstDataRow = getFirstDataRow_(sheet);
     const lastRow = sheet.getLastRow();
     const rows = lastRow >= firstDataRow
-      ? sheet.getRange(firstDataRow, 1, lastRow - firstDataRow + 1, 3).getDisplayValues()
+      ? sheet.getRange(firstDataRow, 1, lastRow - firstDataRow + 1, PROFILE_HEADERS.length).getDisplayValues()
       : [];
-    const existingIndex = rows.findIndex((values) => normalizeEmail_(values[1]) === email);
+    const existingIndex = rows.findIndex((values) => normalizeEmail_(values[2]) === email);
     const rowNumber = existingIndex >= 0 ? firstDataRow + existingIndex : Math.max(lastRow + 1, firstDataRow);
+    const id = existingIndex >= 0 && rows[existingIndex][0]
+      ? String(rows[existingIndex][0])
+      : Utilities.getUuid();
+    const updatedAt = new Date().toISOString();
 
-    const profileRange = sheet.getRange(rowNumber, 1, 1, 3);
+    const profileRange = sheet.getRange(rowNumber, 1, 1, PROFILE_HEADERS.length);
     profileRange.setNumberFormat("@");
-    profileRange.setValues([[username, email, description]]);
+    profileRange.setValues([[id, username, email, updatedAt]]);
 
     return jsonOutput_({
       ok: true,
-      profile: { username: username, email: email, description: description }
+      profile: {
+        id: id,
+        nombre: username,
+        correo: email,
+        actualizado_en: updatedAt
+      }
     });
   } catch (error) {
     return jsonOutput_({ ok: false, error: error.message || "No se pudo guardar el perfil." });
@@ -70,20 +80,34 @@ function doPost(e) {
 }
 
 function getProfileSheet_() {
-  const spreadsheet = SpreadsheetApp.openById(PROFILE_SPREADSHEET_ID);
-  const sheet = spreadsheet.getSheets()[0];
-  if (!sheet) throw new Error("La hoja de cálculo no tiene pestañas.");
-  return sheet;
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  if (!spreadsheet) throw new Error("El Apps Script debe estar vinculado a la hoja de cálculo.");
+  return spreadsheet.getSheetByName(SHEET_NAME) || spreadsheet.insertSheet(SHEET_NAME);
 }
 
 function getFirstDataRow_(sheet) {
   if (sheet.getLastRow() === 0) {
-    sheet.getRange(1, 1, 1, 3).setValues([["Nombre de usuario", "Correo", "Descripción"]]);
+    sheet.getRange(1, 1, 1, PROFILE_HEADERS.length).setValues([PROFILE_HEADERS]);
     return 2;
   }
 
-  const emailHeader = String(sheet.getRange(1, 2).getDisplayValue()).trim().toLowerCase();
-  return emailHeader === "correo" || emailHeader === "email" ? 2 : 1;
+  const headers = sheet.getRange(1, 1, 1, Math.max(PROFILE_HEADERS.length, sheet.getLastColumn()))
+    .getDisplayValues()[0]
+    .map(normalizeHeader_);
+  const requiredHeaders = PROFILE_HEADERS.slice(0, 4);
+  if (!requiredHeaders.every((header, index) => headers[index] === header)) {
+    throw new Error("Los encabezados deben comenzar con id, nombre, correo y actualizado_en.");
+  }
+  return 2;
+}
+
+function normalizeHeader_(value) {
+  return String(value == null ? "" : value)
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, "_");
 }
 
 function normalizeText_(value, maxLength, label) {
