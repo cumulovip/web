@@ -24,6 +24,41 @@
     return match ? match[0] : "";
   };
 
+  const EVENT_MONTHS = {
+    enero: 0, febrero: 1, marzo: 2, abril: 3, mayo: 4, junio: 5,
+    julio: 6, agosto: 7, septiembre: 8, setiembre: 8, octubre: 9, noviembre: 10, diciembre: 11
+  };
+
+  const getEventTimestamp = (event) => {
+    const text = String(event.fechaTexto || "").trim();
+    const spanishDate = /^(\d{1,2})\s+de\s+([a-záéíóúü]+)\s+de\s+(\d{4})$/i.exec(text);
+    if (spanishDate) {
+      const month = EVENT_MONTHS[spanishDate[2].toLowerCase()];
+      if (month !== undefined) {
+        return Date.UTC(Number(spanishDate[3]), month, Number(spanishDate[1]));
+      }
+    }
+    const isoDate = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text);
+    if (isoDate) {
+      return Date.UTC(Number(isoDate[1]), Number(isoDate[2]) - 1, Number(isoDate[3]));
+    }
+    const slashDate = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(text);
+    if (slashDate) {
+      return Date.UTC(Number(slashDate[3]), Number(slashDate[2]) - 1, Number(slashDate[1]));
+    }
+    const parsed = Date.parse(text);
+    return Number.isNaN(parsed) ? null : parsed;
+  };
+
+  const compareEventsNewestFirst = (a, b) => {
+    const aTime = getEventTimestamp(a);
+    const bTime = getEventTimestamp(b);
+    if (aTime === null && bTime === null) return getEventTitle(a).localeCompare(getEventTitle(b), "es");
+    if (aTime === null) return 1;
+    if (bTime === null) return -1;
+    return bTime - aTime || getEventTitle(a).localeCompare(getEventTitle(b), "es");
+  };
+
   const createActivityCard = (activity, index) => {
     const card = document.createElement("article");
     card.className = "activity-card";
@@ -214,7 +249,7 @@
         document.querySelectorAll("[data-cv-canva]").forEach((link) => {
           if (cv.canvaUrl) link.href = cv.canvaUrl;
         });
-        events = eventsData.eventos.slice();
+        events = eventsData.eventos.slice().sort(compareEventsNewestFirst);
         const lead = document.getElementById("cvLead");
         if (lead) lead.textContent = `Hasta el día de hoy hemos realizado más de ${events.length} actividades.`;
         const years = uniqueSorted(events.map(getEventYear), (a, b) => Number(b) - Number(a));

@@ -910,7 +910,7 @@
   height: 620px;
   border: 0;
   background: #0b1024;
-  filter: invert(1) hue-rotate(180deg) brightness(0.92);
+  filter: grayscale(1) invert(1) sepia(0.18) hue-rotate(190deg) brightness(0.95);
 }
 
 .calendar-shell__loading {
