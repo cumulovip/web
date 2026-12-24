@@ -138,8 +138,8 @@
   height: 44px;
   padding: 0 0.9rem;
   border: 0;
-  border-radius: 999px;
-  background: rgba(129, 140, 248, 0.2);
+  border-radius: 0;
+  background: transparent;
   color: var(--text-soft);
   font: inherit;
   font-size: 0.72rem;
@@ -164,6 +164,8 @@
 .profile-menu__toggle.has-avatar {
   padding: 0 0.5rem;
   width: auto;
+  border-radius: 999px;
+  background: rgba(129, 140, 248, 0.2);
 }
 
 .profile-menu__toggle.has-avatar [data-profile-label] {

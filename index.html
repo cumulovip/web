@@ -151,11 +151,24 @@
           </div>
           <div class="container">
             <div class="hero__intro">
-              <p>Cúmulo nació en agosto de 2023 como un grupo enfocado en la divulgación de la astronomía. Fue una iniciativa de estudiantes de Bogotá, Medellín y Manizales, cuyo objetivo era crear un semillero estudiantil de todo Colombia.</p>
-              <p>En Bogotá, conformamos una comunidad activa de más de 500 integrantes en nuestro canal oficial, unidos por la pasión por las ciencias del espacio y el compromiso de llevar la ciencia a cada rincón del país. En alianza estratégica con el Observatorio Astronómico Nacional, abrimos las puertas del conocimiento al público general mediante una agenda semanal que equilibra el rigor académico con la apropiación social de la tecnología y la ciencia.</p>
+              <p>Cúmulo Bogotá es un grupo de apasionados por la astronomía, cuyo objetivo es la divulgación de la astronomía. Somos el semillero estudiantil más grande de Colombia, con más de 500 integrantes. Cada semana realizamos diversas actividades como charlas, capacitaciones, talleres, visitas a colegios y mucho más.</p>
               <a class="btn btn--brand" href="https://tiny.cc/cumulobogota" target="_blank" rel="noopener noreferrer">Únete al semillero</a>
             </div>
           </div>
+        </div>
+        <div class="container">
+          <section class="history" aria-labelledby="history-title" data-reveal>
+            <h2 class="history__title" id="history-title">Historia de Cúmulo</h2>
+            <div class="history__text is-collapsed" id="historyText">
+              <p>Cúmulo nació en agosto de 2023 como una iniciativa de estudiantes de Bogotá, Medellín y Manizales, junto con el profesor Santiago Vargas Domínguez, del Observatorio Astronómico Nacional. Su objetivo era crear un grupo enfocado en la divulgación de la astronomía.</p>
+              <div class="history__rest">
+                <p>Posteriormente se crearon las sedes de Cúmulo Palmira y Cúmulo La Paz, en el departamento del Cesar. Todas coinciden con las sedes de la Universidad Nacional de Colombia, pues la intención inicial era abarcar cada una de ellas. Sin embargo, debido a la logística y la organización que esto implica, actualmente solo la sede de Bogotá se encuentra activa.</p>
+                <p>Pese a ello, realizamos un primer Encuentro Nacional de Cúmulo con motivo del eclipse anular de sol: más de 80 integrantes de todas las sedes viajaron a Palmira, donde llevamos a cabo un evento para más de 5000 personas junto con el Observatorio Astronómico Nacional.</p>
+                <p>Hoy, después de tres años desde la creación del semillero, el grupo sigue creciendo. Hemos realizado actividades en colegios y universidades, y nos hemos dado a conocer entre la comunidad astronómica. Además, hemos llevado a cabo actividades para nuestros integrantes, como un club de astrolecturas, la escritura de textos de divulgación, el astrocine y conferencias con invitados nacionales e internacionales; también hemos participado en festivales de astronomía en distintos lugares de Colombia.</p>
+              </div>
+            </div>
+            <button class="history__toggle" type="button" aria-expanded="false" aria-controls="historyText" data-history-toggle onclick="var t=document.getElementById('historyText'),e=this.getAttribute('aria-expanded')==='true';t.classList.toggle('is-collapsed',e);this.setAttribute('aria-expanded',String(!e));this.textContent=e?'Continuar leyendo...':'Mostrar menos';">Continuar leyendo...</button>
+          </section>
         </div>
       </div>
     </section>
@@ -305,11 +318,39 @@
     </section>
   </main>
 
-  <footer class="site-footer" id="contacto" aria-label="Redes sociales de Cúmulo Bogotá">
+  <footer class="site-footer" id="contacto" aria-label="Redes sociales y aliados de Cúmulo Bogotá">
     <div class="container">
-      <div class="footer-actions" data-reveal>
-        <div class="contact-links" data-social-links="contact"></div>
-      </div>
+      <section class="footer-section" aria-labelledby="footerSocialTitle">
+        <h2 class="footer-heading" id="footerSocialTitle">Nuestras redes sociales</h2>
+        <div class="footer-actions" data-reveal>
+          <div class="contact-links" data-social-links="contact"></div>
+        </div>
+      </section>
+      <section class="footer-section footer-partners" aria-labelledby="footerPartnersTitle">
+        <h2 class="footer-heading" id="footerPartnersTitle">Nuestros aliados por la divulgación científica</h2>
+        <div class="partners-grid">
+          <article class="partner-card">
+            <img src="assets/img/alianzas/OAN.webp" alt="Observatorio Astronómico Nacional" loading="lazy">
+            <p class="partner-card__desc"><strong>Observatorio Astronómico Nacional</strong><br>Es nuestro aliado principal, ya que el semillero fue cofundado por su actual director, el profesor Santiago Vargas, y la mayoría de nuestras actividades se desarrollan en sus instalaciones dentro de la Universidad Nacional de Colombia.</p>
+          </article>
+          <article class="partner-card">
+            <img src="assets/img/alianzas/RAC.webp" alt="Red de Astronomía de Colombia" loading="lazy">
+            <p class="partner-card__desc"><strong>Red de Astronomía de Colombia</strong><br>Formamos parte de esta red desde 2024, lo que articula nuestro trabajo con la comunidad astronómica del país.</p>
+          </article>
+          <article class="partner-card">
+            <img src="assets/img/alianzas/Messier.webp" alt="Messier" loading="lazy">
+            <p class="partner-card__desc"><strong>Messier</strong><br>Mantenemos una alianza clave para el préstamo de telescopios destinados a la divulgación científica, además de impulsar el desarrollo de un nuevo telescopio mediante impresión 3D.</p>
+          </article>
+          <article class="partner-card">
+            <img src="assets/img/alianzas/astromania.webp" alt="Astromanía" loading="lazy">
+            <p class="partner-card__desc"><strong>Astromanía</strong><br>Nos ha brindado un apoyo importante en la realización de eventos especiales de astronomía.</p>
+          </article>
+          <article class="partner-card">
+            <img src="assets/img/alianzas/accefyn.webp" alt="Academia Colombiana de Ciencias" loading="lazy">
+            <p class="partner-card__desc"><strong>Academia Colombiana de Ciencias</strong><br>Nos ha permitido desarrollar actividades conjuntas y facilita el uso de sus espacios para algunas de nuestras iniciativas.</p>
+          </article>
+        </div>
+      </section>
       <div class="footer-bottom">
         <span>© <span data-year>2026</span> Cúmulo Bogotá. Todos los derechos reservados.</span>
       </div>

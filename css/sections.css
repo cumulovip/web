@@ -211,6 +211,62 @@
   margin-bottom: 0.35rem;
 }
 
+.history {
+  margin: 0 auto 0.75rem;
+  padding: 1.25rem 0 0;
+  border-top: 1px solid var(--border);
+}
+
+.history__title {
+  margin: 0 0 0.85rem;
+  font-size: clamp(1.05rem, 2vw, 1.3rem);
+  text-align: center;
+}
+
+.history__text {
+  max-width: 880px;
+  margin: 0 auto;
+  color: var(--text-soft);
+  font-size: 0.95rem;
+  line-height: 1.75;
+  text-align: justify;
+}
+
+.history__text p {
+  margin: 0;
+}
+
+.history__rest {
+  margin-top: 0.85rem;
+}
+
+.history__rest p + p {
+  margin-top: 0.85rem;
+}
+
+.history__text.is-collapsed .history__rest {
+  display: none;
+}
+
+.history__toggle {
+  display: block;
+  margin: 0.55rem auto 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.history__toggle:hover {
+  color: var(--indigo-light);
+}
+
 .hero__content {
   position: relative;
   z-index: 2;
@@ -1555,7 +1611,7 @@ body.cart-open {
 
 .site-footer {
   position: relative;
-  padding: 1.25rem 0 1.25rem;
+  padding: 1.25rem 0 0.55rem;
   border-top: 1px solid var(--border);
   background: rgba(5, 7, 18, 0.88);
 }
@@ -1712,6 +1768,60 @@ body.cart-open {
   flex-direction: column;
   align-items: center;
   gap: 0.5rem;
+}
+
+.footer-section {
+  margin-bottom: 1.35rem;
+}
+
+.footer-heading {
+  margin: 0 0 0.85rem;
+  font-size: clamp(1.05rem, 2vw, 1.3rem);
+  text-align: center;
+}
+
+.footer-partners {
+  display: none;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+body.view-inicio .footer-partners {
+  display: block;
+}
+
+.partners-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.partner-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.partner-card img {
+  display: block;
+  width: auto;
+  max-width: 180px;
+  height: 84px;
+  object-fit: contain;
+}
+
+.partner-card__desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.32;
+  text-align: center;
+}
+
+.partner-card__desc strong {
+  color: var(--text-soft);
 }
 
 .contact-links {
@@ -1977,6 +2087,23 @@ body.cart-open {
   .hero__intro {
     max-width: 100%;
     padding: 0;
+  }
+
+  .history {
+    padding: 1rem 0 0;
+  }
+
+  .history__text {
+    font-size: 0.9rem;
+  }
+
+  .partners-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+
+  .partner-card img {
+    max-width: 100%;
   }
 
   .events-grid {

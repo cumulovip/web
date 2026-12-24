@@ -325,6 +325,7 @@
         view.classList.toggle("is-active", active);
       });
       document.body.classList.toggle("view-productos", target.id === "astrochaza");
+      document.body.classList.toggle("view-inicio", target.id === "inicio");
       if (target.id !== "astrochaza") {
         document.body.classList.remove("cart-open");
         const cartPanel = document.getElementById("astrochazaCartPanel");
