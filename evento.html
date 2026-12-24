@@ -29,6 +29,17 @@
         <img src="assets/img/logo.png" alt="Logo de Cúmulo" width="56" height="56">
       </a>
       <a class="btn btn--ghost btn--sm" href="index.html#hoja-de-vida">Volver a la hoja de vida</a>
+      <div class="profile-menu" id="profileMenu">
+        <button class="profile-menu__toggle" id="profileMenuToggle" type="button" aria-label="Abrir menú de usuario" aria-expanded="false" aria-controls="profileMenuDropdown">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        </button>
+        <div class="profile-menu__dropdown" id="profileMenuDropdown" hidden>
+          <a class="profile-menu__item" href="https://forms.gle/e2Yremz1zDkMmZvq9" target="_blank" rel="noopener noreferrer">Registra tu asistencia</a>
+          <a class="profile-menu__item" href="https://forms.gle/qg525rknDjcXKZFbA" target="_blank" rel="noopener noreferrer">Inscríbete a un evento</a>
+          <a class="profile-menu__item" id="profilePassportLink" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1" title="Configura la URL del pasaporte en js/main.js">Revisa tu pasaporte virtual</a>
+          <button class="profile-menu__item" type="button" data-profile-open>Mi perfil</button>
+        </div>
+      </div>
     </nav>
   </header>
 
@@ -44,6 +55,7 @@
   </a>
 
   <script src="js/main.js" defer></script>
+  <script src="js/profile.js" defer></script>
   <script src="js/evento.js" defer></script>
 </body>
 </html>

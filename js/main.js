@@ -57,13 +57,18 @@
       embedSrc: "https://calendar.google.com/calendar/embed?src=ZjRlMGQ5MWZiZGUzN2JhNDMxZTEwNDdiZDVjMTE2MjJkMTRmMzBiZjYzNDQ1YTk0MGU4NWI2OGUxOWE0NGU0Y0Bncm91cC5jYWxlbmRhci5nb29nbGUuY29t&ctz=America%2FBogota&hl=es&mode=MONTH&showTitle=0&showPrint=0&showTabs=1&showCalendars=1&showTz=1",
       publicUrl: "https://calendar.google.com/calendar/u/0?cid=ZjRlMGQ5MWZiZGUzN2JhNDMxZTEwNDdiZDVjMTE2MjJkMTRmMzBiZjYzNDQ1YTk0MGU4NWI2OGUxOWE0NGU0Y0Bncm91cC5jYWxlbmRhci5nb29nbGUuY29t"
     },
+    profile: {
+      appsScriptUrl: "",
+      passportUrl: ""
+    },
     data: {
       actividades: "data/actividades.json",
       hojaDeVida: "data/hoja-de-vida.json",
       eventos: "data/eventos-realizados.json",
       charlas: "data/charlas-youtube.json",
       astrochaza: "data/astrochaza.json",
-      espectra: "data/espectra.json"
+      espectra: "data/espectra.json",
+      admins: "data/admins.json"
     },
     youtube: {
       channelId: "UCJqcsfZ0hc9-4fkVA_ezvQQ",

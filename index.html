@@ -117,6 +117,17 @@
           </li>
         </ul>
       </div>
+      <div class="profile-menu" id="profileMenu">
+        <button class="profile-menu__toggle" id="profileMenuToggle" type="button" aria-label="Abrir menú de usuario" aria-expanded="false" aria-controls="profileMenuDropdown">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        </button>
+        <div class="profile-menu__dropdown" id="profileMenuDropdown" hidden>
+          <a class="profile-menu__item" href="https://forms.gle/e2Yremz1zDkMmZvq9" target="_blank" rel="noopener noreferrer">Registra tu asistencia</a>
+          <a class="profile-menu__item" href="https://forms.gle/qg525rknDjcXKZFbA" target="_blank" rel="noopener noreferrer">Inscríbete a un evento</a>
+          <a class="profile-menu__item" id="profilePassportLink" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1" title="Configura la URL del pasaporte en js/main.js">Revisa tu pasaporte virtual</a>
+          <button class="profile-menu__item" type="button" data-profile-open>Mi perfil</button>
+        </div>
+      </div>
     </nav>
   </header>
 
@@ -263,9 +274,6 @@
             <div class="book" id="bookReader">
               <div class="book__heading">
                 <h3 class="book__title">Astronomía al viento</h3>
-                <a class="book__download" href="data/Astronom%C3%ADa%20al%20viento.pdf" download="Astronomía al viento.pdf" aria-label="Descargar libro" title="Descargar libro">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                </a>
               </div>
               <div class="book__stage" id="bookStage">
                 <button class="book__nav book__nav--prev" id="bookPrev" type="button" aria-label="Página anterior">
@@ -278,7 +286,13 @@
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
                 </button>
               </div>
-              <p class="book__page" id="bookPage" aria-live="polite">1 / 1</p>
+              <div class="book__footer" id="bookFooter">
+                <p class="book__page" id="bookPage" aria-live="polite">1 / 1</p>
+                <a class="book__download" href="data/Astronom%C3%ADa%20al%20viento.pdf" download="Astronomía al viento.pdf" aria-label="Descargar Astronomía al viento en PDF" title="Descargar libro en PDF">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span>Descargar libro en PDF</span>
+                </a>
+              </div>
             </div>
           </div>
         </div>
@@ -298,6 +312,7 @@
   </footer>
 
   <script src="js/main.js" defer></script>
+  <script src="js/profile.js" defer></script>
   <script src="js/hero.js" defer></script>
   <script src="js/portfolio.js" defer></script>
   <script src="js/youtube.js" defer></script>

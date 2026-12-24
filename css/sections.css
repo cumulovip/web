@@ -2061,28 +2061,37 @@ body.cart-open {
   line-height: 1.25;
 }
 
-.book__download {
+.book__footer {
   display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--border-strong);
-  border-radius: 50%;
-  background: rgba(5, 7, 18, 0.65);
-  color: var(--yellow-soft);
-  transition: background var(--transition), border-color var(--transition), color var(--transition), transform var(--transition);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  width: min(760px, calc(100% - 108px));
+  margin: 0 auto;
 }
 
 .book__download:hover {
-  background: var(--brand);
-  border-color: rgba(165, 180, 252, 0.6);
-  color: #fff;
-  transform: translateY(-1px);
+  color: var(--text-soft);
 }
 
 .book__download svg {
-  width: 17px;
-  height: 17px;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+}
+
+.book__download {
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  gap: 0.35rem;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: right;
+  transition: color var(--transition);
 }
 
 .book__stage {
@@ -2179,6 +2188,7 @@ body.cart-open {
   font-size: 0.85rem;
   font-weight: 600;
   letter-spacing: 0.04em;
+  text-align: left;
 }
 
 @media (max-width: 520px) {

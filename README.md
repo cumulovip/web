@@ -10,10 +10,11 @@ La navegación funciona por vistas: solo se muestra una sección a la vez (inici
 index.html
 evento.html
 css/        variables.css · base.css · components.css · sections.css
-js/         main.js · portfolio.js · youtube.js · calendar.js · astrochaza.js · evento.js
+js/         main.js · profile.js · portfolio.js · youtube.js · calendar.js · astrochaza.js · evento.js
 data/       actividades.json · hoja-de-vida.json · eventos-realizados.json
-            charlas-youtube.json · astrochaza.json · espectra.json
+            charlas-youtube.json · astrochaza.json · espectra.json · admins.json
 assets/img/ logo.png · actividades/ · astrochaza/ · eventos/
+google-apps-script.gs
 ```
 
 ## Publicar en GitHub Pages
@@ -30,6 +31,16 @@ python -m http.server 8000
 ```
 
 Luego abre `http://localhost:8000`.
+
+## Perfiles y Google Sheets
+
+1. Abre la hoja de cálculo de perfiles, ve a **Extensiones → Apps Script** y copia el contenido de `google-apps-script.gs` en el editor. El script usa la primera pestaña y crea encabezados si la hoja está vacía.
+2. En Apps Script, selecciona **Implementar → Nueva implementación → Aplicación web**, configura **Ejecutar como: yo** y el acceso como **Cualquier persona**. Autoriza el script y copia la URL terminada en `/exec`.
+3. Pega esa URL en `CONFIG.profile.appsScriptUrl` en `js/main.js`. El enlace al pasaporte virtual se configura en `CONFIG.profile.passportUrl`.
+
+El endpoint guarda o actualiza las columnas A (nombre de usuario), B (correo) y C (descripción), y permite consultar un perfil por correo. La lectura usa JSONP y el guardado se verifica consultando el perfil después del envío para funcionar desde GitHub Pages sin cabeceras CORS personalizadas. El acceso solicitado solo pide el correo y no verifica que quien lo ingresa sea su titular; cualquier persona con el endpoint puede consultar o actualizar un perfil si conoce su correo. No uses descripciones sensibles. Para una autenticación real, integra verificación por correo o un proveedor de identidad antes de recopilar datos personales.
+
+La lista `data/admins.json` controla qué perfiles ven el enlace para editar eventos. Esto solo oculta o muestra el enlace en el sitio: limita también los permisos de edición de la hoja de eventos desde Google Sheets, ya que el correo de la sesión del sitio no verifica la identidad de Google.
 
 ## Edición de contenido
 

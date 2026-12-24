@@ -11,6 +11,7 @@
   const prevButton = document.getElementById("bookPrev");
   const nextButton = document.getElementById("bookNext");
   const pageLabel = document.getElementById("bookPage");
+  const bookFooter = document.getElementById("bookFooter");
   const section = document.getElementById("libreria-virtual");
 
   if (!canvas || !stage || !viewportEl || !window.pdfjsLib) return;
@@ -78,6 +79,7 @@
       const { width, height, scale } = computeDisplaySize();
       viewportEl.style.width = `${width}px`;
       viewportEl.style.height = `${height}px`;
+      if (bookFooter) bookFooter.style.width = `${width}px`;
 
       const pixelRatio = window.devicePixelRatio || 1;
       canvas.width = Math.max(1, Math.floor(width * pixelRatio));
