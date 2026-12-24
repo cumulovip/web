@@ -7,6 +7,41 @@ const EVENT_MONTHS = [
   "enero", "febrero", "marzo", "abril", "mayo", "junio",
   "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
 ];
+const EVENT_CATEGORIES = [
+  "Festival",
+  "Conferencias",
+  "Talleres",
+  "Eventos astronómicos",
+  "Visitas a colegios",
+  "Visitas a universidades",
+  "Domo planetario"
+];
+const EVENT_CATEGORY_ALIASES = {
+  "festival": "Festival",
+  "conferencia": "Conferencias",
+  "conferencias": "Conferencias",
+  "charla": "Conferencias",
+  "taller": "Talleres",
+  "talleres": "Talleres",
+  "evento astronomico": "Eventos astronómicos",
+  "eventos astronomicos": "Eventos astronómicos",
+  "observacion": "Eventos astronómicos",
+  "observatorio": "Eventos astronómicos",
+  "encuentro": "Eventos astronómicos",
+  "feria": "Eventos astronómicos",
+  "comunidad": "Eventos astronómicos",
+  "medio": "Eventos astronómicos",
+  "visita a colegio": "Visitas a colegios",
+  "visitas a colegio": "Visitas a colegios",
+  "visitas a colegios": "Visitas a colegios",
+  "colegio": "Visitas a colegios",
+  "visita a universidad": "Visitas a universidades",
+  "visitas a universidad": "Visitas a universidades",
+  "visitas a universidades": "Visitas a universidades",
+  "visita": "Visitas a universidades",
+  "domo": "Domo planetario",
+  "domo planetario": "Domo planetario"
+};
 
 function doGet(e) {
   const callback = String(e && e.parameter && e.parameter.callback || "");
@@ -87,7 +122,12 @@ function upsertProfile_(payload, lock) {
 function addEvent_(payload, lock) {
   const nombre = normalizeText_(payload.nombre, 180, "nombre");
   const fechaTexto = formatEventDate_(payload.fecha);
-  const categoria = normalizeText_(payload.categoria, 80, "categoría");
+  const categorias = parseEventCategories_(payload.categorias != null ? payload.categorias : payload.categoria);
+  if (!categorias.length) throw new Error("Selecciona al menos una categoría.");
+  const invalidCategories = categorias.filter((category) => EVENT_CATEGORIES.indexOf(category) < 0);
+  if (invalidCategories.length) {
+    throw new Error(`Categorías no válidas: ${invalidCategories.join(", ")}.`);
+  }
   const lugar = normalizeText_(payload.lugar, 200, "lugar");
   const descripcion = normalizeText_(payload.descripcion, 2000, "descripción");
 
@@ -108,7 +148,7 @@ function addEvent_(payload, lock) {
   row[layout.columns.fecha] = fechaTexto;
   row[layout.columns.lugar] = lugar;
   row[layout.columns.descripcion] = descripcion;
-  row[layout.columns.categoria] = categoria;
+  row[layout.columns.categoria] = categorias.join(", ");
   row[layout.columns.imagen] = DEFAULT_EVENT_IMAGE;
 
   const rowNumber = Math.max(layout.sheet.getLastRow() + 1, layout.firstDataRow);
@@ -122,11 +162,48 @@ function addEvent_(payload, lock) {
       nombre,
       fechaTexto,
       lugar,
-      categoria,
+      categorias,
       imagen: DEFAULT_EVENT_IMAGE,
       descripcion
     }
   };
+}
+
+function migrarCategoriasEventos() {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+    const layout = getEventLayout_(getEventSheet_());
+    const lastRow = layout.sheet.getLastRow();
+    if (lastRow < layout.firstDataRow) {
+      Logger.log("No hay eventos para actualizar.");
+      return { ok: true, actualizados: 0, noReconocidas: [] };
+    }
+    const rowCount = lastRow - layout.firstDataRow + 1;
+    const range = layout.sheet.getRange(layout.firstDataRow, layout.columns.categoria + 1, rowCount, 1);
+    const values = range.getDisplayValues();
+    let actualizados = 0;
+    const noReconocidas = [];
+    const output = values.map(([value]) => {
+      const raw = String(value == null ? "" : value).trim();
+      if (!raw) return [raw];
+      const categorias = parseEventCategories_(raw);
+      const invalidCategories = categorias.filter((category) => EVENT_CATEGORIES.indexOf(category) < 0);
+      if (invalidCategories.length) {
+        noReconocidas.push(raw);
+        return [raw];
+      }
+      const normalized = categorias.join(", ");
+      if (normalized !== raw) actualizados += 1;
+      return [normalized];
+    });
+    range.setNumberFormat("@");
+    range.setValues(output);
+    Logger.log(`Categorías actualizadas: ${actualizados}. Sin reconocer: ${JSON.stringify(noReconocidas)}`);
+    return { ok: true, actualizados, noReconocidas };
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
 }
 
 function getEvents_() {
@@ -144,14 +221,14 @@ function getEventsFromLayout_(layout) {
     .map((values) => {
       const nombre = cellText_(values, layout.columns.nombre);
       const fechaTexto = cellText_(values, layout.columns.fecha);
-      const categoria = cellText_(values, layout.columns.categoria);
-      if (!nombre || !fechaTexto || !categoria) return null;
+      const categorias = parseEventCategories_(cellText_(values, layout.columns.categoria));
+      if (!nombre || !fechaTexto || !categorias.length) return null;
       const imagen = layout.columns.imagen >= 0 ? cellText_(values, layout.columns.imagen) : "";
       return {
         nombre,
         fechaTexto,
         lugar: cellText_(values, layout.columns.lugar),
-        categoria,
+        categorias,
         imagen: imagen || DEFAULT_EVENT_IMAGE,
         descripcion: cellText_(values, layout.columns.descripcion)
       };
@@ -306,6 +383,27 @@ function normalizeKey_(value) {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/\s+/g, " ");
+}
+
+function resolveEventCategory_(value) {
+  const text = String(value == null ? "" : value).trim();
+  if (!text) return "";
+  const key = normalizeKey_(text);
+  if (EVENT_CATEGORY_ALIASES[key]) return EVENT_CATEGORY_ALIASES[key];
+  const direct = EVENT_CATEGORIES.find((category) => normalizeKey_(category) === key);
+  return direct || text;
+}
+
+function parseEventCategories_(value) {
+  const rawValues = Array.isArray(value) ? value : [value];
+  const categories = [];
+  rawValues.forEach((raw) => {
+    String(raw == null ? "" : raw).split(/[,;\n]+/).forEach((part) => {
+      const resolved = resolveEventCategory_(part);
+      if (resolved && categories.indexOf(resolved) < 0) categories.push(resolved);
+    });
+  });
+  return categories;
 }
 
 function normalizeText_(value, maxLength, label) {

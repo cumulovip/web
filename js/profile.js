@@ -29,9 +29,16 @@
   `;
   logoutButton.hidden = true;
 
-  const greeting = document.createElement("p");
+  const greeting = document.createElement("div");
   greeting.className = "profile-menu__greeting";
   greeting.hidden = true;
+  const greetingText = document.createElement("span");
+  greetingText.className = "profile-menu__greeting-text";
+  const editNameButton = document.createElement("button");
+  editNameButton.className = "profile-menu__edit-name";
+  editNameButton.type = "button";
+  editNameButton.textContent = "Editar nombre";
+  greeting.append(greetingText, editNameButton);
   dropdown.prepend(greeting);
   dropdown.append(eventEditorButton, logoutButton);
 
@@ -72,9 +79,10 @@
         <label class="profile-form__field">Nombre del evento
           <input name="nombre" type="text" maxlength="180" required>
         </label>
-        <label class="profile-form__field">Categoría
-          <select name="categoria" required></select>
-        </label>
+        <fieldset class="profile-form__field profile-form__categories">
+          <legend>Categorías</legend>
+          <div class="profile-form__checks" data-event-categories></div>
+        </fieldset>
         <label class="profile-form__field">Lugar
           <input name="lugar" type="text" maxlength="200" required>
         </label>
@@ -127,7 +135,7 @@
       currentProfile ? `Abrir menú de ${currentProfile.username}` : "Iniciar sesión"
     );
     menuToggle.title = currentProfile ? "Abrir el menú" : "Iniciar sesión";
-    greeting.textContent = currentProfile ? `Hola ${currentProfile.username}` : "";
+    greetingText.textContent = currentProfile ? `Hola ${currentProfile.username}` : "";
     greeting.hidden = !currentProfile;
     logoutButton.hidden = !currentProfile;
   };
@@ -253,36 +261,21 @@
     status.hidden = !message;
   };
 
-  const populateEventCategories = () => {
-    const select = eventForm.querySelector('[name="categoria"]');
-    if (!select) return;
-    const fallback = (Array.isArray(CONFIG.eventCategories) ? CONFIG.eventCategories : []).map((category) => category.label);
-    const categories = eventCategories.length ? eventCategories : fallback;
-    select.innerHTML = `<option value="">Selecciona una categoría</option>${categories
-      .map((category) => `<option value="${escapeHTML(category)}">${escapeHTML(category)}</option>`)
-      .join("")}`;
-  };
+  const eventCategoryLabels = () => (
+    Array.isArray(CONFIG.eventCategories) ? CONFIG.eventCategories.map((category) => category.label) : []
+  );
 
-  let eventCategories = [];
-  let eventCategoriesLoaded = false;
-  const loadEventCategories = async () => {
-    if (eventCategoriesLoaded) return;
-    try {
-      const data = await fetchEvents();
-      const categories = [...new Set(data.eventos.map((event) => event.categoria).filter(Boolean))]
-        .sort((a, b) => a.localeCompare(b, "es"));
-      if (!categories.length) return;
-      eventCategories = categories;
-      eventCategoriesLoaded = true;
-      if (eventDialog.open) {
-        const select = eventForm.querySelector('[name="categoria"]');
-        const selected = select ? select.value : "";
-        populateEventCategories();
-        if (select && categories.includes(selected)) select.value = selected;
-      }
-    } catch (error) {
-      console.warn("No se pudieron consultar las categorías existentes; se usarán las categorías del sitio.", error);
-    }
+  const populateEventCategories = () => {
+    const container = eventForm.querySelector("[data-event-categories]");
+    if (!container) return;
+    container.innerHTML = eventCategoryLabels()
+      .map((category) => `
+        <label class="profile-check">
+          <input type="checkbox" name="categorias" value="${escapeHTML(category)}">
+          <span>${escapeHTML(category)}</span>
+        </label>
+      `)
+      .join("");
   };
 
   const requestAddEvent = async (values) => {
@@ -304,7 +297,7 @@
           action: "addEvent",
           nombre: values.nombre,
           fecha: values.fecha,
-          categoria: values.categoria,
+          categorias: values.categorias,
           lugar: values.lugar,
           descripcion: values.descripcion
         })
@@ -341,7 +334,6 @@
     if (!eventDialog.open) eventDialog.showModal();
     const dateInput = eventForm.querySelector('[name="fecha"]');
     if (dateInput) dateInput.focus();
-    loadEventCategories();
   };
 
   const setStatus = (message, type) => {
@@ -390,6 +382,25 @@
       </form>
     `;
     dialogBody.querySelector(prefilledEmail ? '[name="username"]' : '[name="email"]').focus();
+  };
+
+  const renderEditNameForm = () => {
+    if (!currentProfile) return;
+    dialogTitle.textContent = "Editar nombre";
+    dialogBody.innerHTML = `
+      <p class="profile-dialog__intro">Cambia el nombre de usuario de ${escapeHTML(currentProfile.email)}.</p>
+      <form class="profile-form" data-profile-form="edit-name">
+        <label class="profile-form__field">Nombre de usuario
+          <input name="username" type="text" autocomplete="username" maxlength="80" value="${escapeHTML(currentProfile.username)}" required>
+        </label>
+        <p class="profile-dialog__status" id="profileActionStatus" data-type="error" role="status" hidden></p>
+        <button class="btn btn--primary btn--block" type="submit">Guardar nombre</button>
+        <button class="profile-form__back" type="button" data-profile-action="close">Cancelar</button>
+      </form>
+    `;
+    const input = dialogBody.querySelector('[name="username"]');
+    input.focus();
+    input.select();
   };
 
   const saveSession = (profile) => {
@@ -507,12 +518,21 @@
     const values = {
       fecha: String(formData.get("fecha") || "").trim(),
       nombre: String(formData.get("nombre") || "").trim(),
-      categoria: String(formData.get("categoria") || "").trim(),
+      categorias: formData.getAll("categorias").map((value) => String(value || "").trim()).filter(Boolean),
       lugar: String(formData.get("lugar") || "").trim(),
       descripcion: String(formData.get("descripcion") || "").trim()
     };
-    if (!values.fecha || !values.nombre || !values.categoria || !values.lugar || !values.descripcion) {
+    if (!values.fecha || !values.nombre || !values.lugar || !values.descripcion) {
       setEventStatus("Completa todos los campos para guardar el evento.", "error");
+      return;
+    }
+    if (!values.categorias.length) {
+      setEventStatus("Selecciona al menos una categoría.", "error");
+      return;
+    }
+    const allowedCategories = eventCategoryLabels();
+    if (values.categorias.some((category) => !allowedCategories.includes(category))) {
+      setEventStatus("Selecciona únicamente las categorías disponibles.", "error");
       return;
     }
 
@@ -535,6 +555,12 @@
   });
 
   eventEditorButton.addEventListener("click", openEventDialog);
+  editNameButton.addEventListener("click", () => {
+    if (!currentProfile) return;
+    setDropdownOpen(false);
+    renderEditNameForm();
+    if (!dialog.open) dialog.showModal();
+  });
   logoutButton.addEventListener("click", logout);
   menuToggle.addEventListener("click", () => {
     if (!currentProfile) {
@@ -557,7 +583,20 @@
     setStatus("", "error");
 
     try {
-      if (form.dataset.profileForm === "register") {
+      if (form.dataset.profileForm === "edit-name") {
+        if (!currentProfile) throw new Error("No hay una sesión activa para editar el nombre.");
+        const username = String(formData.get("username") || "").trim();
+        if (!username) throw new Error("Ingresa un nombre de usuario.");
+        const response = await requestProfile("POST", {
+          username,
+          email: currentProfile.email
+        });
+        const profile = normalizeProfile(response.profile);
+        if (!profile) throw new Error("Apps Script no devolvió un perfil válido después de actualizarlo.");
+        const storageMessage = saveSession(profile);
+        if (storageMessage) setStatus(storageMessage, "error");
+        else dialog.close();
+      } else if (form.dataset.profileForm === "register") {
         const values = {
           username: String(formData.get("username") || "").trim(),
           email: normalizeEmail(formData.get("email"))

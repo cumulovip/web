@@ -170,7 +170,7 @@
     const title = getEventTitle(event);
     const dateText = event.fechaTexto || "";
     const place = event.lugar || "";
-    const tags = [event.categoria].filter(Boolean);
+    const tags = Array.isArray(event.categorias) ? event.categorias.filter(Boolean) : [];
     document.title = `${title} | Cúmulo Bogotá`;
     container.innerHTML = `
       <article class="event-detail__card">

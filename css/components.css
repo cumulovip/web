@@ -196,12 +196,41 @@
 }
 
 .profile-menu__greeting {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
   margin: 0;
   padding: 0.6rem 0.8rem 0.7rem;
   border-bottom: 1px solid var(--border);
   color: #fff;
   font-size: 0.9rem;
   font-weight: 600;
+}
+
+.profile-menu__greeting-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-menu__edit-name {
+  padding: 0.16rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.profile-menu__edit-name:hover,
+.profile-menu__edit-name:focus-visible {
+  border-color: var(--border-strong);
+  background: rgba(129, 140, 248, 0.14);
+  color: #fff;
 }
 
 .profile-menu__greeting[hidden] {
@@ -426,6 +455,64 @@
 .profile-form select option {
   background: #0b1024;
   color: var(--text);
+}
+
+.profile-form__categories {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.profile-form__categories legend {
+  margin-bottom: 0.45rem;
+  padding: 0;
+}
+
+.profile-form__checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.profile-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(5, 6, 15, 0.5);
+  color: var(--text-soft);
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.profile-check input {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  margin: 0.1rem 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  accent-color: var(--yellow);
+}
+
+.profile-check:has(input:checked) {
+  border-color: rgba(250, 204, 21, 0.45);
+  background: rgba(250, 204, 21, 0.08);
+  color: var(--text);
+}
+
+@media (max-width: 520px) {
+  .profile-form__checks {
+    grid-template-columns: 1fr;
+  }
 }
 
 .profile-form textarea {

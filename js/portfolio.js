@@ -149,8 +149,11 @@
       if (!filters.category) return true;
       const category = CV_CATEGORIES.find((item) => item.value === filters.category);
       if (!category) return true;
-      const eventCategory = String(event.categoria || "").trim();
-      return eventCategory === category.label || category.aliases.includes(eventCategory);
+      const categories = Array.isArray(event.categorias) ? event.categorias : [];
+      return categories.some((eventCategory) => {
+        const text = String(eventCategory || "").trim();
+        return text === category.label || category.aliases.includes(text);
+      });
     };
     const syncControls = () => {
       if (citySelect) citySelect.value = filters.city;

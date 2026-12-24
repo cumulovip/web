@@ -158,18 +158,45 @@
     document.head.appendChild(script);
   });
 
+  const categoryKey = (value) => String(value || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  const normalizeCategories = (item) => {
+    const categories = Array.isArray(CONFIG.eventCategories) ? CONFIG.eventCategories : [];
+    const rawValue = item.categorias != null ? item.categorias : item.categoria;
+    const rawValues = Array.isArray(rawValue) ? rawValue : [rawValue];
+    const resolved = [];
+    rawValues.forEach((raw) => {
+      String(raw || "").split(/[,;\n]+/).forEach((part) => {
+        const text = part.trim();
+        if (!text) return;
+        const key = categoryKey(text);
+        const match = categories.find((category) => (
+          categoryKey(category.label) === key ||
+          (Array.isArray(category.aliases) && category.aliases.some((alias) => categoryKey(alias) === key))
+        ));
+        const category = match ? match.label : text;
+        if (!resolved.includes(category)) resolved.push(category);
+      });
+    });
+    return resolved;
+  };
+
   const normalizeEvent = (item) => {
     if (!item || typeof item !== "object") return null;
     const nombre = String(item.nombre || "").trim();
     const fechaTexto = String(item.fechaTexto || item.fecha || "").trim();
-    const categoria = String(item.categoria || item.categorias || "").trim();
-    if (!nombre || !fechaTexto || !categoria) return null;
+    const categorias = normalizeCategories(item);
+    if (!nombre || !fechaTexto || !categorias.length) return null;
     const imagen = String(item.imagen || "").trim();
     return {
       nombre,
       fechaTexto,
       lugar: String(item.lugar || "").trim(),
-      categoria,
+      categorias,
       imagen: imagen || "assets/img/eventos/charla.webp",
       descripcion: String(item.descripcion || "").trim()
     };
