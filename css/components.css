@@ -1136,3 +1136,25 @@ body.view-productos .floating-cart {
     bottom: calc(76px + env(safe-area-inset-bottom));
   }
 }
+
+@media (max-width: 760px) {
+  .profile-menu__toggle {
+    height: 48px;
+    min-width: 48px;
+    max-width: min(50vw, 240px);
+  }
+
+  .profile-menu__toggle.has-avatar {
+    padding: 0 0.65rem;
+  }
+
+  .profile-menu__toggle-avatar {
+    width: 28px;
+    height: 28px;
+  }
+
+  .profile-menu__username {
+    max-width: 130px;
+    font-size: 0.58rem;
+  }
+}

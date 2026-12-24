@@ -9,12 +9,13 @@
   const DEFAULT_ALT = "Imagen astronómica de Cúmulo Bogotá";
   const AUTOPLAY_MS = 6000;
 
-  const dotsContainer = document.getElementById("heroDots");
+  const playButton = document.getElementById("heroPlay");
 
   let images = [];
   let currentIndex = 0;
   let switchToken = 0;
   let autoplayTimer = null;
+  let isPlaying = false;
 
   const normalizeImages = (data) => {
     const list = Array.isArray(data)
@@ -40,13 +41,13 @@
     return decoded.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
   };
 
-  const updateControls = () => {
-    if (!dotsContainer) return;
-    Array.from(dotsContainer.children).forEach((dot, index) => {
-      const isActive = index === currentIndex;
-      dot.classList.toggle("is-active", isActive);
-      dot.setAttribute("aria-current", isActive ? "true" : "false");
-    });
+  const updatePlayButton = () => {
+    if (!playButton) return;
+    playButton.hidden = images.length < 2;
+    playButton.setAttribute("aria-label", isPlaying ? "Pausar carrusel" : "Reproducir carrusel");
+    playButton.setAttribute("aria-pressed", String(isPlaying));
+    const icon = playButton.querySelector("path");
+    if (icon) icon.setAttribute("d", isPlaying ? "M7 5h4v14H7zm6 0h4v14h-4z" : "M8 5v14l11-7z");
   };
 
   const MOBILE_SRC_PREFIX = "assets/img/images/";
@@ -77,7 +78,6 @@
         image.src = encodeURI(source);
         image.alt = alt;
         requestAnimationFrame(() => visual?.classList.add("is-loaded"));
-        updateControls();
       };
       loader.onerror = () => {
         if (token !== switchToken) return;
@@ -85,7 +85,6 @@
           load(fallback, null);
           return;
         }
-        updateControls();
       };
       loader.src = encodeURI(source);
     };
@@ -108,29 +107,21 @@
 
   const startAutoplay = () => {
     stopAutoplay();
+    if (!isPlaying) return;
     if (images.length < 2) return;
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     autoplayTimer = setInterval(() => showImage(currentIndex + 1), AUTOPLAY_MS);
+  };
+
+  const setPlaying = (playing) => {
+    isPlaying = playing;
+    stopAutoplay();
+    updatePlayButton();
+    if (isPlaying) startAutoplay();
   };
 
   const goTo = (index) => {
     showImage(index);
-    startAutoplay();
-  };
-
-  const buildDots = () => {
-    if (!dotsContainer) return;
-    const fragment = document.createDocumentFragment();
-    images.forEach((src, index) => {
-      const title = titleFromPath(src);
-      const dot = document.createElement("button");
-      dot.type = "button";
-      dot.className = "hero__dot";
-      dot.setAttribute("aria-label", title ? `Ver imagen: ${title}` : `Ver imagen ${index + 1}`);
-      dot.addEventListener("click", () => goTo(index));
-      fragment.appendChild(dot);
-    });
-    dotsContainer.replaceChildren(fragment);
+    if (isPlaying) startAutoplay();
   };
 
   const initSwipe = () => {
@@ -184,13 +175,13 @@
   };
 
   const initCarousel = () => {
-    const hasMultiple = images.length > 1;
-    if (dotsContainer) dotsContainer.hidden = !hasMultiple;
-
-    buildDots();
     showImage(0);
-    startAutoplay();
+    updatePlayButton();
     initSwipe();
+
+    if (playButton) {
+      playButton.addEventListener("click", () => setPlaying(!isPlaying));
+    }
 
     if (visual) {
       visual.addEventListener("pointerenter", stopAutoplay);
@@ -210,6 +201,17 @@
       images = normalizeImages(data);
       if (!images.length) {
         throw new Error("No hay imágenes disponibles en assets/img/images.");
+      }
+      const startIndex = images.findIndex((src) => {
+        const file = src.split("/").pop() || "";
+        try {
+          return decodeURIComponent(file).toLowerCase() === "1.jpg";
+        } catch (error) {
+          return file.toLowerCase() === "1.jpg";
+        }
+      });
+      if (startIndex > 0) {
+        images = [images[startIndex], ...images.slice(0, startIndex), ...images.slice(startIndex + 1)];
       }
       initCarousel();
     } catch (error) {
