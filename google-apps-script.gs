@@ -1,5 +1,5 @@
 const SHEET_NAME = "perfiles";
-const PROFILE_HEADERS = ["id", "nombre", "correo", "actualizado_en"];
+const PROFILE_HEADERS = ["nombre", "correo"];
 
 function doGet(e) {
   const callback = String(e && e.parameter && e.parameter.callback || "");
@@ -16,16 +16,14 @@ function doGet(e) {
     if (lastRow < firstDataRow) return jsonOutput_({ ok: true, profile: null }, callback);
 
     const rows = sheet.getRange(firstDataRow, 1, lastRow - firstDataRow + 1, PROFILE_HEADERS.length).getDisplayValues();
-    const row = rows.find((values) => normalizeEmail_(values[2]) === email);
+    const row = rows.find((values) => normalizeEmail_(values[1]) === email);
     if (!row) return jsonOutput_({ ok: true, profile: null }, callback);
 
     return jsonOutput_({
       ok: true,
       profile: {
-        id: row[0],
-        nombre: row[1],
-        correo: normalizeEmail_(row[2]),
-        actualizado_en: row[3]
+        nombre: row[0],
+        correo: normalizeEmail_(row[1])
       }
     }, callback);
   } catch (error) {
@@ -52,24 +50,18 @@ function doPost(e) {
     const rows = lastRow >= firstDataRow
       ? sheet.getRange(firstDataRow, 1, lastRow - firstDataRow + 1, PROFILE_HEADERS.length).getDisplayValues()
       : [];
-    const existingIndex = rows.findIndex((values) => normalizeEmail_(values[2]) === email);
+    const existingIndex = rows.findIndex((values) => normalizeEmail_(values[1]) === email);
     const rowNumber = existingIndex >= 0 ? firstDataRow + existingIndex : Math.max(lastRow + 1, firstDataRow);
-    const id = existingIndex >= 0 && rows[existingIndex][0]
-      ? String(rows[existingIndex][0])
-      : Utilities.getUuid();
-    const updatedAt = new Date().toISOString();
 
     const profileRange = sheet.getRange(rowNumber, 1, 1, PROFILE_HEADERS.length);
     profileRange.setNumberFormat("@");
-    profileRange.setValues([[id, username, email, updatedAt]]);
+    profileRange.setValues([[username, email]]);
 
     return jsonOutput_({
       ok: true,
       profile: {
-        id: id,
         nombre: username,
-        correo: email,
-        actualizado_en: updatedAt
+        correo: email
       }
     });
   } catch (error) {
@@ -86,17 +78,40 @@ function getProfileSheet_() {
 }
 
 function getFirstDataRow_(sheet) {
-  if (sheet.getLastRow() === 0) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow === 0) {
     sheet.getRange(1, 1, 1, PROFILE_HEADERS.length).setValues([PROFILE_HEADERS]);
     return 2;
   }
 
-  const headers = sheet.getRange(1, 1, 1, Math.max(PROFILE_HEADERS.length, sheet.getLastColumn()))
+  const lastColumn = Math.max(sheet.getLastColumn(), PROFILE_HEADERS.length);
+  const headers = sheet.getRange(1, 1, 1, lastColumn)
     .getDisplayValues()[0]
     .map(normalizeHeader_);
-  const requiredHeaders = PROFILE_HEADERS.slice(0, 4);
-  if (!requiredHeaders.every((header, index) => headers[index] === header)) {
-    throw new Error("Los encabezados deben comenzar con id, nombre, correo y actualizado_en.");
+
+  if (headers[0] === PROFILE_HEADERS[0] && headers[1] === PROFILE_HEADERS[1]) {
+    return 2;
+  }
+
+  const nameIndex = headers.indexOf("nombre");
+  const emailIndex = headers.indexOf("correo");
+  if (nameIndex === -1 || emailIndex === -1) {
+    throw new Error("Los encabezados deben ser nombre y correo en las columnas A y B.");
+  }
+
+  const oldRows = lastRow >= 2
+    ? sheet.getRange(2, 1, lastRow - 1, lastColumn).getDisplayValues()
+    : [];
+  const profiles = oldRows
+    .map((values) => [String(values[nameIndex] || "").trim(), normalizeEmail_(values[emailIndex])])
+    .filter((values) => values[1]);
+
+  sheet.clearContents();
+  sheet.getRange(1, 1, 1, PROFILE_HEADERS.length).setValues([PROFILE_HEADERS]);
+  if (profiles.length) {
+    const range = sheet.getRange(2, 1, profiles.length, PROFILE_HEADERS.length);
+    range.setNumberFormat("@");
+    range.setValues(profiles);
   }
   return 2;
 }

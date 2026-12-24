@@ -30,6 +30,7 @@
 .hero__visual {
   position: relative;
   min-height: clamp(340px, 56vh, 620px);
+  max-height: 450px;
   overflow: hidden;
   background: #0a0f24;
   box-shadow: none;

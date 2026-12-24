@@ -67,10 +67,8 @@
     const email = normalizeEmail(profile.email || profile.correo);
     if (!username || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
     return {
-      id: String(profile.id || "").trim(),
       username,
-      email,
-      updatedAt: String(profile.actualizado_en || profile.updatedAt || "").trim()
+      email
     };
   };
   const isAdminData = (data) => Boolean(
@@ -85,7 +83,7 @@
     const label = menuToggle.querySelector("[data-profile-label]");
     if (label) {
       label.innerHTML = currentProfile
-        ? '<img class="profile-menu__toggle-avatar" src="assets/img/helmet.png" alt="" width="32" height="32">'
+        ? `<img class="profile-menu__toggle-avatar" src="assets/img/helmet.png" alt="" width="26" height="26"><span class="profile-menu__username">${escapeHTML(currentProfile.username)}</span>`
         : "Iniciar<br>sesión";
     }
     menuToggle.classList.toggle("has-avatar", Boolean(currentProfile));
@@ -93,7 +91,7 @@
       "aria-label",
       currentProfile ? `Abrir menú de ${currentProfile.username}` : "Iniciar sesión"
     );
-    menuToggle.title = currentProfile ? currentProfile.email : "";
+    menuToggle.title = currentProfile ? "Abrir el menú" : "Iniciar sesión";
     greeting.textContent = currentProfile ? `Hola ${currentProfile.username}` : "";
     greeting.hidden = !currentProfile;
     logoutButton.hidden = !currentProfile;
@@ -196,10 +194,8 @@
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify({
           action: "upsert",
-          id: values.id || "",
           nombre: values.username,
-          correo: values.email,
-          actualizado_en: new Date().toISOString()
+          correo: values.email
         })
       });
     } catch (error) {

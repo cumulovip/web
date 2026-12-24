@@ -139,7 +139,7 @@
   padding: 0 0.9rem;
   border: 0;
   border-radius: 999px;
-  background: transparent;
+  background: rgba(129, 140, 248, 0.2);
   color: var(--text-soft);
   font: inherit;
   font-size: 0.72rem;
@@ -147,10 +147,8 @@
   transition: color var(--transition), background var(--transition);
 }
 
-.profile-menu__toggle span {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.profile-menu__toggle [data-profile-label] {
+  display: inline-block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: normal;
@@ -161,20 +159,38 @@
 .profile-menu__toggle:hover,
 .profile-menu__toggle[aria-expanded="true"] {
   color: #fff;
-  background: rgba(129, 140, 248, 0.2);
 }
 
 .profile-menu__toggle.has-avatar {
-  padding: 0;
-  width: 44px;
+  padding: 0 0.5rem;
+  width: auto;
+}
+
+.profile-menu__toggle.has-avatar [data-profile-label] {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
 }
 
 .profile-menu__toggle-avatar {
   display: block;
-  width: 34px;
-  height: 34px;
+  width: 26px;
+  height: 26px;
   object-fit: contain;
   filter: brightness(0) invert(1);
+}
+
+.profile-menu__username {
+  max-width: 110px;
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: 0.52rem;
+  font-weight: 600;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .profile-menu__greeting {
