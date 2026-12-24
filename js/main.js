@@ -203,7 +203,9 @@
       lugar: String(item.lugar || "").trim(),
       categorias,
       imagen: imagen || "assets/img/eventos/charla.webp",
-      descripcion: String(item.descripcion || "").trim()
+      descripcion: String(item.descripcion || "").trim(),
+      fotos: item.fotos || [],
+      carpetaDrive: String(item.carpetaDrive || "").trim()
     };
   };
 

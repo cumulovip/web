@@ -1,7 +1,7 @@
 const SHEET_NAME = "perfiles";
 const PROFILE_HEADERS = ["nombre", "correo"];
 const EVENT_SHEET_NAME = "eventos";
-const EVENT_HEADERS = ["nombre", "fecha", "lugar", "descripcion", "categorias", "imagen"];
+const EVENT_HEADERS = ["nombre", "fecha", "lugar", "descripcion", "categorias", "imagen", "fotos", "carpetaDrive"];
 const DEFAULT_EVENT_IMAGE = "assets/img/eventos/charla.webp";
 const EVENT_MONTHS = [
   "enero", "febrero", "marzo", "abril", "mayo", "junio",
@@ -240,7 +240,9 @@ function getEventsFromLayout_(layout) {
         lugar: cellText_(values, layout.columns.lugar),
         categorias,
         imagen: imagen || DEFAULT_EVENT_IMAGE,
-        descripcion: cellText_(values, layout.columns.descripcion)
+        descripcion: cellText_(values, layout.columns.descripcion),
+        fotos: cellText_(values, layout.columns.fotos),
+        carpetaDrive: cellText_(values, layout.columns.carpetaDrive)
       };
     })
     .filter(Boolean);
@@ -295,7 +297,9 @@ function getEventLayout_(sheet) {
     lugar: findColumn(["lugar", "ciudad"]),
     descripcion: findColumn(["descripcion", "descripcion_evento"]),
     categoria: findColumn(["categorias", "categoria"]),
-    imagen: findColumn(["imagen", "imagen_url"])
+    imagen: findColumn(["imagen", "imagen_url"]),
+    fotos: findColumn(["fotos", "imagenes", "imagenes_adicionales"]),
+    carpetaDrive: findColumn(["carpetadrive", "carpeta_drive", "carpeta_de_drive"])
   };
   if (columns.lugar < 0 || columns.descripcion < 0) {
     throw new Error("La pestaña eventos debe incluir las columnas lugar y descripcion.");

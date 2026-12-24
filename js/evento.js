@@ -6,6 +6,15 @@
   const FALLBACK_EVENT_IMAGE = "assets/img/eventos/charla.webp";
 
   const getEventTitle = (event) => event.nombre || "";
+  const normalizeCategory = (value) => String(value || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  const isSemilleroEvent = (event) => (
+    Array.isArray(event.categorias) &&
+    event.categorias.some((category) => normalizeCategory(category) === normalizeCategory("Actividades del semillero"))
+  );
 
   const formatEventDate = (iso) => {
     const parts = String(iso || "").split("-");
@@ -48,7 +57,10 @@
   };
 
   const normalizePhotos = (event) => {
-    const source = Array.isArray(event.fotos) ? event.fotos : [];
+    const rawPhotos = event.fotos;
+    const source = Array.isArray(rawPhotos)
+      ? rawPhotos
+      : String(rawPhotos || "").split(/[;\n]+/).map((value) => value.trim()).filter(Boolean);
     return source
       .map((item) => {
         if (typeof item === "string") {
@@ -171,7 +183,25 @@
     const dateText = event.fechaTexto || "";
     const place = event.lugar || "";
     const tags = Array.isArray(event.categorias) ? event.categorias.filter(Boolean) : [];
+    const isSemillero = isSemilleroEvent(event);
     document.title = `${title} | Cúmulo Bogotá`;
+    if (isSemillero) {
+      container.innerHTML = `
+        <article class="event-detail__card event-detail__card--semillero">
+          <div class="event-detail__media">
+            <img src="${escapeHTML(event.imagen || FALLBACK_EVENT_IMAGE)}" alt="Afiche de ${escapeHTML(title)}" width="800" height="1200" onerror="this.onerror=null;this.src='${FALLBACK_EVENT_IMAGE}';">
+          </div>
+          <div class="event-detail__body">
+            <div class="event-detail__meta"><span>${escapeHTML(dateText)}</span></div>
+            <h1 class="event-detail__title">${escapeHTML(title)}</h1>
+            ${place ? `<p class="event-detail__place">${escapeHTML(place)}</p>` : ""}
+            ${event.descripcion ? `<p class="event-detail__description">${escapeHTML(event.descripcion)}</p>` : ""}
+          </div>
+        </article>
+      `;
+      renderSemilleroGallery(container, event, photos, driveUrl);
+      return;
+    }
     container.innerHTML = `
       <article class="event-detail__card">
         <div class="event-detail__media">
@@ -196,6 +226,26 @@
       </article>
     `;
     renderCarousel(document.getElementById("eventCarousel"), event, photos);
+  };
+
+  const renderSemilleroGallery = (container, event, photos, driveUrl) => {
+    const existing = container.querySelector(".event-detail__gallery");
+    if (!photos.length) {
+      if (existing) existing.remove();
+      return;
+    }
+    if (!existing) {
+      container.insertAdjacentHTML("beforeend", `
+        <section class="event-detail__section event-detail__gallery" aria-labelledby="event-gallery-title">
+          <div class="event-detail__section-head">
+            <h2 class="event-detail__section-title" id="event-gallery-title">Imágenes de este evento</h2>
+            ${driveUrl ? `<a class="btn btn--ghost btn--sm" href="${escapeHTML(driveUrl)}" target="_blank" rel="noopener noreferrer">Abrir carpeta de Google Drive</a>` : ""}
+          </div>
+          <div id="eventCarousel"></div>
+        </section>
+      `);
+    }
+    renderCarousel(container.querySelector("#eventCarousel"), event, photos);
   };
 
   const initEventDetail = () => {
@@ -235,7 +285,11 @@
         if (drivePhotos.length) {
           const seen = new Set(photos.map((photo) => photo.url));
           const merged = photos.concat(drivePhotos.filter((photo) => !seen.has(photo.url)));
-          renderCarousel(document.getElementById("eventCarousel"), event, merged);
+          if (isSemilleroEvent(event)) {
+            renderSemilleroGallery(container, event, merged, driveUrl);
+          } else {
+            renderCarousel(document.getElementById("eventCarousel"), event, merged);
+          }
         }
       } catch (error) {
         renderState(container, {

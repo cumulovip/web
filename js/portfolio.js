@@ -131,10 +131,14 @@
     const description = event.descripcion || "";
     const dateText = event.fechaTexto || "";
     const cityLabel = getCityLabel(event);
+    const isSemillero = Array.isArray(event.categorias) && event.categorias.some(
+      (category) => normalizeCategory(category) === normalizeCategory("Actividades del semillero")
+    );
+    if (isSemillero) card.classList.add("event-card--semillero");
     card.innerHTML = `
       <a class="event-card__link" href="${detailUrl}">
         <div class="event-card__media">
-          <img src="${escapeHTML(event.imagen || FALLBACK_EVENT_IMAGE)}" alt="${escapeHTML(title)}" loading="lazy" width="1200" height="800" onerror="this.onerror=null;this.src='${FALLBACK_EVENT_IMAGE}';">
+          <img src="${escapeHTML(event.imagen || FALLBACK_EVENT_IMAGE)}" alt="${escapeHTML(title)}" loading="lazy" width="${isSemillero ? "800" : "1200"}" height="${isSemillero ? "1200" : "800"}" onerror="this.onerror=null;this.src='${FALLBACK_EVENT_IMAGE}';">
         </div>
         <div class="event-card__body">
           <h3 class="event-card__title">${escapeHTML(title)}</h3>
