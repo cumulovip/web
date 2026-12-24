@@ -35,7 +35,7 @@
     const price = formatPrice(product.precio, product.moneda);
     card.innerHTML = `
       <div class="product-card__media">
-        <img src="${escapeHTML(product.imagen)}" alt="${escapeHTML(product.nombre)}" loading="lazy" width="1200" height="800">
+        <img src="${escapeHTML(product.imagen)}" alt="${escapeHTML(product.nombre)}" loading="lazy" width="1200" height="1200">
         <button class="product-card__cart" type="button" data-add-to-cart="${escapeHTML(product.id)}" aria-label="Agregar ${escapeHTML(product.nombre)} al carrito">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1"/><circle cx="17" cy="20" r="1"/><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 8H6"/></svg>
           <span class="cart-qty" data-product-qty="${escapeHTML(product.id)}" hidden>0</span>
@@ -54,6 +54,7 @@
     const grid = document.getElementById("astrochazaGrid");
     if (!grid) return;
 
+    const sortSelect = document.getElementById("astrochazaSort");
     const cartCount = document.getElementById("astrochazaCartCount");
     const cartPanel = document.getElementById("astrochazaCartPanel");
     const cartOverlay = document.getElementById("astrochazaCartOverlay");
@@ -73,6 +74,24 @@
       .filter((item) => item.product && item.quantity > 0);
     const getCartCount = () => getCartItems().reduce((total, item) => total + item.quantity, 0);
     const getCartTotal = () => getCartItems().reduce((total, item) => total + (item.product.precio * item.quantity), 0);
+    const renderProducts = () => {
+      const sortedProducts = [...products];
+      const compareNames = (a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" });
+      if (sortSelect && sortSelect.value === "price-asc") {
+        sortedProducts.sort((a, b) => a.precio - b.precio || compareNames(a, b));
+      } else if (sortSelect && sortSelect.value === "price-desc") {
+        sortedProducts.sort((a, b) => b.precio - a.precio || compareNames(a, b));
+      } else if (sortSelect && sortSelect.value === "name-asc") {
+        sortedProducts.sort(compareNames);
+      } else if (sortSelect && sortSelect.value === "name-desc") {
+        sortedProducts.sort((a, b) => compareNames(b, a));
+      }
+
+      const fragment = document.createDocumentFragment();
+      sortedProducts.forEach((product, index) => fragment.appendChild(createProductCard(product, index)));
+      grid.replaceChildren(fragment);
+      observeReveals(grid);
+    };
 
     const setCartOpen = (open) => {
       if (!cartPanel || !cartOverlay) return;
@@ -182,6 +201,7 @@
       if (!button || !grid.contains(button)) return;
       addToCart(button.dataset.addToCart);
     });
+    if (sortSelect) sortSelect.addEventListener("change", renderProducts);
 
     if (cartItems) {
       cartItems.addEventListener("click", (event) => {
@@ -222,12 +242,9 @@
         if (lead && data.descripcion) lead.textContent = data.descripcion;
         whatsappNumber = data.whatsapp || "573332503218";
         products = data.Astrochaza;
-        const fragment = document.createDocumentFragment();
-        products.forEach((product, index) => fragment.appendChild(createProductCard(product, index)));
-        grid.replaceChildren(fragment);
+        renderProducts();
         grid.setAttribute("aria-busy", "false");
         renderCart();
-        observeReveals(grid);
       } catch (error) {
         grid.setAttribute("aria-busy", "false");
         renderState(grid, {

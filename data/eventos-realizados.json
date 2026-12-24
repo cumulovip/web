@@ -1,6 +1,6 @@
 {
   "titulo": "Hoja de vida de eventos realizados",
-  "descripcion": "Registro de los eventos y actividades realizados por Cúmulo Sede Bogotá. Cada ficha abre una página de detalle con la descripción completa, la galería de imágenes y el enlace a su carpeta de Google Drive.",
+  "descripcion": "Registro de los eventos y actividades realizados por Cúmulo Bogotá. Cada ficha abre una página de detalle con la descripción completa, la galería de imágenes y el enlace a su carpeta de Google Drive.",
   "eventos": [
     {
       "id": "eclipse-anular-de-sol-en-palmira",
@@ -14,7 +14,7 @@
       "imagen": "assets/img/eventos/palmira.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Jornada de observación dedicada al eclipse anular de Sol, realizada en Palmira, Valle del Cauca. Cúmulo Sede Bogotá acompañó la experiencia con actividades de divulgación y observación segura para acercar el fenómeno a la comunidad.",
+      "descripcion": "Jornada de observación dedicada al eclipse anular de Sol, realizada en Palmira, Valle del Cauca. Cúmulo Bogotá acompañó la experiencia con actividades de divulgación y observación segura para acercar el fenómeno a la comunidad.",
       "enHojaDeVida": true,
       "orden": 1
     },
@@ -30,7 +30,7 @@
       "imagen": "assets/img/eventos/rac.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación de Cúmulo Sede Bogotá en el Encuentro RAC, un espacio de encuentro y diálogo en la Universidad Nacional de Colombia. La jornada permitió compartir experiencias de divulgación astronómica y fortalecer vínculos con otras iniciativas.",
+      "descripcion": "Participación de Cúmulo Bogotá en el Encuentro RAC, un espacio de encuentro y diálogo en la Universidad Nacional de Colombia. La jornada permitió compartir experiencias de divulgación astronómica y fortalecer vínculos con otras iniciativas.",
       "enHojaDeVida": true,
       "orden": 2
     },
@@ -46,7 +46,7 @@
       "imagen": "assets/img/eventos/iparm.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Actividad de divulgación astronómica con estudiantes del Colegio IPARM, realizada en la Universidad Nacional de Colombia. Cúmulo Sede Bogotá llevó talleres y experiencias para despertar la curiosidad por el cielo.",
+      "descripcion": "Actividad de divulgación astronómica con estudiantes del Colegio IPARM, realizada en la Universidad Nacional de Colombia. Cúmulo Bogotá llevó talleres y experiencias para despertar la curiosidad por el cielo.",
       "enHojaDeVida": true,
       "orden": 3
     },
@@ -78,7 +78,7 @@
       "imagen": "assets/img/eventos/circoap.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación en el Tercer Festival de Círculos CIRCOAP, realizado en Barrios Unidos, Bogotá. Cúmulo Sede Bogotá compartió actividades de divulgación astronómica en un encuentro comunitario y cultural.",
+      "descripcion": "Participación en el Tercer Festival de Círculos CIRCOAP, realizado en Barrios Unidos, Bogotá. Cúmulo Bogotá compartió actividades de divulgación astronómica en un encuentro comunitario y cultural.",
       "enHojaDeVida": true,
       "orden": 5
     },
@@ -94,7 +94,7 @@
       "imagen": "assets/img/eventos/fomeque.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Jornada comunitaria de donación de regalos y útiles escolares en Fómeque, Cundinamarca. Cúmulo Sede Bogotá acompañó la actividad con un espacio de encuentro y divulgación para la comunidad.",
+      "descripcion": "Jornada comunitaria de donación de regalos y útiles escolares en Fómeque, Cundinamarca. Cúmulo Bogotá acompañó la actividad con un espacio de encuentro y divulgación para la comunidad.",
       "enHojaDeVida": true,
       "orden": 6
     },
@@ -110,7 +110,7 @@
       "imagen": "assets/img/eventos/geoferia.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación en la Geoferia del Departamento de Geociencias de la Universidad Nacional de Colombia. Cúmulo Sede Bogotá presentó actividades de divulgación astronómica y compartió experiencias con la comunidad académica.",
+      "descripcion": "Participación en la Geoferia del Departamento de Geociencias de la Universidad Nacional de Colombia. Cúmulo Bogotá presentó actividades de divulgación astronómica y compartió experiencias con la comunidad académica.",
       "enHojaDeVida": true,
       "orden": 7
     },
@@ -126,7 +126,7 @@
       "imagen": "assets/img/eventos/villadeleyva.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación en el XXVII Festival de Astronomía de Villa de Leyva, Boyacá. Durante los tres días del encuentro, Cúmulo Sede Bogotá compartió actividades de divulgación y observación con asistentes de distintas regiones.",
+      "descripcion": "Participación en el XXVII Festival de Astronomía de Villa de Leyva, Boyacá. Durante los tres días del encuentro, Cúmulo Bogotá compartió actividades de divulgación y observación con asistentes de distintas regiones.",
       "enHojaDeVida": true,
       "orden": 8
     },
@@ -158,7 +158,7 @@
       "imagen": "assets/img/eventos/robotic.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación en el Robotic People Fest Aeroespacial de la Universidad Militar Nueva Granada, en Cajicá, Cundinamarca. Cúmulo Sede Bogotá llevó actividades de divulgación sobre astronomía y exploración espacial.",
+      "descripcion": "Participación en el Robotic People Fest Aeroespacial de la Universidad Militar Nueva Granada, en Cajicá, Cundinamarca. Cúmulo Bogotá llevó actividades de divulgación sobre astronomía y exploración espacial.",
       "enHojaDeVida": true,
       "orden": 10
     },
@@ -174,7 +174,7 @@
       "imagen": "assets/img/eventos/conmemoracion.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación en la conmemoración de los 10 años del Observatorio Astronómico de la Universidad del Bosque, en Bogotá. Cúmulo Sede Bogotá acompañó el encuentro y compartió experiencias de divulgación astronómica.",
+      "descripcion": "Participación en la conmemoración de los 10 años del Observatorio Astronómico de la Universidad del Bosque, en Bogotá. Cúmulo Bogotá acompañó el encuentro y compartió experiencias de divulgación astronómica.",
       "enHojaDeVida": true,
       "orden": 11
     },
@@ -206,7 +206,7 @@
       "imagen": "assets/img/eventos/chipacuy.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación en el 3er Festival de Educación Popular El Baile de los que sobran, en el Centro de Educación Popular Chipacuy, Suba, Bogotá. Cúmulo Sede Bogotá compartió actividades de divulgación astronómica con la comunidad.",
+      "descripcion": "Participación en el 3er Festival de Educación Popular El Baile de los que sobran, en el Centro de Educación Popular Chipacuy, Suba, Bogotá. Cúmulo Bogotá compartió actividades de divulgación astronómica con la comunidad.",
       "enHojaDeVida": true,
       "orden": 13
     },
@@ -238,7 +238,7 @@
       "imagen": "assets/img/eventos/evangelista.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Actividad de divulgación astronómica con la comunidad del IED San Juan Evangelista, en San Cristóbal, Bogotá. Cúmulo Sede Bogotá llevó talleres y experiencias para acercar la astronomía a los estudiantes.",
+      "descripcion": "Actividad de divulgación astronómica con la comunidad del IED San Juan Evangelista, en San Cristóbal, Bogotá. Cúmulo Bogotá llevó talleres y experiencias para acercar la astronomía a los estudiantes.",
       "enHojaDeVida": true,
       "orden": 15
     },
@@ -254,7 +254,7 @@
       "imagen": "assets/img/eventos/miranda.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Jornada de divulgación astronómica en el IED Francisco de Miranda, en Kennedy, Bogotá. Cúmulo Sede Bogotá compartió talleres y actividades para despertar la curiosidad científica de los estudiantes.",
+      "descripcion": "Jornada de divulgación astronómica en el IED Francisco de Miranda, en Kennedy, Bogotá. Cúmulo Bogotá compartió talleres y actividades para despertar la curiosidad científica de los estudiantes.",
       "enHojaDeVida": true,
       "orden": 16
     },
@@ -270,7 +270,7 @@
       "imagen": "assets/img/eventos/llinas.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Actividad astronómica con estudiantes del Colegio Rodolfo Llinás, en Engativá, Bogotá. Cúmulo Sede Bogotá llevó talleres y experiencias de observación y divulgación.",
+      "descripcion": "Actividad astronómica con estudiantes del Colegio Rodolfo Llinás, en Engativá, Bogotá. Cúmulo Bogotá llevó talleres y experiencias de observación y divulgación.",
       "enHojaDeVida": true,
       "orden": 17
     },
@@ -286,7 +286,7 @@
       "imagen": "assets/img/eventos/astronomyontap.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Charla de divulgación en el marco de Astronomy on Tap, en La Candelaria, Bogotá. Cúmulo Sede Bogotá compartió una conversación sobre astronomía en un formato cercano y participativo.",
+      "descripcion": "Charla de divulgación en el marco de Astronomy on Tap, en La Candelaria, Bogotá. Cúmulo Bogotá compartió una conversación sobre astronomía en un formato cercano y participativo.",
       "enHojaDeVida": true,
       "orden": 18
     },
@@ -302,7 +302,7 @@
       "imagen": "assets/img/eventos/destello.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Charla “Cúmulo, un destello en el universo de la astronomía” en la Universidad Nacional de Colombia. Cúmulo Sede Bogotá presentó su experiencia y su mirada sobre la divulgación astronómica.",
+      "descripcion": "Charla “Cúmulo, un destello en el universo de la astronomía” en la Universidad Nacional de Colombia. Cúmulo Bogotá presentó su experiencia y su mirada sobre la divulgación astronómica.",
       "enHojaDeVida": true,
       "orden": 19
     },
@@ -318,7 +318,7 @@
       "imagen": "assets/img/eventos/gruposocial.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Actividad de divulgación astronómica con la Fundación Grupo Social, en Ciudad Bolívar, Bogotá. Cúmulo Sede Bogotá compartió talleres y experiencias para acercar el cielo a la comunidad.",
+      "descripcion": "Actividad de divulgación astronómica con la Fundación Grupo Social, en Ciudad Bolívar, Bogotá. Cúmulo Bogotá compartió talleres y experiencias para acercar el cielo a la comunidad.",
       "enHojaDeVida": true,
       "orden": 20
     },
@@ -334,7 +334,7 @@
       "imagen": "assets/img/eventos/mariecurie.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación en la Feria de la Ciencia del Colegio Gimnasio Campestre Marie Curie, en Mosquera, Cundinamarca. Cúmulo Sede Bogotá presentó actividades de divulgación astronómica para estudiantes y familias.",
+      "descripcion": "Participación en la Feria de la Ciencia del Colegio Gimnasio Campestre Marie Curie, en Mosquera, Cundinamarca. Cúmulo Bogotá presentó actividades de divulgación astronómica para estudiantes y familias.",
       "enHojaDeVida": true,
       "orden": 21
     },
@@ -350,7 +350,7 @@
       "imagen": "assets/img/eventos/nasa.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación en el Nasa Space Apps Challenge, realizado en Chía, Cundinamarca. Durante la jornada, Cúmulo Sede Bogotá compartió experiencias de divulgación y exploración espacial con la comunidad.",
+      "descripcion": "Participación en el Nasa Space Apps Challenge, realizado en Chía, Cundinamarca. Durante la jornada, Cúmulo Bogotá compartió experiencias de divulgación y exploración espacial con la comunidad.",
       "enHojaDeVida": true,
       "orden": 22
     },
@@ -382,7 +382,7 @@
       "imagen": "assets/img/eventos/orion.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Visita al Campamento Interestelar Orión, en el Desierto de la Tatacoa, Villavieja, Huila. Cúmulo Sede Bogotá compartió una jornada de observación y divulgación astronómica.",
+      "descripcion": "Visita al Campamento Interestelar Orión, en el Desierto de la Tatacoa, Villavieja, Huila. Cúmulo Bogotá compartió una jornada de observación y divulgación astronómica.",
       "enHojaDeVida": true,
       "orden": 24
     },
@@ -398,7 +398,7 @@
       "imagen": "assets/img/eventos/prado.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación en el 1er Festival de Astronomía de Prado, Tolima. Cúmulo Sede Bogotá acompañó el encuentro con actividades de divulgación y observación astronómica.",
+      "descripcion": "Participación en el 1er Festival de Astronomía de Prado, Tolima. Cúmulo Bogotá acompañó el encuentro con actividades de divulgación y observación astronómica.",
       "enHojaDeVida": true,
       "orden": 25
     },
@@ -414,7 +414,7 @@
       "imagen": "assets/img/eventos/induccion.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Charla de inducción de la Facultad de Ciencias, realizada en Prado, Tolima. Cúmulo Sede Bogotá compartió una introducción a la astronomía y a la divulgación científica con los asistentes.",
+      "descripcion": "Charla de inducción de la Facultad de Ciencias, realizada en Prado, Tolima. Cúmulo Bogotá compartió una introducción a la astronomía y a la divulgación científica con los asistentes.",
       "enHojaDeVida": true,
       "orden": 26
     },
@@ -446,7 +446,7 @@
       "imagen": "assets/img/eventos/blaa.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Charla de divulgación astronómica en la Biblioteca Luis Ángel Arango, Edificio Gloria Galeano, en Bogotá. Cúmulo Sede Bogotá compartió una actividad para acercar la astronomía al público general.",
+      "descripcion": "Charla de divulgación astronómica en la Biblioteca Luis Ángel Arango, Edificio Gloria Galeano, en Bogotá. Cúmulo Bogotá compartió una actividad para acercar la astronomía al público general.",
       "enHojaDeVida": true,
       "orden": 28
     },
@@ -462,7 +462,7 @@
       "imagen": "assets/img/eventos/geoferiaandes.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación en la Geoferia de la Universidad de los Andes, en Bogotá. Cúmulo Sede Bogotá presentó actividades de divulgación astronómica y compartió experiencias con la comunidad académica.",
+      "descripcion": "Participación en la Geoferia de la Universidad de los Andes, en Bogotá. Cúmulo Bogotá presentó actividades de divulgación astronómica y compartió experiencias con la comunidad académica.",
       "enHojaDeVida": true,
       "orden": 29
     },
@@ -478,7 +478,7 @@
       "imagen": "assets/img/eventos/museos.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Apoyo en la Noche de Museos del Observatorio Astronómico Nacional, en Bogotá. Cúmulo Sede Bogotá acompañó las actividades de divulgación y observación para los visitantes.",
+      "descripcion": "Apoyo en la Noche de Museos del Observatorio Astronómico Nacional, en Bogotá. Cúmulo Bogotá acompañó las actividades de divulgación y observación para los visitantes.",
       "enHojaDeVida": true,
       "orden": 30
     },
@@ -494,7 +494,7 @@
       "imagen": "assets/img/eventos/macaravita.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Jornada de divulgación astronómica “Macaravita más cerca de las estrellas”, en Macaravita, Santander. Cúmulo Sede Bogotá compartió actividades de observación y acercamiento al cielo con la comunidad.",
+      "descripcion": "Jornada de divulgación astronómica “Macaravita más cerca de las estrellas”, en Macaravita, Santander. Cúmulo Bogotá compartió actividades de observación y acercamiento al cielo con la comunidad.",
       "enHojaDeVida": true,
       "orden": 31
     },
@@ -510,7 +510,7 @@
       "imagen": "assets/img/eventos/alineacion.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Observación de la alineación planetaria en el Estadio Alfonso López Pumarejo, en la Universidad Nacional de Colombia. Cúmulo Sede Bogotá acompañó la jornada con actividades de divulgación y observación.",
+      "descripcion": "Observación de la alineación planetaria en el Estadio Alfonso López Pumarejo, en la Universidad Nacional de Colombia. Cúmulo Bogotá acompañó la jornada con actividades de divulgación y observación.",
       "enHojaDeVida": true,
       "orden": 32
     },
@@ -526,7 +526,7 @@
       "imagen": "assets/img/eventos/seminario.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Charla inaugural del Seminario Permanente sobre la Enseñanza de la Astronomía de la OAE, realizada de forma virtual. Cúmulo Sede Bogotá compartió reflexiones y experiencias sobre la enseñanza y la divulgación de la astronomía.",
+      "descripcion": "Charla inaugural del Seminario Permanente sobre la Enseñanza de la Astronomía de la OAE, realizada de forma virtual. Cúmulo Bogotá compartió reflexiones y experiencias sobre la enseñanza y la divulgación de la astronomía.",
       "enHojaDeVida": true,
       "orden": 33
     },
@@ -542,7 +542,7 @@
       "imagen": "assets/img/eventos/raquira.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación en el Pre festival de Astronomía de Ráquira, Boyacá. Cúmulo Sede Bogotá acompañó las jornadas con actividades de divulgación y observación astronómica.",
+      "descripcion": "Participación en el Pre festival de Astronomía de Ráquira, Boyacá. Cúmulo Bogotá acompañó las jornadas con actividades de divulgación y observación astronómica.",
       "enHojaDeVida": true,
       "orden": 34
     },
@@ -558,7 +558,7 @@
       "imagen": "assets/img/eventos/radio.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación de Cúmulo Sede Bogotá en un espacio radial en Bogotá. La intervención permitió compartir experiencias de divulgación astronómica y acercar el quehacer del semillero al público.",
+      "descripcion": "Participación de Cúmulo Bogotá en un espacio radial en Bogotá. La intervención permitió compartir experiencias de divulgación astronómica y acercar el quehacer del semillero al público.",
       "enHojaDeVida": true,
       "orden": 35
     },
@@ -574,7 +574,7 @@
       "imagen": "assets/img/eventos/geoferia26.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación en la Geoferia realizada en Bogotá el 13 de marzo de 2026. Cúmulo Sede Bogotá presentó actividades de divulgación astronómica y compartió experiencias con los asistentes.",
+      "descripcion": "Participación en la Geoferia realizada en Bogotá el 13 de marzo de 2026. Cúmulo Bogotá presentó actividades de divulgación astronómica y compartió experiencias con los asistentes.",
       "enHojaDeVida": true,
       "orden": 36
     },
@@ -590,7 +590,7 @@
       "imagen": "assets/img/eventos/caro.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Actividad de divulgación astronómica en el IED Miguel Antonio Caro, en Engativá, Bogotá. Cúmulo Sede Bogotá llevó talleres y experiencias para acercar la astronomía a los estudiantes.",
+      "descripcion": "Actividad de divulgación astronómica en el IED Miguel Antonio Caro, en Engativá, Bogotá. Cúmulo Bogotá llevó talleres y experiencias para acercar la astronomía a los estudiantes.",
       "enHojaDeVida": true,
       "orden": 37
     },
@@ -606,7 +606,7 @@
       "imagen": "assets/img/eventos/festival29.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación en el 29 Festival de Astronomía de Villa de Leyva, Boyacá. Cúmulo Sede Bogotá compartió actividades de divulgación y observación con la comunidad astronómica.",
+      "descripcion": "Participación en el 29 Festival de Astronomía de Villa de Leyva, Boyacá. Cúmulo Bogotá compartió actividades de divulgación y observación con la comunidad astronómica.",
       "enHojaDeVida": true,
       "orden": 38
     },
@@ -622,7 +622,7 @@
       "imagen": "assets/img/eventos/brisas.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Jornada de divulgación astronómica en el IED Confederación Brisas del Diamante, en Ciudad Bolívar, Bogotá. Cúmulo Sede Bogotá compartió talleres y experiencias con los estudiantes.",
+      "descripcion": "Jornada de divulgación astronómica en el IED Confederación Brisas del Diamante, en Ciudad Bolívar, Bogotá. Cúmulo Bogotá compartió talleres y experiencias con los estudiantes.",
       "enHojaDeVida": true,
       "orden": 39
     },
@@ -638,7 +638,7 @@
       "imagen": "assets/img/eventos/eclipse.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Observación del eclipse total de Luna en el Observatorio Astronómico Nacional, en Bogotá. Cúmulo Sede Bogotá acompañó la jornada con actividades de divulgación y seguimiento del fenómeno.",
+      "descripcion": "Observación del eclipse total de Luna en el Observatorio Astronómico Nacional, en Bogotá. Cúmulo Bogotá acompañó la jornada con actividades de divulgación y seguimiento del fenómeno.",
       "enHojaDeVida": true,
       "orden": 40
     },
@@ -654,7 +654,7 @@
       "imagen": "assets/img/eventos/aot26.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Charla de divulgación en Astronomy On Tap, en Teusaquillo, Bogotá. Cúmulo Sede Bogotá compartió una conversación sobre astronomía en un espacio cercano y participativo.",
+      "descripcion": "Charla de divulgación en Astronomy On Tap, en Teusaquillo, Bogotá. Cúmulo Bogotá compartió una conversación sobre astronomía en un espacio cercano y participativo.",
       "enHojaDeVida": true,
       "orden": 41
     },
@@ -670,7 +670,7 @@
       "imagen": "assets/img/eventos/festival5.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación en el V Festival Astronáutico y de Exploración Espacial, en Sopó, Cundinamarca. Cúmulo Sede Bogotá llevó actividades de divulgación sobre astronomía y exploración del espacio.",
+      "descripcion": "Participación en el V Festival Astronáutico y de Exploración Espacial, en Sopó, Cundinamarca. Cúmulo Bogotá llevó actividades de divulgación sobre astronomía y exploración del espacio.",
       "enHojaDeVida": true,
       "orden": 42
     },
@@ -686,7 +686,7 @@
       "imagen": "assets/img/eventos/jaime.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación en el Encuentro de Investigadores del Parque Jaime Duque, en Tocancipá, Cundinamarca. Cúmulo Sede Bogotá compartió experiencias de divulgación astronómica con la comunidad.",
+      "descripcion": "Participación en el Encuentro de Investigadores del Parque Jaime Duque, en Tocancipá, Cundinamarca. Cúmulo Bogotá compartió experiencias de divulgación astronómica con la comunidad.",
       "enHojaDeVida": true,
       "orden": 43
     },
@@ -702,7 +702,7 @@
       "imagen": "assets/img/eventos/espacio.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación en la Semana del Espacio, realizada en Chapinero, Bogotá. Cúmulo Sede Bogotá presentó actividades de divulgación astronómica para acercar la exploración espacial al público.",
+      "descripcion": "Participación en la Semana del Espacio, realizada en Chapinero, Bogotá. Cúmulo Bogotá presentó actividades de divulgación astronómica para acercar la exploración espacial al público.",
       "enHojaDeVida": true,
       "orden": 44
     },
@@ -718,7 +718,7 @@
       "imagen": "assets/img/eventos/geoferiaoct.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Participación en la Geoferia realizada en Bogotá el 2 de octubre de 2026. Cúmulo Sede Bogotá presentó actividades de divulgación astronómica y compartió experiencias con los asistentes.",
+      "descripcion": "Participación en la Geoferia realizada en Bogotá el 2 de octubre de 2026. Cúmulo Bogotá presentó actividades de divulgación astronómica y compartió experiencias con los asistentes.",
       "enHojaDeVida": true,
       "orden": 45
     },
@@ -734,7 +734,7 @@
       "imagen": "assets/img/eventos/nestor.jpg",
       "carpetaDrive": "",
       "fotos": [],
-      "descripcion": "Actividad de divulgación astronómica en el IED Néstor Forero Alcalá, en Bogotá. Cúmulo Sede Bogotá llevó talleres y experiencias para acercar la astronomía a los estudiantes.",
+      "descripcion": "Actividad de divulgación astronómica en el IED Néstor Forero Alcalá, en Bogotá. Cúmulo Bogotá llevó talleres y experiencias para acercar la astronomía a los estudiantes.",
       "enHojaDeVida": true,
       "orden": 46
     }

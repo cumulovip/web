@@ -6,7 +6,7 @@
   if (!image) return;
 
   const MANIFEST_URL = "data/hero-images.json";
-  const DEFAULT_ALT = "Imagen astronómica de Cúmulo Sede Bogotá";
+  const DEFAULT_ALT = "Imagen astronómica de Cúmulo Bogotá";
   const AUTOPLAY_MS = 6000;
 
   const dotsContainer = document.getElementById("heroDots");
@@ -54,7 +54,7 @@
     currentIndex = (nextIndex + images.length) % images.length;
     const src = images[currentIndex];
     const title = titleFromPath(src);
-    const alt = title ? `${title} — Cúmulo Sede Bogotá` : DEFAULT_ALT;
+    const alt = title ? `${title} — Cúmulo Bogotá` : DEFAULT_ALT;
     const encoded = encodeURI(src);
     const token = ++switchToken;
 

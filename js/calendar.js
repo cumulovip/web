@@ -6,7 +6,6 @@
   const initCalendar = () => {
     const iframe = document.getElementById("calendarFrame");
     const shell = document.getElementById("calendarShell");
-    const reloadButton = document.getElementById("calendarReload");
     const loadingText = document.querySelector("#calendarLoading span:last-child");
     if (!iframe || !shell) return;
 
@@ -36,13 +35,6 @@
     };
 
     iframe.addEventListener("load", showLoaded);
-
-    if (reloadButton) {
-      reloadButton.addEventListener("click", () => {
-        iframe.src = "about:blank";
-        window.setTimeout(loadEmbed, 120);
-      });
-    }
 
     loadEmbed();
   };

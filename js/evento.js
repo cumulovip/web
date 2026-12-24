@@ -176,7 +176,7 @@
     const dateText = event.fechaTexto || formatEventDate(event.fecha);
     const place = event.lugar || event.ciudad || "";
     const tags = [event.ciudad, event.anio ? String(event.anio) : "", event.categoria].filter(Boolean);
-    document.title = `${title} | Cúmulo Sede Bogotá`;
+    document.title = `${title} | Cúmulo Bogotá`;
     container.innerHTML = `
       <article class="event-detail__card">
         <div class="event-detail__media">
@@ -210,7 +210,7 @@
     const eventId = params.get("id");
 
     const showNotFound = (message) => {
-      document.title = "Evento no encontrado | Cúmulo Sede Bogotá";
+      document.title = "Evento no encontrado | Cúmulo Bogotá";
       renderState(container, {
         type: "error",
         title: "No se encontró el evento",

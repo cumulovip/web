@@ -1,4 +1,4 @@
-# Cúmulo Sede Bogotá — sitio web oficial
+# Cúmulo Bogotá — sitio web oficial
 
 Sitio estático listo para GitHub Pages, construido con HTML, CSS y JavaScript sin dependencias de compilación. Todas las rutas son relativas, por lo que funciona en `https://cumulovip.github.io/web/`.
 

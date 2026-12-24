@@ -2,7 +2,7 @@
   "use strict";
 
   const CONFIG = {
-    siteName: "Cúmulo Sede Bogotá",
+    siteName: "Cúmulo Bogotá",
     links: {
       form: {
         label: "tiny.cc/cumulobogota",
@@ -211,7 +211,7 @@
       const compact = variant === "compact";
       const fragment = document.createDocumentFragment();
       Object.entries(CONFIG.links).forEach(([key, link]) => {
-        if (variant === "contact" && key === "form") return;
+        if (variant === "contact" && (key === "form" || key === "whatsapp")) return;
         const anchor = document.createElement("a");
         anchor.className = `social-btn social-btn--${variant}`;
         anchor.href = link.url;
@@ -298,7 +298,7 @@
     if (!views.length) return;
 
     const defaultView = views[0];
-    const defaultTitle = "Cúmulo Sede Bogotá | Semillero abierto de astronomía";
+    const defaultTitle = "Cúmulo Bogotá | Semillero abierto de astronomía";
     let currentId = defaultView.id;
 
     const getHashId = () => {
@@ -343,7 +343,7 @@
       });
       document.title = target.id === defaultView.id
         ? defaultTitle
-        : `${target.dataset.title || "Cúmulo Sede Bogotá"} | Cúmulo Sede Bogotá`;
+        : `${target.dataset.title || "Cúmulo Bogotá"} | Cúmulo Bogotá`;
       if (updateHash && window.location.hash !== `#${target.id}`) {
         if (window.history && typeof window.history.pushState === "function") {
           window.history.pushState(null, "", `#${target.id}`);

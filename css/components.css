@@ -51,6 +51,19 @@
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
 }
 
+.page-home .site-header.is-scrolled .brand {
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 0;
+}
+
+.page-home .site-header.is-scrolled .brand img {
+  width: 56px;
+  height: 56px;
+  transform: scale(1.35);
+}
+
 .brand__text {
   display: flex;
   flex-direction: column;

@@ -1,6 +1,6 @@
 {
   "titulo": "Hoja de vida",
-  "descripcion": "Eventos y actividades de Cúmulo Sede Bogotá registrados en la hoja de vida. Cada tarjeta abre una página de detalle con la información completa y una galería de imágenes.",
+  "descripcion": "Eventos y actividades de Cúmulo Bogotá registrados en la hoja de vida. Cada tarjeta abre una página de detalle con la información completa y una galería de imágenes.",
   "canvaUrl": "https://canva.link/39stqt8iw43altp",
   "eventos": "data/eventos-realizados.json",
   "espectra": "data/espectra.json"

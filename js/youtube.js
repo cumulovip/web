@@ -277,7 +277,7 @@
           fecha: item.fecha || "",
           categoria: resolveCategory({ tipo: item.tipo, categoria: item.categoria || defaultCategory }),
           tipo: item.tipo || "Video",
-          descripcion: item.descripcion || "Video del canal de YouTube de Cúmulo Sede Bogotá.",
+          descripcion: item.descripcion || "Video del canal de YouTube de Cúmulo Bogotá.",
           url: `https://www.youtube.com/watch?v=${item.id}`
         };
         videos.push(video);
