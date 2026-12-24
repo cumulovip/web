@@ -64,12 +64,19 @@
     data: {
       actividades: "data/actividades.json",
       hojaDeVida: "data/hoja-de-vida.json",
-      eventos: "data/eventos-realizados.json",
-      charlas: "data/charlas-youtube.json",
+      youtube: "data/youtube.json",
       astrochaza: "data/astrochaza.json",
-      espectra: "data/espectra.json",
       admins: "data/admins.json"
     },
+    eventCategories: [
+      { value: "festival", label: "Festival", aliases: ["Festival"] },
+      { value: "conferencias", label: "Conferencias", aliases: ["Conferencia", "Charla"] },
+      { value: "talleres", label: "Talleres", aliases: ["Taller"] },
+      { value: "eventos-astronomicos", label: "Eventos astronómicos", aliases: ["Observación", "Observatorio", "Encuentro", "Feria", "Comunidad", "Medio"] },
+      { value: "visitas-colegios", label: "Visitas a colegios", aliases: ["Visita a colegio", "Colegio"] },
+      { value: "visitas-universidades", label: "Visitas a universidades", aliases: ["Visita a universidad", "Visita"] },
+      { value: "domo-planetario", label: "Domo planetario", aliases: ["Domo"] }
+    ],
     youtube: {
       channelId: "UCJqcsfZ0hc9-4fkVA_ezvQQ",
       feedUrl: "https://www.youtube.com/feeds/videos.xml?channel_id=UCJqcsfZ0hc9-4fkVA_ezvQQ",
@@ -118,6 +125,74 @@
       throw new Error(`El archivo ${url} no tiene la estructura esperada.`);
     }
     return data;
+  }
+
+  const requestJSONP = (endpoint, params = {}, timeout = 12000) => new Promise((resolve, reject) => {
+    const url = new URL(endpoint);
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
+    });
+    const callbackName = `__cumuloCallback_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    const script = document.createElement("script");
+    let timeoutId;
+    const cleanUp = () => {
+      window.clearTimeout(timeoutId);
+      delete window[callbackName];
+      script.remove();
+    };
+
+    url.searchParams.set("callback", callbackName);
+    window[callbackName] = (payload) => {
+      cleanUp();
+      resolve(payload);
+    };
+    script.onerror = () => {
+      cleanUp();
+      reject(new Error("Apps Script no devolvió una respuesta JSONP válida."));
+    };
+    timeoutId = window.setTimeout(() => {
+      cleanUp();
+      reject(new Error("Apps Script no respondió a tiempo."));
+    }, timeout);
+    script.src = url.toString();
+    document.head.appendChild(script);
+  });
+
+  const normalizeEvent = (item) => {
+    if (!item || typeof item !== "object") return null;
+    const nombre = String(item.nombre || "").trim();
+    const fechaTexto = String(item.fechaTexto || item.fecha || "").trim();
+    const categoria = String(item.categoria || item.categorias || "").trim();
+    if (!nombre || !fechaTexto || !categoria) return null;
+    const imagen = String(item.imagen || "").trim();
+    return {
+      nombre,
+      fechaTexto,
+      lugar: String(item.lugar || "").trim(),
+      categoria,
+      imagen: imagen || "assets/img/eventos/charla.webp",
+      descripcion: String(item.descripcion || "").trim()
+    };
+  };
+
+  async function fetchEvents() {
+    const endpoint = String(CONFIG.profile && CONFIG.profile.appsScriptUrl || "").trim();
+    if (!endpoint) {
+      throw new Error("La conexión con Google Sheets aún no está configurada.");
+    }
+    let payload;
+    try {
+      payload = await requestJSONP(endpoint, { action: "events", _: Date.now() });
+    } catch (error) {
+      throw new Error(error && error.message ? error.message : "No se pudieron consultar los eventos en Google Sheets.");
+    }
+    if (!payload || payload.ok !== true) {
+      throw new Error(payload && payload.error ? payload.error : "No se pudieron consultar los eventos en Google Sheets.");
+    }
+    if (!Array.isArray(payload.eventos)) {
+      throw new Error("Apps Script no devolvió una lista de eventos válida.");
+    }
+    return { eventos: payload.eventos.map(normalizeEvent).filter(Boolean) };
   }
 
   const whatsappUrl = (message) => {
@@ -435,6 +510,7 @@
   window.Cumulo = {
     CONFIG,
     fetchJSON,
+    fetchEvents,
     escapeHTML,
     whatsappUrl,
     renderState,

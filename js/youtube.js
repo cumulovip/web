@@ -5,7 +5,7 @@
 
   const FALLBACK_THUMB = "assets/img/actividades/charlas-astronomia.webp";
   const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
-  const TARGET_CATEGORIES = ["Charlas", "Astrolecturas", "Divulgación"];
+  const TARGET_CATEGORIES = ["Conferencias", "Astrolecturas", "Divulgación"];
   const normalizeCategory = (category) => (
     TARGET_CATEGORIES.includes(category) ? category : "Divulgación"
   );
@@ -52,12 +52,10 @@
       const title = getElementText(entry, "title");
       const published = getElementText(entry, "published") || getElementText(entry, "updated");
       const date = /^\d{4}-\d{2}-\d{2}/.test(published) ? published.slice(0, 10) : "";
-      const mediaDescription = getElementText(entry, "media:description");
       return {
         id,
         titulo: title,
         fecha: date,
-        descripcion: mediaDescription,
         tipo: "Video"
       };
     }).filter((item) => item.id && item.titulo);
@@ -81,7 +79,6 @@
         titulo: title,
         fecha: dateMatch ? dateMatch[0] : "",
         categoria: item.categoria || "",
-        descripcion: item.descripcion || item.description || "",
         tipo: item.tipo || "Video"
       };
     }).filter((item) => item.id && item.titulo);
@@ -127,7 +124,7 @@
     let videos = [];
     let categories = [];
     let channelUrl = CONFIG.links.youtube.url;
-    let activeCategory = "Charlas";
+    let activeCategory = "Conferencias";
     let selectedId = null;
     let feedConfig = {};
 
@@ -254,21 +251,20 @@
     const rebuildCategories = () => {
       categories = [...TARGET_CATEGORIES];
       if (!categories.includes(activeCategory)) {
-        activeCategory = "Charlas";
+        activeCategory = "Conferencias";
       }
     };
 
     const applyFeedItems = (feedItems) => {
       if (!feedItems.length) return;
       const byId = new Map(videos.map((video) => [video.id, video]));
-      const defaultCategory = normalizeCategory(feedConfig.feedCategory || "Actividades");
+      const defaultCategory = normalizeCategory(feedConfig.feedCategory || "Divulgación");
       let added = 0;
       feedItems.forEach((item) => {
         if (!item.id) return;
         const existing = byId.get(item.id);
         if (existing) {
           if (!existing.fecha && item.fecha) existing.fecha = item.fecha;
-          if (!existing.descripcion && item.descripcion) existing.descripcion = item.descripcion;
           return;
         }
         const video = {
@@ -276,9 +272,7 @@
           titulo: item.titulo || "Video de Cúmulo",
           fecha: item.fecha || "",
           categoria: resolveCategory({ tipo: item.tipo, categoria: item.categoria || defaultCategory }),
-          tipo: item.tipo || "Video",
-          descripcion: item.descripcion || "Video del canal de YouTube de Cúmulo Bogotá.",
-          url: `https://www.youtube.com/watch?v=${item.id}`
+          tipo: item.tipo || "Video"
         };
         videos.push(video);
         byId.set(video.id, video);
@@ -324,7 +318,7 @@
       grid.setAttribute("aria-busy", "true");
       renderState(grid, { type: "loading", message: "Cargando videos…" });
       try {
-        const data = await fetchJSON(CONFIG.data.charlas, isYouTubeData);
+        const data = await fetchJSON(CONFIG.data.youtube, isYouTubeData);
         feedConfig = data;
         videos = data.videos.map((video) => ({
           ...video,
@@ -333,9 +327,7 @@
         channelUrl = data.canalUrl || CONFIG.links.youtube.url;
         if (channelButton) channelButton.href = channelUrl;
         categories = [...TARGET_CATEGORIES];
-        activeCategory = "Charlas";
-        const lead = document.getElementById("youtubeLead");
-        if (lead && data.descripcion) lead.textContent = data.descripcion;
+        activeCategory = "Conferencias";
         const maxVideos = Number(data.maxVideos ?? CONFIG.youtube.maxVideos ?? 0);
         if (maxVideos > 0) videos = videos.slice(0, maxVideos);
         rebuildCategories();

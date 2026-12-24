@@ -295,6 +295,10 @@
   font-family: var(--font-body);
 }
 
+.profile-dialog--event {
+  width: min(620px, calc(100vw - 2rem));
+}
+
 .profile-dialog::backdrop {
   background: rgba(2, 4, 16, 0.78);
   backdrop-filter: blur(7px);
@@ -403,6 +407,7 @@
 }
 
 .profile-form input,
+.profile-form select,
 .profile-form textarea {
   width: 100%;
   padding: 0.7rem 0.8rem;
@@ -414,8 +419,17 @@
   font-size: 0.92rem;
 }
 
+.profile-form input[type="date"] {
+  color-scheme: dark;
+}
+
+.profile-form select option {
+  background: #0b1024;
+  color: var(--text);
+}
+
 .profile-form textarea {
-  min-height: 100px;
+  min-height: 110px;
   resize: vertical;
 }
 

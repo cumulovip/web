@@ -4,6 +4,7 @@
   const {
     CONFIG,
     fetchJSON,
+    fetchEvents,
     escapeHTML,
     renderState,
     renderSkeletons,
@@ -17,13 +18,11 @@
     data.actividades.every((item) => item && item.id && item.titulo && item.descripcion && item.imagen)
   );
 
-  const isEventsData = (data) => Boolean(
-    data && Array.isArray(data.eventos) && data.eventos.length > 0 &&
-    data.eventos.every((item) => item && item.id && (item.nombre || item.titulo) && item.fecha && item.categoria)
-  );
-
-  const getEventTitle = (event) => event.nombre || event.titulo || "";
-  const getEventYear = (event) => String(event.anio || String(event.fecha || "").slice(0, 4));
+  const getEventTitle = (event) => event.nombre || "";
+  const getEventYear = (event) => {
+    const match = String(event.fechaTexto || "").match(/\b(19|20)\d{2}\b/);
+    return match ? match[0] : "";
+  };
 
   const createActivityCard = (activity, index) => {
     const card = document.createElement("article");
@@ -72,30 +71,19 @@
     }
   };
 
-    const CITY_DEPARTMENTS = {
-      "Palmira": "Valle del Cauca",
-      "Fómeque": "Cundinamarca",
-      "Villa de Leyva": "Boyacá",
-      "Cajicá": "Cundinamarca",
-      "Mosquera": "Cundinamarca",
-      "Chía": "Cundinamarca",
-      "Villavieja": "Huila",
-      "Prado": "Tolima",
-      "Macaravita": "Santander",
-      "Ráquira": "Boyacá",
-      "Sopó": "Cundinamarca",
-      "Tocancipá": "Cundinamarca"
-    };
+    const OTHER_CITIES = [
+      "Palmira", "Fómeque", "Villa de Leyva", "Cajicá", "Mosquera",
+      "Chía", "Villavieja", "Prado", "Macaravita", "Ráquira", "Sopó", "Tocancipá"
+    ];
 
-    const getCityLabel = (event) => {
-      const city = String(event.ciudad || "").trim();
-      if (!city) return "";
-      if (CITY_DEPARTMENTS[city]) return `${city}, ${CITY_DEPARTMENTS[city]}`;
-      if (city === "Bogotá" || city === "Virtual") return city;
-      const place = String(event.lugar || "").trim();
-      const match = place.match(/,\s*([^,]+)$/);
-      if (match && match[1].trim() !== "Colombia") return `${city}, ${match[1].trim()}`;
-      return city;
+    const getCityLabel = (event) => String(event.lugar || "").trim();
+
+    const getRegion = (event) => {
+      const place = getCityLabel(event);
+      if (/virtual/i.test(place)) return "virtual";
+      const text = `${place} ${event.nombre || ""}`.toLowerCase();
+      if (OTHER_CITIES.some((city) => text.includes(city.toLowerCase()))) return "fuera-bogota";
+      return "bogota";
     };
 
     const createEventCard = (event, index) => {
@@ -104,9 +92,9 @@
     card.dataset.reveal = "";
     card.style.transitionDelay = `${Math.min(index, 5) * 45}ms`;
     const title = getEventTitle(event);
-    const detailUrl = `evento.html?id=${encodeURIComponent(event.id)}`;
+    const detailUrl = `evento.html?id=${encodeURIComponent(title)}`;
     const description = event.descripcion || "";
-    const dateText = event.fechaTexto || event.fecha || "";
+    const dateText = event.fechaTexto || "";
     const cityLabel = getCityLabel(event);
     card.innerHTML = `
       <a class="event-card__link" href="${detailUrl}">
@@ -132,15 +120,7 @@
     { value: "virtual", label: "Eventos virtuales" }
   ];
 
-  const CV_CATEGORIES = [
-    { value: "festival", label: "Festival", aliases: ["Festival"] },
-    { value: "conferencias", label: "Conferencias", aliases: ["Conferencia", "Charla"] },
-    { value: "talleres", label: "Talleres", aliases: ["Taller"] },
-    { value: "eventos-astronomicos", label: "Eventos astronómicos", aliases: ["Observación", "Observatorio", "Encuentro", "Feria", "Comunidad", "Medio"] },
-    { value: "visitas-colegios", label: "Visitas a colegios", aliases: ["Visita a colegio", "Colegio"] },
-    { value: "visitas-universidades", label: "Visitas a universidades", aliases: ["Visita a universidad", "Visita"] },
-    { value: "domo-planetario", label: "Domo planetario", aliases: ["Domo"] }
-  ];
+  const CV_CATEGORIES = Array.isArray(CONFIG.eventCategories) ? CONFIG.eventCategories : [];
 
   const initCV = () => {
     const grid = document.getElementById("cvEventsGrid");
@@ -152,13 +132,7 @@
     const filters = { city: "", year: "", category: "" };
     let events = [];
 
-    const matchesRegion = (value, event) => {
-      if (!value) return true;
-      if (value === "bogota") return event.ciudad === "Bogotá";
-      if (value === "fuera-bogota") return Boolean(event.ciudad) && event.ciudad !== "Bogotá" && event.ciudad !== "Virtual";
-      if (value === "virtual") return event.ciudad === "Virtual";
-      return true;
-    };
+    const matchesRegion = (value, event) => !value || getRegion(event) === value;
 
     const uniqueSorted = (values, compare) => [...new Set(values.filter(Boolean))].sort(compare);
     const populateSelect = (select, label, values) => {
@@ -232,19 +206,12 @@
       try {
         const [cv, eventsData] = await Promise.all([
           fetchJSON(CONFIG.data.hojaDeVida, (data) => Boolean(data && typeof data === "object" && !Array.isArray(data))),
-          fetchJSON(CONFIG.data.eventos, isEventsData)
+          fetchEvents()
         ]);
         document.querySelectorAll("[data-cv-canva]").forEach((link) => {
           if (cv.canvaUrl) link.href = cv.canvaUrl;
         });
-        events = eventsData.eventos
-          .filter((event) => event.enHojaDeVida !== false)
-          .slice()
-          .sort((a, b) => {
-            const orderA = Number(a.orden) || 0;
-            const orderB = Number(b.orden) || 0;
-            return orderA - orderB || String(a.fecha).localeCompare(String(b.fecha));
-          });
+        events = eventsData.eventos.slice();
         const lead = document.getElementById("cvLead");
         if (lead) lead.textContent = `Hasta el día de hoy hemos realizado más de ${events.length} actividades.`;
         const years = uniqueSorted(events.map(getEventYear), (a, b) => Number(b) - Number(a));
@@ -268,61 +235,10 @@
       }
     };
 
+    window.addEventListener("cumulo:events-updated", load);
     load();
-  };
-
-  const isEspectraData = (data) => Boolean(
-    data && Array.isArray(data.ediciones) && data.ediciones.length > 0 &&
-    data.ediciones.every((item) => item && item.id && item.titulo && item.url)
-  );
-
-  const loadEspectra = async () => {
-    const grid = document.getElementById("espectraGrid");
-    if (!grid) return;
-    grid.setAttribute("aria-busy", "true");
-    renderSkeletons(grid, 3);
-    try {
-      const data = await fetchJSON(CONFIG.data.espectra, isEspectraData);
-      const lead = document.getElementById("espectraLead");
-      if (lead && data.descripcion) lead.textContent = data.descripcion;
-      document.querySelectorAll("[data-espectra-site]").forEach((link) => {
-        if (data.sitio) link.href = data.sitio;
-      });
-      const fragment = document.createDocumentFragment();
-      data.ediciones.forEach((edition, index) => {
-        const card = document.createElement("article");
-        card.className = "espectra-card";
-        card.dataset.reveal = "";
-        card.style.transitionDelay = `${Math.min(index, 5) * 50}ms`;
-        card.innerHTML = `
-          <div class="espectra-card__head">
-            <span class="badge badge--purple">${escapeHTML(edition.anio || "")}</span>
-            <span class="espectra-card__index">${String(index + 1).padStart(2, "0")}</span>
-          </div>
-          <h3 class="espectra-card__title">${escapeHTML(edition.titulo)}</h3>
-          ${edition.descripcion ? `<p class="espectra-card__desc">${escapeHTML(edition.descripcion)}</p>` : ""}
-          <div class="espectra-card__actions">
-            <a class="btn btn--ghost btn--sm" href="${escapeHTML(edition.url)}" target="_blank" rel="noopener noreferrer">Ver publicación</a>
-          </div>
-        `;
-        fragment.appendChild(card);
-      });
-      grid.replaceChildren(fragment);
-      grid.setAttribute("aria-busy", "false");
-      observeReveals(grid);
-    } catch (error) {
-      grid.setAttribute("aria-busy", "false");
-      renderState(grid, {
-        type: "error",
-        title: "No se pudieron cargar las publicaciones eSPECTRA",
-        message: error.message,
-        actionLabel: "Reintentar",
-        onAction: loadEspectra
-      });
-    }
   };
 
   loadActivities();
   initCV();
-  loadEspectra();
 })();

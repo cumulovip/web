@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const { CONFIG, escapeHTML, fetchJSON } = window.Cumulo;
+  const { CONFIG, escapeHTML, fetchJSON, fetchEvents } = window.Cumulo;
   const STORAGE_KEY = "cumulo-profile-session";
   const menu = document.getElementById("profileMenu");
   const menuToggle = document.getElementById("profileMenuToggle");
@@ -10,16 +10,14 @@
 
   if (!menu || !menuToggle || !dropdown || !passportLink) return;
 
-  const eventEditorLink = document.createElement("a");
-  eventEditorLink.className = "profile-menu__item";
-  eventEditorLink.href = "https://docs.google.com/spreadsheets/d/1D_UhcWOpcV8PK4di84eaqxyt9ii3H28N-XCiLL_0n3I/edit?usp=sharing";
-  eventEditorLink.target = "_blank";
-  eventEditorLink.rel = "noopener noreferrer";
-  eventEditorLink.innerHTML = `
+  const eventEditorButton = document.createElement("button");
+  eventEditorButton.className = "profile-menu__item";
+  eventEditorButton.type = "button";
+  eventEditorButton.innerHTML = `
     <span class="profile-menu__item-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="m16 3 5 5"/><path d="m10 14 8.5-8.5a2.1 2.1 0 0 1 3 3L13 17l-4 1z"/></svg></span>
-    <span>Agregar o editar eventos</span>
+    <span>Agregar evento</span>
   `;
-  eventEditorLink.hidden = true;
+  eventEditorButton.hidden = true;
 
   const logoutButton = document.createElement("button");
   logoutButton.className = "profile-menu__item";
@@ -35,7 +33,7 @@
   greeting.className = "profile-menu__greeting";
   greeting.hidden = true;
   dropdown.prepend(greeting);
-  dropdown.append(eventEditorLink, logoutButton);
+  dropdown.append(eventEditorButton, logoutButton);
 
   const dialog = document.createElement("dialog");
   dialog.className = "profile-dialog";
@@ -53,6 +51,43 @@
     </div>
   `;
   document.body.appendChild(dialog);
+
+  const eventDialog = document.createElement("dialog");
+  eventDialog.className = "profile-dialog profile-dialog--event";
+  eventDialog.setAttribute("aria-labelledby", "eventDialogTitle");
+  eventDialog.innerHTML = `
+    <div class="profile-dialog__panel">
+      <header class="profile-dialog__header">
+        <div>
+          <p class="profile-dialog__eyebrow">Cúmulo Bogotá</p>
+          <h2 class="profile-dialog__title" id="eventDialogTitle">Agregar evento</h2>
+        </div>
+        <button class="profile-dialog__close" type="button" aria-label="Cerrar" data-event-action="close">×</button>
+      </header>
+      <p class="profile-dialog__intro">El evento se guardará en la pestaña eventos de Google Sheets y aparecerá en la hoja de vida. Por ahora se usará una imagen genérica.</p>
+      <form class="profile-form" data-event-form>
+        <label class="profile-form__field">Fecha
+          <input name="fecha" type="date" required>
+        </label>
+        <label class="profile-form__field">Nombre del evento
+          <input name="nombre" type="text" maxlength="180" required>
+        </label>
+        <label class="profile-form__field">Categoría
+          <select name="categoria" required></select>
+        </label>
+        <label class="profile-form__field">Lugar
+          <input name="lugar" type="text" maxlength="200" required>
+        </label>
+        <label class="profile-form__field">Descripción
+          <textarea name="descripcion" maxlength="2000" required></textarea>
+        </label>
+        <p class="profile-dialog__status" id="eventActionStatus" data-type="error" role="status" hidden></p>
+        <button class="btn btn--primary btn--block" type="submit">Guardar evento</button>
+      </form>
+    </div>
+  `;
+  document.body.appendChild(eventDialog);
+  const eventForm = eventDialog.querySelector("[data-event-form]");
 
   const dialogBody = dialog.querySelector("#profileDialogBody");
   const dialogTitle = dialog.querySelector("#profileDialogTitle");
@@ -76,8 +111,8 @@
     Array.isArray(data.admins) &&
     data.admins.every((email) => typeof email === "string")
   );
-  const updateEventEditorLink = () => {
-    eventEditorLink.hidden = !currentProfile || !adminEmails.has(normalizeEmail(currentProfile.email));
+  const updateEventEditorButton = () => {
+    eventEditorButton.hidden = !currentProfile || !adminEmails.has(normalizeEmail(currentProfile.email));
   };
   const updateHeaderTrigger = () => {
     const label = menuToggle.querySelector("[data-profile-label]");
@@ -104,13 +139,13 @@
     storageReadError = "No se pudo recuperar el perfil guardado en este navegador.";
   }
   updateHeaderTrigger();
-  updateEventEditorLink();
+  updateEventEditorButton();
 
   const loadAdminEmails = async () => {
     try {
       const data = await fetchJSON(CONFIG.data.admins, isAdminData);
       adminEmails = new Set(data.admins.map(normalizeEmail).filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)));
-      updateEventEditorLink();
+      updateEventEditorButton();
     } catch (error) {
       console.error("No se pudo cargar la lista de administradores; el enlace de edición queda oculto.", error);
     }
@@ -210,6 +245,105 @@
     return { ok: true, profile };
   };
 
+  const setEventStatus = (message, type) => {
+    const status = eventDialog.querySelector("#eventActionStatus");
+    if (!status) return;
+    status.textContent = message;
+    status.dataset.type = type || "error";
+    status.hidden = !message;
+  };
+
+  const populateEventCategories = () => {
+    const select = eventForm.querySelector('[name="categoria"]');
+    if (!select) return;
+    const fallback = (Array.isArray(CONFIG.eventCategories) ? CONFIG.eventCategories : []).map((category) => category.label);
+    const categories = eventCategories.length ? eventCategories : fallback;
+    select.innerHTML = `<option value="">Selecciona una categoría</option>${categories
+      .map((category) => `<option value="${escapeHTML(category)}">${escapeHTML(category)}</option>`)
+      .join("")}`;
+  };
+
+  let eventCategories = [];
+  let eventCategoriesLoaded = false;
+  const loadEventCategories = async () => {
+    if (eventCategoriesLoaded) return;
+    try {
+      const data = await fetchEvents();
+      const categories = [...new Set(data.eventos.map((event) => event.categoria).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, "es"));
+      if (!categories.length) return;
+      eventCategories = categories;
+      eventCategoriesLoaded = true;
+      if (eventDialog.open) {
+        const select = eventForm.querySelector('[name="categoria"]');
+        const selected = select ? select.value : "";
+        populateEventCategories();
+        if (select && categories.includes(selected)) select.value = selected;
+      }
+    } catch (error) {
+      console.warn("No se pudieron consultar las categorías existentes; se usarán las categorías del sitio.", error);
+    }
+  };
+
+  const requestAddEvent = async (values) => {
+    const endpoint = getEndpoint();
+    let beforeCount = 0;
+    try {
+      const before = await fetchEvents();
+      beforeCount = before.eventos.length;
+    } catch (error) {
+      throw new Error(`No se pudo consultar la hoja de eventos antes de guardar: ${error.message}`);
+    }
+
+    try {
+      await fetch(endpoint.toString(), {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "addEvent",
+          nombre: values.nombre,
+          fecha: values.fecha,
+          categoria: values.categoria,
+          lugar: values.lugar,
+          descripcion: values.descripcion
+        })
+      });
+    } catch (error) {
+      throw new Error("No se pudo enviar el evento a Apps Script. Verifica la URL y el despliegue.");
+    }
+
+    let after;
+    try {
+      after = await fetchEvents();
+    } catch (error) {
+      throw new Error("El evento se envió, pero no se pudo confirmar en Google Sheets. Recarga la página para verificarlo.");
+    }
+    if (after.eventos.length !== beforeCount + 1) {
+      throw new Error("Apps Script no confirmó el nuevo evento. Revisa que el nombre no esté repetido y que la pestaña eventos tenga las columnas correctas.");
+    }
+    const saved = after.eventos.find((event) => event.nombre === values.nombre);
+    if (!saved) throw new Error("El evento se guardó, pero no se encontró al consultar la hoja.");
+    return saved;
+  };
+
+  const openEventDialog = () => {
+    if (!currentProfile || !adminEmails.has(normalizeEmail(currentProfile.email))) return;
+    setDropdownOpen(false);
+    eventForm.reset();
+    populateEventCategories();
+    setEventStatus("", "error");
+    const submitButton = eventForm.querySelector('[type="submit"]');
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.textContent = "Guardar evento";
+    }
+    if (!eventDialog.open) eventDialog.showModal();
+    const dateInput = eventForm.querySelector('[name="fecha"]');
+    if (dateInput) dateInput.focus();
+    loadEventCategories();
+  };
+
   const setStatus = (message, type) => {
     const status = dialogBody.querySelector("#profileActionStatus");
     if (!status) return;
@@ -261,7 +395,7 @@
   const saveSession = (profile) => {
     currentProfile = profile;
     updateHeaderTrigger();
-    updateEventEditorLink();
+    updateEventEditorButton();
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
       storageReadError = "";
@@ -280,7 +414,7 @@
   const logout = () => {
     currentProfile = null;
     updateHeaderTrigger();
-    updateEventEditorLink();
+    updateEventEditorButton();
     setDropdownOpen(false);
     try {
       localStorage.removeItem(STORAGE_KEY);
@@ -351,6 +485,56 @@
     }
   });
 
+  eventDialog.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (target && target.closest('[data-event-action="close"]')) {
+      eventDialog.close();
+      return;
+    }
+    if (event.target === eventDialog) eventDialog.close();
+  });
+
+  eventDialog.addEventListener("close", () => {
+    if (!dropdown.hidden && eventEditorButton.isConnected && !eventEditorButton.hidden) eventEditorButton.focus();
+  });
+
+  eventDialog.addEventListener("submit", async (event) => {
+    const form = event.target instanceof HTMLFormElement ? event.target : null;
+    if (!form || form !== eventForm) return;
+    event.preventDefault();
+
+    const formData = new FormData(form);
+    const values = {
+      fecha: String(formData.get("fecha") || "").trim(),
+      nombre: String(formData.get("nombre") || "").trim(),
+      categoria: String(formData.get("categoria") || "").trim(),
+      lugar: String(formData.get("lugar") || "").trim(),
+      descripcion: String(formData.get("descripcion") || "").trim()
+    };
+    if (!values.fecha || !values.nombre || !values.categoria || !values.lugar || !values.descripcion) {
+      setEventStatus("Completa todos los campos para guardar el evento.", "error");
+      return;
+    }
+
+    const submitButton = form.querySelector('[type="submit"]');
+    const originalLabel = submitButton.textContent;
+    submitButton.disabled = true;
+    submitButton.textContent = "Guardando…";
+    setEventStatus("", "error");
+    try {
+      await requestAddEvent(values);
+      eventDialog.close();
+      window.dispatchEvent(new CustomEvent("cumulo:events-updated"));
+    } catch (error) {
+      setEventStatus(error.message || "No se pudo guardar el evento.", "error");
+      if (submitButton.isConnected) {
+        submitButton.disabled = false;
+        submitButton.textContent = originalLabel;
+      }
+    }
+  });
+
+  eventEditorButton.addEventListener("click", openEventDialog);
   logoutButton.addEventListener("click", logout);
   menuToggle.addEventListener("click", () => {
     if (!currentProfile) {

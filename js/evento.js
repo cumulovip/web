@@ -1,16 +1,11 @@
 (() => {
   "use strict";
 
-  const { CONFIG, fetchJSON, escapeHTML, renderState, renderSkeletons } = window.Cumulo;
+  const { fetchEvents, escapeHTML, renderState, renderSkeletons } = window.Cumulo;
 
   const FALLBACK_EVENT_IMAGE = "assets/img/eventos/charla.webp";
 
-  const isEventsData = (data) => Boolean(
-    data && Array.isArray(data.eventos) && data.eventos.length > 0 &&
-    data.eventos.every((item) => item && item.id && (item.nombre || item.titulo) && item.fecha && item.categoria)
-  );
-
-  const getEventTitle = (event) => event.nombre || event.titulo || "";
+  const getEventTitle = (event) => event.nombre || "";
 
   const formatEventDate = (iso) => {
     const parts = String(iso || "").split("-");
@@ -173,9 +168,9 @@
     const container = document.getElementById("eventDetail");
     if (!container) return;
     const title = getEventTitle(event);
-    const dateText = event.fechaTexto || formatEventDate(event.fecha);
-    const place = event.lugar || event.ciudad || "";
-    const tags = [event.ciudad, event.anio ? String(event.anio) : "", event.categoria].filter(Boolean);
+    const dateText = event.fechaTexto || "";
+    const place = event.lugar || "";
+    const tags = [event.categoria].filter(Boolean);
     document.title = `${title} | Cúmulo Bogotá`;
     container.innerHTML = `
       <article class="event-detail__card">
@@ -227,8 +222,8 @@
         return;
       }
       try {
-        const data = await fetchJSON(CONFIG.data.eventos, isEventsData);
-        const event = data.eventos.find((item) => item.id === eventId);
+        const data = await fetchEvents();
+        const event = data.eventos.find((item) => item.nombre === eventId);
         if (!event) {
           showNotFound("El evento solicitado no existe o fue movido.");
           return;
