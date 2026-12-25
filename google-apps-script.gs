@@ -2,11 +2,11 @@ const SHEET_NAME = "perfiles";
 const PROFILE_HEADERS = ["nombre", "correo"];
 const EVENT_SHEET_NAME = "eventos";
 const EVENT_HEADERS = ["nombre", "fecha", "lugar", "descripcion", "categorias", "imagen", "fotos", "carpetaDrive"];
-const UPCOMING_EVENT_SHEET_NAME = "eventosProximos";
-const UPCOMING_EVENT_HEADERS = ["idEvento", "titulo", "fecha", "imagen"];
+const UPCOMING_EVENT_SHEET_NAME = "calendario";
+const UPCOMING_EVENT_HEADERS = ["idEvento", "titulo", "fecha", "hora", "descripcion", "inscripcion", "imagen"];
 const GOOGLE_CALENDAR_ID = "f4e0d91fbde37ba431e1047bd5c11622d14f30bf63445a940e85b68e19a44e4c@group.calendar.google.com";
 const DRIVE_IMAGE_FOLDERS = {
-  eventosproximos: "1ax6xarVC9Idry1KmhEOBxK1sDcgXnars",
+  calendario: "1ax6xarVC9Idry1KmhEOBxK1sDcgXnars",
   actividades: "1tSS_jnYAZf8_ElgcQlmdWvP5FPYhClbv",
   astrochaza: "1s4dK7RD_hjwAS6otnvXgfTrTigjFh9Xg",
   eventos: "1g7Y8Q_l5djyPIgRQI2XYQZwdekjR6RhT"
@@ -537,7 +537,7 @@ function getContentSheetData_(sheetName) {
         id: String(row._row),
         titulo: String(row.titulo),
         descripcion: String(row.descripcion || ""),
-        imagen: String(row.imagen || DEFAULT_ACTIVITY_IMAGE),
+        imagen: normalizeDriveImageUrl_(String(row.imagen || DEFAULT_ACTIVITY_IMAGE)),
         duracion: String(row.duracion || ""),
         _row: row._row
       }));
@@ -566,7 +566,7 @@ function getContentSheetData_(sheetName) {
         id: String(row._row),
         nombre: String(row.nombre),
         precio: parsePrice_(row.precio),
-        imagen: String(row.imagen || ""),
+        imagen: normalizeDriveImageUrl_(String(row.imagen || "")),
         descripcion: String(row.descripcion || ""),
         visible: parseVisibleValue_(row.visible),
         _row: row._row
@@ -845,7 +845,7 @@ function uploadContentImage_(payload) {
     const file = folder.createFile(blob);
     try {
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-      const imageUrl = `https://drive.google.com/uc?export=view&id=${encodeURIComponent(file.getId())}`;
+      const imageUrl = driveImageUrl_(file);
       writeDriveImageUrl_(target, imageUrl);
       return { ok: true, imageUrl, fileName: target.fileName };
     } catch (error) {
@@ -858,7 +858,7 @@ function uploadContentImage_(payload) {
 }
 
 function getDriveImageUploadTarget_(sheetName, payload) {
-  if (sheetName === "eventosproximos") {
+  if (sheetName === "calendario") {
     const eventId = String(payload.eventId || "").trim();
     if (!eventId) throw new Error("Falta el identificador del evento de Calendar.");
     const calendar = CalendarApp.getCalendarById(GOOGLE_CALENDAR_ID);
@@ -946,7 +946,7 @@ function getDriveImageUploadTarget_(sheetName, payload) {
 }
 
 function writeDriveImageUrl_(target, imageUrl) {
-  if (target.sheetName === "eventosproximos") {
+  if (target.sheetName === "calendario") {
     const row = new Array(target.headers.length).fill("");
     row[target.columns.idevento] = target.eventId;
     row[target.columns.titulo] = target.title;
@@ -1175,7 +1175,14 @@ function driveImageIdFromUrl_(value) {
 }
 
 function driveImageUrl_(file) {
-  return `https://drive.google.com/uc?export=view&id=${encodeURIComponent(file.getId())}`;
+  return `https://drive.google.com/thumbnail?id=${encodeURIComponent(file.getId())}&sz=w1600`;
+}
+
+function normalizeDriveImageUrl_(value) {
+  const text = String(value || "").trim();
+  const fileId = driveImageIdFromUrl_(text);
+  if (!fileId || !/^https?:\/\/(?:drive\.google\.com|docs\.google\.com)\//i.test(text)) return text;
+  return `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w1600`;
 }
 
 function storeOperationStatus_(operationId, result) {
@@ -1979,7 +1986,7 @@ function getUpcomingCalendarEvents_() {
   const through = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
   const events = calendar.getEvents(now, through);
   const savedPosters = getUpcomingEventPosterMap_();
-  return events.map((event) => {
+  const upcomingEvents = events.map((event) => {
     const rawDescription = String(event.getDescription() || "");
     const urls = rawDescription.match(/https?:\/\/[^\s<>"']+/gi) || [];
     const cleanUrl = (value) => String(value || "").replace(/[),.;\]}]+$/g, "");
@@ -2014,10 +2021,19 @@ function getUpcomingCalendarEvents_() {
       eventDate: Utilities.formatDate(event.getStartTime(), Session.getScriptTimeZone(), "yyyy-MM-dd"),
       allDay: event.isAllDayEvent(),
       description,
-      posterUrl: savedPosters[event.getId()] || (/^https?:\/\//i.test(calendarPosterUrl) ? calendarPosterUrl : ""),
+      posterUrl: normalizeDriveImageUrl_(savedPosters[event.getId()] || (/^https?:\/\//i.test(calendarPosterUrl) ? calendarPosterUrl : "")),
       registrationUrl: /^https?:\/\//i.test(registrationUrl) ? registrationUrl : ""
     };
   }).filter((event) => event.title).sort((a, b) => a.startTime.localeCompare(b.startTime));
+  syncUpcomingCalendarSheet_(upcomingEvents);
+  return upcomingEvents;
+}
+
+function sincronizarEventosCalendario() {
+  const events = getUpcomingCalendarEvents_();
+  const result = { ok: true, actualizados: events.length };
+  Logger.log(`Eventos de Calendar sincronizados: ${events.length}`);
+  return result;
 }
 
 function authorizeCalendarAccess() {
@@ -2038,6 +2054,13 @@ function authorizeDriveAccess() {
 function getUpcomingEventPosterSheet_() {
   const spreadsheet = getSpreadsheet_();
   let sheet = spreadsheet.getSheetByName(UPCOMING_EVENT_SHEET_NAME);
+  if (!sheet) {
+    const legacySheet = spreadsheet.getSheetByName("eventosProximos");
+    if (legacySheet) {
+      legacySheet.setName(UPCOMING_EVENT_SHEET_NAME);
+      sheet = legacySheet;
+    }
+  }
   if (!sheet) sheet = spreadsheet.insertSheet(UPCOMING_EVENT_SHEET_NAME);
   let headers = sheet.getLastColumn()
     ? sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(normalizeHeader_)
@@ -2058,18 +2081,55 @@ function getUpcomingEventPosterSheet_() {
 
 function getUpcomingEventPosterMap_() {
   const layout = getUpcomingEventPosterSheet_();
-  const lastRow = layout.sheet.getLastRow();
-  if (lastRow < 2) return {};
-  const rows = layout.sheet.getRange(2, 1, lastRow - 1, layout.headers.length).getDisplayValues();
-  const idColumn = layout.columns.idevento;
-  const imageColumn = layout.columns.imagen;
   const posterMap = {};
-  rows.forEach((row) => {
-    const eventId = cellText_(row, idColumn);
-    const imageUrl = cellText_(row, imageColumn);
-    if (eventId && imageUrl) posterMap[eventId] = imageUrl;
+  const spreadsheet = getSpreadsheet_();
+  const legacy = spreadsheet.getSheetByName("eventosProximos");
+  const sheets = [];
+  if (legacy && legacy.getSheetId() !== layout.sheet.getSheetId()) sheets.push(legacy);
+  sheets.push(layout.sheet);
+  sheets.forEach((sheet) => {
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2 || sheet.getLastColumn() < 1) return;
+    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(normalizeHeader_);
+    const idColumn = headers.indexOf("idevento");
+    const imageColumn = headers.indexOf("imagen");
+    if (idColumn < 0 || imageColumn < 0) return;
+    const rows = sheet.getRange(2, 1, lastRow - 1, headers.length).getDisplayValues();
+    rows.forEach((row) => {
+      const eventId = cellText_(row, idColumn);
+      const imageUrl = cellText_(row, imageColumn);
+      if (eventId && imageUrl && !posterMap[eventId]) posterMap[eventId] = normalizeDriveImageUrl_(imageUrl);
+    });
   });
   return posterMap;
+}
+
+function syncUpcomingCalendarSheet_(events) {
+  const layout = getUpcomingEventPosterSheet_();
+  const columns = layout.columns;
+  const rows = events.map((event) => {
+    const row = new Array(layout.headers.length).fill("");
+    row[columns.idevento] = event.eventId;
+    row[columns.titulo] = event.title;
+    row[columns.fecha] = event.eventDate;
+    row[columns.hora] = event.allDay
+      ? ""
+      : Utilities.formatDate(new Date(event.startTime), Session.getScriptTimeZone(), "HH:mm");
+    row[columns.descripcion] = event.description;
+    row[columns.inscripcion] = event.registrationUrl;
+    row[columns.imagen] = event.posterUrl;
+    return row;
+  });
+  const lastRow = layout.sheet.getLastRow();
+  if (lastRow > 1) {
+    layout.sheet.getRange(2, 1, lastRow - 1, layout.headers.length).clearContent();
+  }
+  if (rows.length) {
+    const range = layout.sheet.getRange(2, 1, rows.length, layout.headers.length);
+    range.setNumberFormat("@");
+    range.setValues(rows);
+  }
+  return events;
 }
 
 function getEventsFromLayout_(layout) {
@@ -2091,7 +2151,7 @@ function getEventsFromLayout_(layout) {
         fechaTexto,
         lugar: cellText_(values, layout.columns.lugar),
         categorias,
-        imagen: imagen || DEFAULT_EVENT_IMAGE,
+        imagen: normalizeDriveImageUrl_(imagen || DEFAULT_EVENT_IMAGE),
         descripcion: cellText_(values, layout.columns.descripcion),
         fotos: cellText_(values, layout.columns.fotos),
         carpetaDrive: cellText_(values, layout.columns.carpetaDrive),

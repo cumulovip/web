@@ -236,15 +236,17 @@
       <div class="container">
         <div class="section-head" data-reveal>
           <h2 class="section-title" id="calendario-title">Próximos <span>eventos</span></h2>
-          <p class="section-lead">Consulta nuestra programación</p>
         </div>
-        <div class="view-layout-toggle" data-layout-controls data-layout-target="upcomingEventsGrid" role="group" aria-label="Presentación de próximos eventos">
-          <button class="view-layout-toggle__button is-active" type="button" data-layout-option="list" aria-label="Vista de lista" title="Vista de lista" aria-pressed="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>
-          </button>
-          <button class="view-layout-toggle__button" type="button" data-layout-option="thumbnails" aria-label="Vista de miniaturas" title="Vista de miniaturas" aria-pressed="false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-          </button>
+        <div class="upcoming-events-toolbar">
+          <p class="section-lead">Consulta nuestra programación</p>
+          <div class="view-layout-toggle" data-layout-controls data-layout-target="upcomingEventsGrid" role="group" aria-label="Presentación de próximos eventos">
+            <button class="view-layout-toggle__button is-active" type="button" data-layout-option="list" aria-label="Vista de lista" title="Vista de lista" aria-pressed="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>
+            </button>
+            <button class="view-layout-toggle__button" type="button" data-layout-option="thumbnails" aria-label="Vista de miniaturas" title="Vista de miniaturas" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            </button>
+          </div>
         </div>
         <div class="events-grid is-list-view" id="upcomingEventsGrid" data-registration-url="https://forms.gle/qg525rknDjcXKZFbA" aria-live="polite"></div>
       </div>

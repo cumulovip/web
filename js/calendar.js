@@ -62,7 +62,7 @@
     card.appendChild(link);
     if (event.eventId) {
       window.CumuloAdmin.registerCard(card, {
-        sheet: "eventosProximos",
+        sheet: "calendario",
         identity: event.eventId,
         eventId: event.eventId,
         values: {
@@ -122,7 +122,7 @@
   };
 
   window.addEventListener("cumulo:content-updated", (event) => {
-    if (event.detail && event.detail.sheet === "eventosProximos") load();
+    if (event.detail && event.detail.sheet === "calendario") load();
   });
 
   load();

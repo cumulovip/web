@@ -419,7 +419,7 @@
         return semilleroMatch && cityMatch && yearMatch && categoryMatch;
       });
       if (count) {
-        count.textContent = `A continuación, se muestran ${filtered.length} ${filtered.length === 1 ? "evento" : "eventos"}.`;
+        count.textContent = `Se muestran ${filtered.length} eventos:`;
       }
       syncControls();
       if (!filtered.length) {

@@ -866,6 +866,18 @@
   white-space: nowrap;
 }
 
+.upcoming-events-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+}
+
+.upcoming-events-toolbar .section-lead {
+  margin: 0;
+}
+
 #hoja-de-vida .section-head {
   margin-bottom: 1.25rem;
 }

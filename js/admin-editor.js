@@ -30,9 +30,9 @@
       { name: "lugar", label: "Lugar", required: true },
       { name: "descripcion", label: "Descripción", type: "textarea" }
     ],
-    eventosProximos: []
+    calendario: []
   };
-  const imageUploadSheets = new Set(["actividades", "astrochaza", "eventos", "eventosProximos"]);
+  const imageUploadSheets = new Set(["actividades", "astrochaza", "eventos", "calendario"]);
 
   const getFieldValue = (record, field) => {
     if (field.name === "fecha" && record.fechaTexto !== undefined) {
@@ -75,7 +75,7 @@
       actividades: "assets/img/actividades/charlas-astronomia.webp",
       astrochaza: "assets/img/astrochaza/astronauta-3d-normal.webp",
       eventos: "assets/img/eventos/charla.webp",
-      eventosProximos: "assets/img/eventos/charla.webp"
+      calendario: "assets/img/eventos/charla.webp"
     };
     const imageUrl = values.imagen || values.posterUrl || defaultImages[record.sheet];
     const imageAlt = values.nombre || values.titulo || values.title || "la ficha";
@@ -188,7 +188,7 @@
     activeRecord = record;
     title.textContent = record.sheet === "youtube"
       ? "Editar grabación"
-      : record.sheet === "eventosProximos"
+      : record.sheet === "calendario"
         ? "Cambiar afiche del próximo evento"
         : "Editar ficha";
     note.hidden = true;
