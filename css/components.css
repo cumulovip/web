@@ -356,6 +356,12 @@
   background: #0a0f24;
 }
 
+.content-editor__thumbnail small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
 .profile-dialog--editor .profile-dialog__panel {
   max-height: min(850px, calc(100vh - 2rem));
 }

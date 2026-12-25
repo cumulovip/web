@@ -15,10 +15,8 @@
     youtube: [
       { name: "titulo", label: "Título", required: true },
       { name: "descripcion", label: "Descripción del video", type: "textarea" },
-      { name: "fecha", label: "Fecha", required: true },
       { name: "categoria", label: "Categoría", type: "select", options: ["Conferencias", "Astrolecturas", "Divulgación"], required: true },
-      { name: "tipo", label: "Formato", type: "select", options: ["Video", "Short"], required: true },
-      { name: "miniatura", label: "URL de la miniatura" }
+      { name: "miniatura", label: "URL de la miniatura", type: "url" }
     ],
     astrochaza: [
       { name: "nombre", label: "Nombre", required: true },
@@ -157,6 +155,7 @@
       ? `<div class="content-editor__thumbnail">
           <span>Miniatura</span>
           <img data-content-editor-thumbnail src="${escapeHTML(record.values.miniatura || (record.values.id ? `https://i.ytimg.com/vi/${encodeURIComponent(record.values.id)}/hqdefault.jpg` : ""))}" alt="Miniatura de ${escapeHTML(record.values.titulo || "la grabación")}">
+          <small>Enlace público directo a una imagen JPG o PNG (máximo 2 MB).</small>
         </div>`
       : "";
     editorFields.innerHTML = thumbnail + record.fields.map((field) => renderField(record.values, field)).join("");
@@ -235,6 +234,9 @@
           row: activeRecord.row,
           identity: activeRecord.identity,
           updates,
+          preservedValues: activeRecord.sheet === "youtube" && Number(activeRecord.row) < 2
+            ? activeRecord.values
+            : undefined,
           token
         });
       if (!result || result.ok !== true) throw new Error("Apps Script no confirmó los cambios.");

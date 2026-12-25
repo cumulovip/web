@@ -152,9 +152,9 @@
       selectedId = video.id;
       if (autoplay) {
         const iframe = document.createElement("iframe");
-        iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.id)}?autoplay=1&rel=0&playsinline=1&enablejsapi=1`;
+        iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.id)}?autoplay=1&rel=0&playsinline=0&fs=1&enablejsapi=1`;
         iframe.title = video.titulo;
-        iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+        iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share";
         iframe.allowFullscreen = true;
         iframe.referrerPolicy = "strict-origin-when-cross-origin";
         const requestPlay = () => {
@@ -167,6 +167,16 @@
           window.setTimeout(requestPlay, 400);
         });
         player.replaceChildren(iframe);
+        if (typeof iframe.requestFullscreen === "function") {
+          try {
+            const fullscreenRequest = iframe.requestFullscreen();
+            if (fullscreenRequest && typeof fullscreenRequest.catch === "function") {
+              fullscreenRequest.catch(() => {});
+            }
+          } catch (error) {
+            console.warn("El navegador no permitió abrir la grabación en pantalla completa:", error.message);
+          }
+        }
         requestPlay();
       } else {
         const thumb = video.miniatura || `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/hqdefault.jpg`;

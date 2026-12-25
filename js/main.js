@@ -53,10 +53,6 @@
         icon: "email"
       }
     },
-    calendar: {
-      embedSrc: "https://calendar.google.com/calendar/embed?src=ZjRlMGQ5MWZiZGUzN2JhNDMxZTEwNDdiZDVjMTE2MjJkMTRmMzBiZjYzNDQ1YTk0MGU4NWI2OGUxOWE0NGU0Y0Bncm91cC5jYWxlbmRhci5nb29nbGUuY29t&ctz=America%2FBogota&hl=es&mode=AGENDA&showTitle=0&showPrint=0&showTabs=1&showCalendars=1&showTz=1",
-      publicUrl: "https://calendar.google.com/calendar/u/0?cid=ZjRlMGQ5MWZiZGUzN2JhNDMxZTEwNDdiZDVjMTE2MjJkMTRmMzBiZjYzNDQ1YTk0MGU4NWI2OGUxOWE0NGU0Y0Bncm91cC5jYWxlbmRhci5nb29nbGUuY29t"
-    },
     profile: {
       appsScriptUrl: "https://script.google.com/macros/s/AKfycbzXLTWIy8mi1amvpGCp4l2IYY_iLodRqGlU6jalXvATqwlcbTV8iJUDs4ZpL1cc1yAq7A/exec",
       passportUrl: ""
@@ -222,7 +218,7 @@
     return payload.token;
   };
 
-  const updateContent = async ({ sheet, row, identity = "", updates, token }) => {
+  const updateContent = async ({ sheet, row, identity = "", updates, preservedValues, token }) => {
     if (!updates || typeof updates !== "object" || Array.isArray(updates)) {
       throw new Error("No se recibieron cambios válidos.");
     }
@@ -233,6 +229,7 @@
       row,
       identity,
       updates,
+      preservedValues,
       token,
       operationId
     });
@@ -315,6 +312,25 @@
     return { eventos: payload.eventos.map(normalizeEvent).filter(Boolean) };
   }
 
+  async function fetchUpcomingEvents() {
+    let payload;
+    try {
+      payload = await requestJSONP(getAppsScriptEndpoint(), {
+        action: "upcomingEvents",
+        _: Date.now()
+      });
+    } catch (error) {
+      throw new Error(error && error.message ? error.message : "No se pudieron consultar los próximos eventos de Google Calendar.");
+    }
+    if (!payload || payload.ok !== true) {
+      throw new Error(payload && payload.error ? payload.error : "Google Calendar no devolvió los próximos eventos.");
+    }
+    if (!Array.isArray(payload.eventos)) {
+      throw new Error("Apps Script no devolvió una lista de próximos eventos válida.");
+    }
+    return payload.eventos;
+  }
+
   const whatsappUrl = (message) => {
     const base = CONFIG.links.whatsapp.url.split("?")[0];
     return message ? `${base}?text=${encodeURIComponent(message)}` : base;
@@ -382,13 +398,6 @@
     }
     items.forEach((item) => revealObserver.observe(item));
   };
-
-  const isMobileDevice = () => (
-    window.matchMedia("(max-width: 980px)").matches &&
-    (navigator.maxTouchPoints > 0 ||
-      window.matchMedia("(pointer: coarse)").matches ||
-      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))
-  );
 
   const renderSocialLinks = () => {
     document.querySelectorAll("[data-social-links]").forEach((container) => {
@@ -494,33 +503,16 @@
       }
     };
 
-    const animateViewEntry = (target, direction) => {
-      if (!target || !direction) return;
-      target.classList.remove("view-enter-next", "view-enter-prev");
-      void target.offsetWidth;
-      target.classList.add(direction === "prev" ? "view-enter-prev" : "view-enter-next");
-      const clear = () => target.classList.remove("view-enter-next", "view-enter-prev");
-      target.addEventListener("animationend", clear, { once: true });
-      window.setTimeout(clear, 500);
-    };
-
-    const showView = (id, { updateHash = false, scroll = true, direction = "" } = {}) => {
+    const showView = (id, { updateHash = false, scroll = true } = {}) => {
       const target = views.find((view) => view.id === id) || defaultView;
       if (!target) return;
       const previousScrollY = window.scrollY;
       currentId = target.id;
       views.forEach((view) => {
         const active = view === target;
-        if (!active) {
-          view.classList.remove("is-view-dragging", "view-enter-next", "view-enter-prev");
-          view.style.transition = "";
-          view.style.transform = "";
-          view.style.opacity = "";
-        }
         view.hidden = !active;
         view.classList.toggle("is-active", active);
       });
-      animateViewEntry(target, direction);
       document.body.classList.toggle("view-productos", target.id === "astrochaza");
       document.body.classList.toggle("view-inicio", target.id === "inicio");
       if (target.id !== "astrochaza") {
@@ -600,129 +592,6 @@
       });
     });
 
-    let swipe = null;
-    let suppressClickUntil = 0;
-    const currentView = () => views.find((view) => view.id === currentId) || null;
-    const clearViewDrag = (view, animateBack = false) => {
-      if (!view) return;
-      if (!animateBack) {
-        view.classList.remove("is-view-dragging");
-        view.style.transition = "";
-        view.style.transform = "";
-        view.style.opacity = "";
-        return;
-      }
-      if (!view.classList.contains("is-view-dragging")) return;
-      view.classList.remove("is-view-dragging");
-      view.style.transition = "transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease";
-      view.style.transform = "translate3d(0px, 0, 0)";
-      view.style.opacity = "1";
-      let finished = false;
-      const finish = () => {
-        if (finished) return;
-        finished = true;
-        view.style.transition = "";
-        view.style.transform = "";
-        view.style.opacity = "";
-      };
-      view.addEventListener("transitionend", finish, { once: true });
-      window.setTimeout(finish, 350);
-    };
-    const shouldIgnoreSwipe = (target) => Boolean(
-      target && target.closest("select, input, textarea, [contenteditable='true'], [role='slider'], .site-header, .hero__visual, .book__viewport, .event-carousel")
-    );
-
-    document.addEventListener("pointerdown", (event) => {
-      if (!isMobileDevice() || (event.pointerType !== "touch" && event.pointerType !== "pen") || !event.isPrimary) {
-        swipe = null;
-        return;
-      }
-      if ((header && header.classList.contains("is-open")) || shouldIgnoreSwipe(event.target)) {
-        swipe = null;
-        return;
-      }
-      swipe = {
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        deltaX: 0,
-        dragging: false,
-        view: null
-      };
-    });
-
-    document.addEventListener("pointermove", (event) => {
-      if (!swipe || event.pointerId !== swipe.pointerId) return;
-      const deltaX = event.clientX - swipe.startX;
-      const deltaY = event.clientY - swipe.startY;
-      if (!swipe.dragging) {
-        if (Math.abs(deltaX) < 8 && Math.abs(deltaY) < 8) return;
-        if (Math.abs(deltaY) >= Math.abs(deltaX)) {
-          swipe = null;
-          return;
-        }
-        swipe.dragging = true;
-        swipe.view = currentView();
-        if (swipe.view) swipe.view.classList.add("is-view-dragging");
-      }
-      if (event.cancelable) event.preventDefault();
-      const currentIndex = views.findIndex((view) => view.id === currentId);
-      let effectiveDelta = deltaX;
-      const hasPrev = currentIndex > 0;
-      const hasNext = currentIndex < views.length - 1;
-      if ((effectiveDelta > 0 && !hasPrev) || (effectiveDelta < 0 && !hasNext)) effectiveDelta *= 0.22;
-      const maxDrag = window.innerWidth * 0.72;
-      effectiveDelta = Math.max(-maxDrag, Math.min(maxDrag, effectiveDelta));
-      swipe.deltaX = effectiveDelta;
-      if (swipe.view) {
-        swipe.view.style.transform = `translate3d(${effectiveDelta}px, 0, 0)`;
-      }
-    });
-
-    const finishSwipe = (event) => {
-      if (!swipe || event.pointerId !== swipe.pointerId) return;
-      const state = swipe;
-      swipe = null;
-      if (!state.dragging) return;
-      suppressClickUntil = Date.now() + 350;
-      const currentIndex = views.findIndex((view) => view.id === currentId);
-      const threshold = Math.min(110, Math.max(56, window.innerWidth * 0.16));
-      const goNext = state.deltaX < -threshold;
-      const goPrev = state.deltaX > threshold;
-      const nextIndex = currentIndex + (goNext ? 1 : goPrev ? -1 : 0);
-      if ((goNext || goPrev) && nextIndex >= 0 && nextIndex < views.length) {
-        clearViewDrag(state.view, false);
-        showView(views[nextIndex].id, {
-          updateHash: true,
-          scroll: false,
-          direction: goNext ? "next" : "prev"
-        });
-      } else {
-        clearViewDrag(state.view, true);
-      }
-    };
-
-    document.addEventListener("pointerup", (event) => {
-      finishSwipe(event);
-    });
-
-    document.addEventListener("pointercancel", (event) => {
-      if (!swipe || event.pointerId !== swipe.pointerId) return;
-      const state = swipe;
-      swipe = null;
-      if (state.dragging) {
-        suppressClickUntil = Date.now() + 350;
-        clearViewDrag(state.view, true);
-      }
-    });
-
-    document.addEventListener("click", (event) => {
-      if (Date.now() >= suppressClickUntil) return;
-      suppressClickUntil = 0;
-      event.preventDefault();
-      event.stopPropagation();
-    }, true);
-
     const brandLink = header ? header.querySelector(".brand") : null;
     if (brandLink) {
       brandLink.addEventListener("click", (event) => {
@@ -748,6 +617,28 @@
     }
   };
 
+  const initLayoutToggles = () => {
+    document.querySelectorAll("[data-layout-controls]").forEach((controls) => {
+      const target = document.getElementById(controls.dataset.layoutTarget || "");
+      if (!target) return;
+      const buttons = Array.from(controls.querySelectorAll("[data-layout-option]"));
+      const setLayout = (layout) => {
+        const isList = layout === "list";
+        target.classList.toggle("is-list-view", isList);
+        target.classList.toggle("is-thumbnail-view", !isList);
+        buttons.forEach((button) => {
+          const active = button.dataset.layoutOption === layout;
+          button.classList.toggle("is-active", active);
+          button.setAttribute("aria-pressed", String(active));
+        });
+      };
+      buttons.forEach((button) => {
+        button.addEventListener("click", () => setLayout(button.dataset.layoutOption));
+      });
+      setLayout("list");
+    });
+  };
+
   const initYear = () => {
     const year = String(new Date().getFullYear());
     document.querySelectorAll("[data-year]").forEach((element) => {
@@ -758,6 +649,7 @@
   window.Cumulo = {
     CONFIG,
     fetchEvents,
+    fetchUpcomingEvents,
     fetchSheet,
     requestAdminCode,
     verifyAdminCode,
@@ -774,6 +666,7 @@
 
   renderSocialLinks();
   initNavigation();
+  initLayoutToggles();
   initYear();
   observeReveals();
 })();

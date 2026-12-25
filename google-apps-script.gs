@@ -2,6 +2,7 @@ const SHEET_NAME = "perfiles";
 const PROFILE_HEADERS = ["nombre", "correo"];
 const EVENT_SHEET_NAME = "eventos";
 const EVENT_HEADERS = ["nombre", "fecha", "lugar", "descripcion", "categorias", "imagen", "fotos", "carpetaDrive"];
+const GOOGLE_CALENDAR_ID = "f4e0d91fbde37ba431e1047bd5c11622d14f30bf63445a940e85b68e19a44e4c@group.calendar.google.com";
 const CONTENT_SHEETS = {
   actividades: "actividades",
   youtube: "youtube",
@@ -9,7 +10,7 @@ const CONTENT_SHEETS = {
   admins: "admins"
 };
 const YOUTUBE_SHEET_NAME = "youtube";
-const YOUTUBE_HEADERS = ["id", "titulo", "descripcion", "fecha", "categoria", "tipo", "miniatura"];
+const YOUTUBE_HEADERS = ["id", "titulo", "descripcion", "fecha", "categoria", "tipo", "miniatura", "enlace"];
 const YOUTUBE_CATEGORIES = ["Conferencias", "Astrolecturas", "Divulgación"];
 const YOUTUBE_PLAYLISTS = [
   { categoria: "Conferencias", id: "PLZjIIckpV_cr1EC7rW2wH-6rA80LyMjA9" },
@@ -344,6 +345,9 @@ function doGet(e) {
     if (action === "events" || action === "eventos") {
       return jsonOutput_({ ok: true, eventos: getEvents_() }, callback);
     }
+    if (action === "upcomingevents") {
+      return jsonOutput_({ ok: true, eventos: getUpcomingCalendarEvents_() }, callback);
+    }
     if (action === "content") {
       const sheetName = normalizeKey_(e.parameter.sheet);
       return jsonOutput_({ ok: true, data: getContentSheetData_(sheetName) }, callback);
@@ -537,6 +541,7 @@ function getContentSheetData_(sheetName) {
         categoria: String(row.categoria || "Divulgación"),
         tipo: String(row.tipo || "Video"),
         miniatura: String(row.miniatura || ""),
+        enlace: String(row.enlace || youtubeVideoUrl_(row.id)),
         _row: row._row
       }));
     return { videos };
@@ -665,11 +670,11 @@ function updateContent_(payload) {
     throw new Error("No se recibieron cambios válidos.");
   }
   if (Number(payload.row) < 2 && sheetName === "youtube") {
-    return appendVideoFromFeed_(payload.identity, updates);
+    return appendVideoFromFeed_(payload.identity, updates, payload.preservedValues);
   }
   const editableFields = {
     actividades: { titulo: "titulo", descripcion: "descripcion", duracion: "duracion" },
-    youtube: { titulo: "titulo", descripcion: "descripcion", fecha: "fecha", categoria: "categoria", tipo: "tipo", miniatura: "miniatura" },
+    youtube: { titulo: "titulo", descripcion: "descripcion", categoria: "categoria", miniatura: "miniatura" },
     astrochaza: { nombre: "nombre", precio: "precio", descripcion: "descripcion", visible: "visible" },
     eventos: { nombre: "nombre", fecha: "fecha", categorias: "categoria", lugar: "lugar", descripcion: "descripcion" }
   };
@@ -713,7 +718,7 @@ function updateContent_(payload) {
       if (column === undefined || column < 0) throw new Error(`Falta la columna ${fields[field]} en la hoja ${sheetName}.`);
       normalizedUpdates[field] = validateContentField_(sheetName, field, updates[field]);
     });
-    if (sheetName === "youtube" && requestedFields.some((field) => field === "titulo" || field === "descripcion")) {
+    if (sheetName === "youtube" && requestedFields.some((field) => ["titulo", "descripcion", "miniatura"].indexOf(field) >= 0)) {
       const current = sheet.getRange(rowNumber, 1, 1, table.headers.length).getDisplayValues()[0];
       const currentRow = {};
       table.headers.forEach((header, index) => {
@@ -723,7 +728,11 @@ function updateContent_(payload) {
       const metadataUpdates = {};
       if (Object.prototype.hasOwnProperty.call(normalizedUpdates, "titulo")) metadataUpdates.titulo = normalizedUpdates.titulo;
       if (Object.prototype.hasOwnProperty.call(normalizedUpdates, "descripcion")) metadataUpdates.descripcion = normalizedUpdates.descripcion;
-      updateYouTubeVideoMetadata_(currentRow.id, metadataUpdates);
+      if (Object.keys(metadataUpdates).length) updateYouTubeVideoMetadata_(currentRow.id, metadataUpdates);
+      if (Object.prototype.hasOwnProperty.call(normalizedUpdates, "miniatura")) {
+        normalizedUpdates.miniatura = normalizedUpdates.miniatura || youtubeThumbnailUrl_(currentRow.id);
+        updateYouTubeVideoThumbnail_(currentRow.id, normalizedUpdates.miniatura);
+      }
     }
     requestedFields.forEach((field) => {
       const cell = sheet.getRange(rowNumber, columns[fields[field]] + 1);
@@ -827,6 +836,9 @@ function validateContentField_(sheetName, field, value) {
   if (sheetName === "youtube" && field === "descripcion" && text.length > 5000) {
     throw new Error("La descripción de YouTube no puede superar los 5000 caracteres.");
   }
+  if (sheetName === "youtube" && field === "miniatura" && text && !/^https:\/\/[^\s]+$/i.test(text)) {
+    throw new Error("La miniatura debe tener un enlace público HTTPS directo a una imagen.");
+  }
   const label = field === "idealPara" ? "Ideal para" : field;
   const requiredTextFields = ["titulo", "nombre", "fecha", "categoria", "tipo", "lugar"];
   if ((sheetName === "actividades" || sheetName === "astrochaza") && field === "descripcion") {
@@ -859,17 +871,33 @@ function parseVisibleValue_(value) {
   return ["no", "false", "0", "oculto", "ocultar", "hidden"].indexOf(key) < 0;
 }
 
-function appendVideoFromFeed_(rawId, updates) {
+function appendVideoFromFeed_(rawId, updates, preservedValues) {
   const id = String(rawId || "").trim();
   if (!/^[\w-]{11}$/.test(id)) throw new Error("La grabación no tiene un identificador de YouTube válido.");
-  const allowed = ["titulo", "descripcion", "fecha", "categoria", "tipo", "miniatura"];
+  const allowed = ["titulo", "descripcion", "categoria", "miniatura"];
   if (Object.keys(updates).some((field) => allowed.indexOf(field) < 0)) throw new Error("Se intentó editar un campo no permitido.");
+  if (preservedValues && (typeof preservedValues !== "object" || Array.isArray(preservedValues))) {
+    throw new Error("Los datos originales de la grabación no son válidos.");
+  }
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     const table = getContentTable_("youtube");
     const row = new Array(table.headers.length).fill("");
-    const values = Object.assign({ titulo: "Video de Cúmulo", fecha: "", categoria: "Divulgación", tipo: "Video" }, updates);
+    const preserved = {};
+    ["titulo", "descripcion", "fecha", "categoria", "tipo", "miniatura"].forEach((field) => {
+      if (preservedValues && Object.prototype.hasOwnProperty.call(preservedValues, field)) {
+        preserved[field] = preservedValues[field];
+      }
+    });
+    const values = Object.assign({
+      titulo: "Video de Cúmulo",
+      descripcion: "",
+      fecha: "",
+      categoria: "Divulgación",
+      tipo: "Video",
+      miniatura: youtubeThumbnailUrl_(id)
+    }, preserved, updates);
     const normalized = {
       id,
       titulo: validateContentField_("youtube", "titulo", values.titulo),
@@ -877,17 +905,26 @@ function appendVideoFromFeed_(rawId, updates) {
       fecha: String(values.fecha || "").trim(),
       categoria: validateContentField_("youtube", "categoria", values.categoria),
       tipo: validateContentField_("youtube", "tipo", values.tipo),
-      miniatura: validateContentField_("youtube", "miniatura", String(values.miniatura || "").trim() || youtubeThumbnailUrl_(id))
+      miniatura: validateContentField_("youtube", "miniatura", String(values.miniatura || "").trim() || youtubeThumbnailUrl_(id)),
+      enlace: youtubeVideoUrl_(id)
     };
     Object.keys(normalized).forEach((key) => {
       const column = table.headers.indexOf(key);
       if (column < 0) throw new Error(`Falta la columna ${key} en la hoja youtube.`);
       row[column] = normalized[key];
     });
+    const metadataUpdates = {};
+    if (Object.prototype.hasOwnProperty.call(updates, "titulo")) metadataUpdates.titulo = normalized.titulo;
+    if (Object.prototype.hasOwnProperty.call(updates, "descripcion")) metadataUpdates.descripcion = normalized.descripcion;
+    if (Object.keys(metadataUpdates).length) updateYouTubeVideoMetadata_(id, metadataUpdates);
+    if (Object.prototype.hasOwnProperty.call(updates, "miniatura")) {
+      updateYouTubeVideoThumbnail_(id, normalized.miniatura);
+    }
     const rowNumber = Math.max(table.sheet.getLastRow() + 1, 2);
     const range = table.sheet.getRange(rowNumber, 1, 1, row.length);
     range.setNumberFormat("@");
     range.setValues([row]);
+    setYouTubeLinkValues_(table.sheet, rowNumber, [normalized.enlace], table.headers.indexOf("enlace"));
     return { ok: true, row: rowNumber };
   } finally {
     if (lock.hasLock()) lock.releaseLock();
@@ -935,7 +972,8 @@ function sincronizarYouTube() {
         fecha,
         categoria: resolveYouTubeCategory_(existing.categoria, item),
         tipo: item.tipo || existing.tipo || "Video",
-        miniatura: String(existing.miniatura || "").trim() || youtubeThumbnailUrl_(id)
+        miniatura: String(existing.miniatura || "").trim() || youtubeThumbnailUrl_(id),
+        enlace: youtubeVideoUrl_(id)
       };
     });
 
@@ -963,6 +1001,12 @@ function sincronizarYouTube() {
     const dataRange = sheet.getRange(2, 1, rows.length, layout.headers.length);
     dataRange.setNumberFormat("@");
     dataRange.setValues(rows);
+    setYouTubeLinkValues_(
+      sheet,
+      2,
+      rows.map((row) => row[layout.headers.indexOf("enlace")] || ""),
+      layout.headers.indexOf("enlace")
+    );
 
     const result = { ok: true, total: rows.length };
     Logger.log(`YouTube actualizado: ${rows.length} videos.`);
@@ -989,12 +1033,18 @@ function getYouTubeLayout_(sheet) {
     ? sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0].map(normalizeHeader_)
     : [];
   if (headers.length === 1 && !headers[0]) headers = [];
+  const needsLinkColumn = headers.indexOf("enlace") < 0;
   YOUTUBE_HEADERS.forEach((header) => {
     if (headers.indexOf(header) < 0) {
       headers.push(header);
       sheet.getRange(1, headers.length).setNumberFormat("@").setValue(header);
     }
   });
+  if (needsLinkColumn && rowCount > 1) {
+    const idColumn = headers.indexOf("id");
+    const ids = sheet.getRange(2, idColumn + 1, rowCount - 1, 1).getDisplayValues();
+    setYouTubeLinkValues_(sheet, 2, ids.map((row) => youtubeVideoUrl_(row[0])), headers.indexOf("enlace"));
+  }
   return { sheet, headers };
 }
 
@@ -1021,6 +1071,44 @@ function updateYouTubeVideoMetadata_(rawId, updates) {
   });
   const result = parseYouTubeApiResponse_(response, "No se pudo guardar el título o la descripción en YouTube.");
   if (!result.id) throw new Error("YouTube no confirmó la actualización del video.");
+  return result;
+}
+
+function updateYouTubeVideoThumbnail_(rawId, rawUrl) {
+  const id = String(rawId || "").trim();
+  const url = String(rawUrl || "").trim();
+  if (!/^[\w-]{11}$/.test(id)) throw new Error("La grabación no tiene un identificador de YouTube válido.");
+  if (!/^https:\/\/[^\s]+$/i.test(url)) {
+    throw new Error("La miniatura debe tener un enlace público HTTPS directo a una imagen.");
+  }
+
+  const imageResponse = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
+  const imageStatus = imageResponse.getResponseCode();
+  if (imageStatus < 200 || imageStatus >= 300) {
+    throw new Error(`No se pudo descargar la miniatura desde el enlace (HTTP ${imageStatus}).`);
+  }
+  const image = imageResponse.getBlob();
+  const contentType = String(image.getContentType() || "").toLowerCase().split(";")[0];
+  if (["image/jpeg", "image/png", "application/octet-stream"].indexOf(contentType) < 0) {
+    throw new Error("YouTube solo acepta miniaturas de imagen JPEG o PNG. Usa un enlace directo al archivo.");
+  }
+  const bytes = image.getBytes();
+  if (bytes.length < 4 || bytes.length > 2 * 1024 * 1024) {
+    throw new Error("La miniatura debe pesar entre 4 bytes y 2 MB.");
+  }
+
+  const response = UrlFetchApp.fetch(
+    `https://youtube.googleapis.com/upload/youtube/v3/thumbnails/set?uploadType=media&videoId=${encodeURIComponent(id)}`,
+    {
+      method: "post",
+      contentType,
+      muteHttpExceptions: true,
+      headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` },
+      payload: bytes
+    }
+  );
+  const result = parseYouTubeApiResponse_(response, "No se pudo actualizar la miniatura en YouTube.");
+  if (!result.items || !result.items.length) throw new Error("YouTube no confirmó el cambio de miniatura.");
   return result;
 }
 
@@ -1068,6 +1156,25 @@ function parseYouTubeApiResponse_(response, fallbackMessage) {
 
 function youtubeThumbnailUrl_(id) {
   return `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
+}
+
+function youtubeVideoUrl_(id) {
+  const videoId = String(id || "").trim();
+  return /^[\w-]{11}$/.test(videoId)
+    ? `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`
+    : "";
+}
+
+function setYouTubeLinkValues_(sheet, firstRow, urls, columnIndex) {
+  if (columnIndex < 0 || !urls.length) return;
+  const range = sheet.getRange(firstRow, columnIndex + 1, urls.length, 1);
+  range.setNumberFormat("@");
+  range.setRichTextValues(urls.map((rawUrl) => {
+    const url = String(rawUrl || "");
+    const value = SpreadsheetApp.newRichTextValue().setText(url);
+    if (url) value.setLinkUrl(url);
+    return [value.build()];
+  }));
 }
 
 function resolveYouTubeCategory_(existing, item) {
@@ -1485,6 +1592,58 @@ function migrarCategoriasEventos() {
 
 function getEvents_() {
   return getEventsFromLayout_(getEventLayout_(getEventSheet_()));
+}
+
+function getUpcomingCalendarEvents_() {
+  const calendar = CalendarApp.getCalendarById(GOOGLE_CALENDAR_ID);
+  if (!calendar) throw new Error("No se pudo acceder al calendario público de Cúmulo Bogotá.");
+
+  const now = new Date();
+  const through = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+  const events = calendar.getEvents(now, through);
+  return events.map((event) => {
+    const rawDescription = String(event.getDescription() || "");
+    const urls = rawDescription.match(/https?:\/\/[^\s<>"']+/gi) || [];
+    const cleanUrl = (value) => String(value || "").replace(/[),.;\]}]+$/g, "");
+    const lines = rawDescription.split(/\r?\n/);
+    const findLabeledUrl = (pattern) => {
+      for (let index = 0; index < lines.length; index += 1) {
+        if (!pattern.test(lines[index])) continue;
+        const sameLine = lines[index].match(/https?:\/\/[^\s<>"']+/i);
+        const nextLine = lines[index + 1] && lines[index + 1].match(/https?:\/\/[^\s<>"']+/i);
+        const candidate = sameLine || nextLine;
+        if (candidate) return cleanUrl(candidate[0]);
+      }
+      return "";
+    };
+    const posterUrl = findLabeledUrl(/(?:afiche|poster|flyer|imagen)\s*[:\-]?/i) ||
+      urls.map(cleanUrl).find((url) => /\.(?:png|jpe?g|gif|webp)(?:[?#]|$)/i.test(url)) ||
+      "";
+    const registrationUrl = findLabeledUrl(/(?:inscripci[oó]n|inscr[ií]bete|registro|reg[ií]strate)\s*[:\-]?/i) ||
+      urls.map(cleanUrl).find((url) => url !== posterUrl) ||
+      "";
+    const description = rawDescription
+      .replace(/https?:\/\/[^\s<>"']+/gi, "")
+      .replace(/^\s*(?:afiche|poster|flyer|imagen|inscripci[oó]n|inscr[ií]bete|registro|reg[ií]strate)\s*[:\-]?\s*$/gim, "")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/[ \t]+\n/g, "\n")
+      .trim();
+
+    return {
+      title: String(event.getTitle() || "").trim(),
+      startTime: event.getStartTime().toISOString(),
+      allDay: event.isAllDayEvent(),
+      description,
+      posterUrl: /^https?:\/\//i.test(posterUrl) ? posterUrl : "",
+      registrationUrl: /^https?:\/\//i.test(registrationUrl) ? registrationUrl : ""
+    };
+  }).filter((event) => event.title).sort((a, b) => a.startTime.localeCompare(b.startTime));
+}
+
+function authorizeCalendarAccess() {
+  const calendar = CalendarApp.getCalendarById(GOOGLE_CALENDAR_ID);
+  if (!calendar) throw new Error("No se pudo acceder al calendario público de Cúmulo Bogotá.");
+  Logger.log(`Acceso autorizado al calendario: ${calendar.getName()}`);
 }
 
 function getEventsFromLayout_(layout) {
