@@ -20,7 +20,7 @@
       "imagen": "assets/img/actividades/charlas-astronomia.webp",
       "etiquetas": ["Viaje por el universo", "Sistema solar", "Organismos extremófilos", "Geología lunar"],
       "idealPara": "Colegios, universidades, bibliotecas y eventos públicos",
-      "duracion": "45 a 60 minutos"
+      "duracion": "15 a 60 minutos"
     },
     {
       "id": "talleres-stellarium",
@@ -30,7 +30,7 @@
       "imagen": "assets/img/actividades/talleres-stellarium.webp",
       "etiquetas": ["Stellarium", "Celulares", "Cielo local"],
       "idealPara": "Estudiantes, familias y grupos escolares",
-      "duracion": "60 a 90 minutos"
+      "duracion": "15 a 60 minutos"
     },
     {
       "id": "talleres-luna",
@@ -40,7 +40,7 @@
       "imagen": "assets/img/actividades/talleres-luna.webp",
       "etiquetas": ["Exploración lunar", "Cohetes", "Grupos pequeños"],
       "idealPara": "Colegios y grupos con inscripción previa",
-      "duracion": "90 a 120 minutos"
+      "duracion": "15 a 60 minutos"
     },
     {
       "id": "talleres-carta-celeste",
@@ -50,17 +50,17 @@
       "imagen": "assets/img/actividades/talleres-carta-celeste.webp",
       "etiquetas": ["Constelaciones", "Estrellas", "Cartas de bolsillo"],
       "idealPara": "Estudiantes, docentes y aficionados",
-      "duracion": "60 a 90 minutos"
+      "duracion": "15 a 60 minutos"
     },
     {
       "id": "exposicion-fotografia",
-      "titulo": "Exposición de fotografía",
+      "titulo": "Exposición de astrofotografías",
       "categoria": "Exposición",
       "descripcion": "Galería del universo observado desde Colombia.",
       "imagen": "assets/img/actividades/exposicion-fotografia.webp",
       "etiquetas": ["Astrofotografía", "Universo desde Colombia", "Galería"],
       "idealPara": "Instituciones educativas, espacios culturales y eventos",
-      "duracion": "Montaje itinerante"
+      "duracion": "Jornada completa"
     },
     {
       "id": "stand-productos",
@@ -80,7 +80,7 @@
       "imagen": "assets/img/actividades/domo-planetario.webp",
       "etiquetas": ["Full-HD 360°", "20 minutos", "60 personas"],
       "idealPara": "Colegios grandes y jornadas con nubosidad",
-      "duracion": "Funciones de 20 minutos"
+      "duracion": "Funciones cada 30 minutos"
     }
   ]
 }

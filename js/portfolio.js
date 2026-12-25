@@ -6,6 +6,7 @@
     fetchJSON,
     fetchEvents,
     escapeHTML,
+    advanceImageVariant,
     renderState,
     renderSkeletons,
     observeReveals
@@ -66,7 +67,7 @@
     card.style.transitionDelay = `${Math.min(index, 5) * 60}ms`;
     card.innerHTML = `
       <div class="activity-card__media">
-        <img src="${escapeHTML(activity.imagen)}" alt="${escapeHTML(activity.titulo)}" loading="lazy" width="1200" height="800">
+        <img src="${escapeHTML(activity.imagen)}" data-image-sequence-base="${escapeHTML(activity.imagen)}" alt="${escapeHTML(activity.titulo)}" loading="lazy" width="1200" height="800">
         <span class="activity-card__index">${String(index + 1).padStart(2, "0")}</span>
       </div>
       <div class="activity-card__body">
@@ -105,6 +106,15 @@
       });
     }
   };
+
+  const activitiesGrid = document.getElementById("activitiesGrid");
+  if (activitiesGrid) {
+    activitiesGrid.addEventListener("click", (event) => {
+      const card = event.target.closest(".activity-card");
+      if (!card || !activitiesGrid.contains(card)) return;
+      advanceImageVariant(card.querySelector("img"));
+    });
+  }
 
     const OTHER_CITIES = [
       "Palmira", "Fómeque", "Villa de Leyva", "Cajicá", "Mosquera",

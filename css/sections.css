@@ -334,6 +334,7 @@
 }
 
 .activity-card {
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -908,6 +909,14 @@
   box-shadow: var(--shadow-md);
 }
 
+#calendario {
+  padding-bottom: 1.5rem;
+}
+
+#calendario .section-head {
+  margin-bottom: 1.5rem;
+}
+
 .calendar-shell__bar {
   display: flex;
   flex-wrap: wrap;
@@ -1304,6 +1313,7 @@
 }
 
 .product-card {
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   overflow: hidden;

@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const { CONFIG, fetchJSON, escapeHTML, renderState, renderSkeletons, observeReveals } = window.Cumulo;
+  const { CONFIG, fetchJSON, escapeHTML, advanceImageVariant, renderState, renderSkeletons, observeReveals } = window.Cumulo;
 
   const isAstrochazaData = (data) => Boolean(
     data && Array.isArray(data.Astrochaza) && data.Astrochaza.length > 0 &&
@@ -199,8 +199,13 @@
 
     grid.addEventListener("click", (event) => {
       const button = event.target.closest("[data-add-to-cart]");
-      if (!button || !grid.contains(button)) return;
-      addToCart(button.dataset.addToCart);
+      if (button && grid.contains(button)) {
+        addToCart(button.dataset.addToCart);
+        return;
+      }
+      const card = event.target.closest(".product-card");
+      if (!card || !grid.contains(card)) return;
+      advanceImageVariant(card.querySelector("img"));
     });
     if (sortSelect) sortSelect.addEventListener("change", renderProducts);
 

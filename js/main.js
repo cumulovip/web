@@ -109,6 +109,32 @@
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 
+  const advanceImageVariant = (image) => {
+    if (!image || image.dataset.imageSequenceLoading === "true") return;
+    const original = image.dataset.imageSequenceBase || image.getAttribute("src") || "";
+    const match = /^(.*?)(\.[^./?#]+)([?#].*)?$/.exec(original);
+    if (!match) return;
+    const currentIndex = Math.max(1, Number(image.dataset.imageSequenceIndex) || 1);
+    const nextIndex = currentIndex + 1;
+    const candidate = `${match[1]}${nextIndex}${match[2]}${match[3] || ""}`;
+    const probe = new window.Image();
+    image.dataset.imageSequenceBase = original;
+    image.dataset.imageSequenceLoading = "true";
+    probe.onload = () => {
+      image.src = candidate;
+      image.dataset.imageSequenceIndex = String(nextIndex);
+      delete image.dataset.imageSequenceLoading;
+    };
+    probe.onerror = () => {
+      if (currentIndex > 1) {
+        image.src = original;
+        image.dataset.imageSequenceIndex = "1";
+      }
+      delete image.dataset.imageSequenceLoading;
+    };
+    probe.src = candidate;
+  };
+
   async function fetchJSON(url, validate) {
     let response;
     try {
@@ -509,6 +535,36 @@
       });
     });
 
+    let swipeStart = null;
+    const shouldIgnoreSwipe = (target) => Boolean(
+      target && target.closest("a, button, input, select, textarea, iframe, video, audio, label, [contenteditable='true'], [role='slider'], .event-carousel, .book__viewport")
+    );
+    document.addEventListener("pointerdown", (event) => {
+      if (!isMobileDevice() || event.pointerType !== "touch" || !event.isPrimary) {
+        swipeStart = null;
+        return;
+      }
+      if ((header && header.classList.contains("is-open")) || shouldIgnoreSwipe(event.target)) {
+        swipeStart = null;
+        return;
+      }
+      swipeStart = { x: event.clientX, y: event.clientY };
+    });
+    document.addEventListener("pointerup", (event) => {
+      if (!swipeStart) return;
+      const deltaX = event.clientX - swipeStart.x;
+      const deltaY = event.clientY - swipeStart.y;
+      swipeStart = null;
+      if (Math.abs(deltaX) < 64 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
+      const currentIndex = views.findIndex((view) => view.id === currentId);
+      const nextIndex = currentIndex + (deltaX < 0 ? 1 : -1);
+      if (nextIndex < 0 || nextIndex >= views.length) return;
+      showView(views[nextIndex].id, { updateHash: true, scroll: true });
+    });
+    document.addEventListener("pointercancel", () => {
+      swipeStart = null;
+    });
+
     const brandLink = header ? header.querySelector(".brand") : null;
     if (brandLink) {
       brandLink.addEventListener("click", (event) => {
@@ -546,6 +602,7 @@
     fetchJSON,
     fetchEvents,
     escapeHTML,
+    advanceImageVariant,
     whatsappUrl,
     renderState,
     renderSkeletons,
