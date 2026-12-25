@@ -8,6 +8,206 @@ const CONTENT_SHEETS = {
   astrochaza: "astrochaza",
   admins: "admins"
 };
+const YOUTUBE_SHEET_NAME = "youtube";
+const YOUTUBE_HEADERS = ["id", "titulo", "fecha", "categoria", "tipo", "miniatura"];
+const YOUTUBE_CATEGORIES = ["Conferencias", "Astrolecturas", "Divulgación"];
+const YOUTUBE_PLAYLISTS = [
+  { categoria: "Conferencias", id: "PLZjIIckpV_cr1EC7rW2wH-6rA80LyMjA9" },
+  { categoria: "Astrolecturas", id: "PLZjIIckpV_coFdRuz6HKXMyHWaMFwFc78" },
+  { categoria: "Divulgación", id: "PLOoAUOnQl48o" }
+];
+const YOUTUBE_CHANNEL_ID = "UCJqcsfZ0hc9-4fkVA_ezvQQ";
+const YOUTUBE_CHANNEL_HANDLE = "@C%C3%BAmuloBogot%C3%A1";
+const YOUTUBE_FETCH_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  "Accept-Language": "es-CO,es;q=0.9,en;q=0.8"
+};
+const YOUTUBE_KNOWN_DATES = {
+  "WGwD4E967DY": "2025-09-29",
+  "A92kIqVXlx0": "2025-10-02",
+  "qFNDRCTRfd0": "2025-10-06",
+  "IAwl5sPSLF4": "2025-10-09",
+  "-Nk-2AtHE7k": "2025-10-16",
+  "tHkfnXbLfUw": "2025-10-19",
+  "gWMlDHTgsmw": "2025-10-23",
+  "qfikCYvgTzM": "2025-10-30",
+  "E7ErQH8ZllE": "2025-11-06",
+  "IlEn6XO8PnM": "2025-11-06",
+  "LRO3vsx3YVU": "2025-11-06",
+  "LxMU7R2TgJA": "2025-11-06",
+  "HGFgXq9SEeg": "2025-11-07",
+  "EMEHAdiJqzQ": "2025-11-13",
+  "oygoQJII3Vo": "2025-11-14",
+  "hgG7rc2_E9w": "2025-11-20",
+  "biA960THHdI": "2025-11-27",
+  "cFPWaHuqGu0": "2025-11-28",
+  "TJ6N5yNpsDU": "2025-12-04",
+  "AmJqhpHVy40": "2025-12-05",
+  "00xxTUNRtrg": "2025-12-11",
+  "D2Eura4uS_4": "2025-12-16",
+  "BYLy8XRbLYw": "2025-12-24",
+  "VzLI5fVFsyE": "2026-01-03",
+  "zu3oiposF8E": "2026-02-12",
+  "p1y_kdusBgM": "2026-02-13",
+  "Juu7TBFpvCo": "2026-02-19",
+  "P-19WQ8fotk": "2026-02-19",
+  "5NXXSiINcSw": "2026-02-20",
+  "dXkuXPUi1W4": "2026-02-20",
+  "BHQJ__HygMc": "2026-03-03",
+  "RxNiGBoCOZ4": "2026-03-05",
+  "98l8q6juONw": "2026-03-12",
+  "iD5y3UM__MI": "2026-03-19",
+  "rw_wx1B6XR8": "2026-03-26",
+  "AsnFKU56E_w": "2026-04-06",
+  "IyWK7R4GtdU": "2026-04-09",
+  "y82ZwcWblwk": "2026-04-16",
+  "AO4Whg-nC9M": "2026-04-23",
+  "QKeNscBYRrE": "2026-04-24",
+  "dvTEa78_C8I": "2026-04-27",
+  "36KzbUQkxiE": "2026-04-30",
+  "E1ojxambsco": "2026-05-02",
+  "yyjWxnq33K8": "2026-05-08",
+  "e47HuqYNE5w": "2026-05-14",
+  "BTxR2z_pYL8": "2026-05-15",
+  "Z21Emmu4KZo": "2026-05-28",
+  "1EBC7_RVq0c": "2026-05-29",
+  "kY2u9rqpS7M": "2026-06-04",
+  "Z96cStQn5ho": "2026-06-11",
+  "1LyWoWdTNGQ": "2026-06-18",
+  "DcIXneID4xg": "2026-06-22",
+  "_QMi_RZEZ14": "2026-12-24",
+  "gwqUk_32Enw": "2026-12-24",
+  "--TC8eDnbZo": "2026-12-24",
+  "-K4zdki3yOE": "2026-12-24",
+  "xRskDrTZ5gU": "2026-12-24",
+  "Xy7cPDudtnc": "2026-12-24",
+  "c7Rp7iK-ALU": "2026-12-24",
+  "3U8CDk0tfe0": "2026-12-24"
+};
+const YOUTUBE_SEED_VIDEOS = [
+  {"id":"gwqUk_32Enw","titulo":"Presentación Taller   Señales de vida en otros mundos","tipo":"Video"},
+  {"id":"-K4zdki3yOE","titulo":"Volcanes","tipo":"Video"},
+  {"id":"--TC8eDnbZo","titulo":"Buscando nuestra herencia química - Mariana Echeverri, ingeniera química AUDIO CON PROBLEMAS","tipo":"Video"},
+  {"id":"_QMi_RZEZ14","titulo":"Charla Andrés Molina","tipo":"Video"},
+  {"id":"Xy7cPDudtnc","titulo":"La Física del Universo - Juan Camilo Buitrago","tipo":"Video"},
+  {"id":"c7Rp7iK-ALU","titulo":"Telescopios espaciales y terrestres","tipo":"Video"},
+  {"id":"xRskDrTZ5gU","titulo":"Eclipses Segunda Parte","tipo":"Video"},
+  {"id":"3U8CDk0tfe0","titulo":"¿Conoces todos los festivales de astronomía en Colombia?","tipo":"Video"},
+  {"id":"DcIXneID4xg","titulo":"Un viaje por el Sistema Solar ☀️ #sistemasolar  #astronomia #mercurio","tipo":"Short"},
+  {"id":"1LyWoWdTNGQ","titulo":"Ultimo dia de astrolecturas","tipo":"Video"},
+  {"id":"Z96cStQn5ho","titulo":"Rocas errantes, una amenaza?","tipo":"Video"},
+  {"id":"kY2u9rqpS7M","titulo":"Los NEO y el cintur[on de asteroides","tipo":"Video"},
+  {"id":"1EBC7_RVq0c","titulo":"charla","tipo":"Video"},
+  {"id":"Z21Emmu4KZo","titulo":"Astrolecturas Jueves 28 de mayo de 2026","tipo":"Video"},
+  {"id":"BTxR2z_pYL8","titulo":"Fabricando radiotelescopios para estudiar en universo - Laura Palacino","tipo":"Video"},
+  {"id":"e47HuqYNE5w","titulo":"Observa Marte en el firmamento","tipo":"Video"},
+  {"id":"yyjWxnq33K8","titulo":"¿Cómo le enseñamos a las maquinas a entender el universo? - Dra. Ingrid Vanessa Daza Perilla","tipo":"Video"},
+  {"id":"E1ojxambsco","titulo":"💥 Parte 2: ¿Cómo se forma una supernova? El destino final de una estrella masiva puede ser extremo🚀✨","tipo":"Short"},
+  {"id":"36KzbUQkxiE","titulo":"Marte y su órbita","tipo":"Video"},
+  {"id":"dvTEa78_C8I","titulo":"Nuevo domo planetario OAN","tipo":"Video"},
+  {"id":"QKeNscBYRrE","titulo":"Viajando por el mundo con Javi","tipo":"Video"},
+  {"id":"AO4Whg-nC9M","titulo":"Conjunciones","tipo":"Video"},
+  {"id":"y82ZwcWblwk","titulo":"¿Qué es la mecánica celeste?","tipo":"Video"},
+  {"id":"IyWK7R4GtdU","titulo":"Diferenciación de la tierra a través de la planetología comparada","tipo":"Video"},
+  {"id":"AsnFKU56E_w","titulo":"🚀 #artemisii ¿Cómo está construido el cohete que llevó a los astronautas alrededor de la Luna?","tipo":"Short"},
+  {"id":"rw_wx1B6XR8","titulo":"Descubre losmisterios de Marte","tipo":"Video"},
+  {"id":"iD5y3UM__MI","titulo":"Explorando Venus y Marte","tipo":"Video"},
+  {"id":"98l8q6juONw","titulo":"El sistema solar interior","tipo":"Video"},
+  {"id":"RxNiGBoCOZ4","titulo":"El origen de la luna","tipo":"Video"},
+  {"id":"BHQJ__HygMc","titulo":"Transmisión Eclipse Total de Luna","tipo":"Video"},
+  {"id":"5NXXSiINcSw","titulo":"✨¿Cómo se forma una super Nova?✨@astronomiaOAN  #astronomia #supernova","tipo":"Short"},
+  {"id":"dXkuXPUi1W4","titulo":"Sistema Solar - Un viaje con copérnico, Kepler y Galileo - Juan Pablo  Garavito","tipo":"Video"},
+  {"id":"Juu7TBFpvCo","titulo":"¿De qué esta compuesta la luna?","tipo":"Video"},
+  {"id":"P-19WQ8fotk","titulo":"¿De qué esta compuesta la luna?","tipo":"Video"},
+  {"id":"p1y_kdusBgM","titulo":"El universo: Todo lo que debes saber - Juan Diego Rodriguez","tipo":"Video"},
+  {"id":"zu3oiposF8E","titulo":"¿Por qué siempre vemos la misma cara de la Luna?","tipo":"Video"},
+  {"id":"VzLI5fVFsyE","titulo":"Catástrofes cósmicas","tipo":"Video"},
+  {"id":"BYLy8XRbLYw","titulo":"Newton y la gravedad","tipo":"Video"},
+  {"id":"D2Eura4uS_4","titulo":"Óptica activa y adaptativa en la astronomía","tipo":"Video"},
+  {"id":"00xxTUNRtrg","titulo":"LA ESTRELLA","tipo":"Video"},
+  {"id":"AmJqhpHVy40","titulo":"Astrofotografía Urbana en Bogotá","tipo":"Video"},
+  {"id":"TJ6N5yNpsDU","titulo":"LLEGÓ LA ASTRONAVIDAD!!!","tipo":"Video"},
+  {"id":"cFPWaHuqGu0","titulo":"Caracterización de las galaxias","tipo":"Video"},
+  {"id":"biA960THHdI","titulo":"¡¡¿QUÉ ES UN SOLSTICIO Y UN EQUINOCCIO?!!","tipo":"Video"},
+  {"id":"hgG7rc2_E9w","titulo":"A que no sabías esto del PLANETA TIERRA","tipo":"Video"},
+  {"id":"oygoQJII3Vo","titulo":"Charla Entre Estrellas y Planetas, la pieza faltante","tipo":"Video"},
+  {"id":"EMEHAdiJqzQ","titulo":"¿QUÉ PASARÍA SI LA TIERRA Y LA LUNA SE SEPARARÁN?","tipo":"Video"},
+  {"id":"HGFgXq9SEeg","titulo":"🌎El equinoccio nos recuerda el equilibrio perfecto entre el día y la noche🌞🌛 #astronomía #equinoccio","tipo":"Short"},
+  {"id":"E7ErQH8ZllE","titulo":"El 22 de septiembre ocurre un equilibrio perfecto entre el día y la noche durante el equinoccio 🤗✨","tipo":"Short"},
+  {"id":"IlEn6XO8PnM","titulo":"Un día como hoy nació una mujer que no solo miró las estrellas, las entendió. ✨🔭#astronomía #ciencia","tipo":"Short"},
+  {"id":"LRO3vsx3YVU","titulo":"✨️Descubrió los primeros púlsares, pero su humildad brilló más que el premio✨️ #astronomía #ciencia","tipo":"Short"},
+  {"id":"LxMU7R2TgJA","titulo":"astronomia","tipo":"Video"},
+  {"id":"qfikCYvgTzM","titulo":"Astrolecturas - La Estrella y Polaris","tipo":"Video"},
+  {"id":"gWMlDHTgsmw","titulo":"Ray Bradbury - Los desterrados, La ciudad - Club de astrolectura","tipo":"Video"},
+  {"id":"tHkfnXbLfUw","titulo":"Astronomía al viento - Cúmulo","tipo":"Video"},
+  {"id":"-Nk-2AtHE7k","titulo":"El hombre ilustrado - Ray Bradbury - Cuentos de terror y astronomía","tipo":"Video"},
+  {"id":"IAwl5sPSLF4","titulo":"El hombre ilustrado - Ray Bradbury - Cuentos de terror y astronomía","tipo":"Video"},
+  {"id":"qFNDRCTRfd0","titulo":"¿Qué es una galaxia activa? ¿Vivimos en una? | Sebastián Rueda Blanco | 26 de septiembre del 2025","tipo":"Video"},
+  {"id":"A92kIqVXlx0","titulo":"El color que cayó del cielo -  H.P Lovecraft","tipo":"Video"},
+  {"id":"WGwD4E967DY","titulo":"Matemáticas y astronomía | Camilo Arana | 19 de septiembre","tipo":"Video"}
+];
+const YOUTUBE_SEED_CATEGORIES = {
+  "gwqUk_32Enw": "Divulgación",
+  "-K4zdki3yOE": "Divulgación",
+  "--TC8eDnbZo": "Conferencias",
+  "_QMi_RZEZ14": "Conferencias",
+  "Xy7cPDudtnc": "Conferencias",
+  "c7Rp7iK-ALU": "Conferencias",
+  "xRskDrTZ5gU": "Conferencias",
+  "3U8CDk0tfe0": "Divulgación",
+  "DcIXneID4xg": "Divulgación",
+  "1LyWoWdTNGQ": "Astrolecturas",
+  "Z96cStQn5ho": "Astrolecturas",
+  "kY2u9rqpS7M": "Astrolecturas",
+  "1EBC7_RVq0c": "Conferencias",
+  "Z21Emmu4KZo": "Astrolecturas",
+  "BTxR2z_pYL8": "Conferencias",
+  "e47HuqYNE5w": "Astrolecturas",
+  "yyjWxnq33K8": "Conferencias",
+  "E1ojxambsco": "Divulgación",
+  "36KzbUQkxiE": "Astrolecturas",
+  "dvTEa78_C8I": "Conferencias",
+  "QKeNscBYRrE": "Conferencias",
+  "AO4Whg-nC9M": "Astrolecturas",
+  "y82ZwcWblwk": "Astrolecturas",
+  "IyWK7R4GtdU": "Astrolecturas",
+  "AsnFKU56E_w": "Divulgación",
+  "rw_wx1B6XR8": "Astrolecturas",
+  "iD5y3UM__MI": "Astrolecturas",
+  "98l8q6juONw": "Astrolecturas",
+  "RxNiGBoCOZ4": "Astrolecturas",
+  "BHQJ__HygMc": "Divulgación",
+  "5NXXSiINcSw": "Divulgación",
+  "dXkuXPUi1W4": "Conferencias",
+  "Juu7TBFpvCo": "Astrolecturas",
+  "P-19WQ8fotk": "Astrolecturas",
+  "p1y_kdusBgM": "Conferencias",
+  "zu3oiposF8E": "Astrolecturas",
+  "VzLI5fVFsyE": "Divulgación",
+  "BYLy8XRbLYw": "Divulgación",
+  "D2Eura4uS_4": "Conferencias",
+  "00xxTUNRtrg": "Astrolecturas",
+  "AmJqhpHVy40": "Conferencias",
+  "TJ6N5yNpsDU": "Astrolecturas",
+  "cFPWaHuqGu0": "Conferencias",
+  "biA960THHdI": "Astrolecturas",
+  "hgG7rc2_E9w": "Astrolecturas",
+  "oygoQJII3Vo": "Conferencias",
+  "EMEHAdiJqzQ": "Astrolecturas",
+  "HGFgXq9SEeg": "Divulgación",
+  "E7ErQH8ZllE": "Divulgación",
+  "IlEn6XO8PnM": "Divulgación",
+  "LRO3vsx3YVU": "Divulgación",
+  "LxMU7R2TgJA": "Astrolecturas",
+  "qfikCYvgTzM": "Astrolecturas",
+  "gWMlDHTgsmw": "Astrolecturas",
+  "tHkfnXbLfUw": "Astrolecturas",
+  "-Nk-2AtHE7k": "Astrolecturas",
+  "IAwl5sPSLF4": "Astrolecturas",
+  "qFNDRCTRfd0": "Conferencias",
+  "A92kIqVXlx0": "Astrolecturas",
+  "WGwD4E967DY": "Conferencias"
+};
 const ADMIN_SESSION_TTL_SECONDS = 21600;
 const DEFAULT_EVENT_IMAGE = "assets/img/eventos/charla.webp";
 const DEFAULT_ACTIVITY_IMAGE = "assets/img/actividades/charlas-astronomia.webp";
@@ -61,6 +261,27 @@ const EVENT_CATEGORY_ALIASES = {
   "astrocine": "Astrocine",
   "juegos y concursos": "Juegos y concursos"
 };
+
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu("Cúmulo")
+    .addItem("Sincronizar videos de YouTube", "sincronizarYouTube")
+    .addSeparator()
+    .addItem("Activar actualización automática de YouTube", "programarSincronizacionYouTube")
+    .addItem("Desactivar actualización automática de YouTube", "detenerSincronizacionYouTube")
+    .addToUi();
+}
+
+function programarSincronizacionYouTube() {
+  detenerSincronizacionYouTube();
+  ScriptApp.newTrigger("sincronizarYouTube").timeBased().everyHours(6).create();
+}
+
+function detenerSincronizacionYouTube() {
+  ScriptApp.getProjectTriggers().forEach((trigger) => {
+    if (trigger.getHandlerFunction() === "sincronizarYouTube") ScriptApp.deleteTrigger(trigger);
+  });
+}
 
 function doGet(e) {
   const callback = String(e && e.parameter && e.parameter.callback || "");
@@ -260,6 +481,7 @@ function getContentSheetData_(sheetName) {
         fecha: String(row.fecha || ""),
         categoria: String(row.categoria || "Divulgación"),
         tipo: String(row.tipo || "Video"),
+        miniatura: String(row.miniatura || ""),
         _row: row._row
       }));
     return { videos };
@@ -555,6 +777,8 @@ function appendVideoFromFeed_(rawId, updates) {
       if (column < 0) throw new Error(`Falta la columna ${key} en la hoja youtube.`);
       row[column] = normalized[key];
     });
+    const thumbnailColumn = table.headers.indexOf("miniatura");
+    if (thumbnailColumn >= 0) row[thumbnailColumn] = youtubeThumbnailUrl_(id);
     const rowNumber = Math.max(table.sheet.getLastRow() + 1, 2);
     const range = table.sheet.getRange(rowNumber, 1, 1, row.length);
     range.setNumberFormat("@");
@@ -563,6 +787,485 @@ function appendVideoFromFeed_(rawId, updates) {
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
+}
+
+function sincronizarYouTube() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const sheet = getYouTubeSheet_();
+    const layout = getYouTubeLayout_(sheet);
+    const existingById = {};
+    const lastRow = sheet.getLastRow();
+    if (lastRow >= 2) {
+      const rows = sheet.getRange(2, 1, lastRow - 1, layout.headers.length).getDisplayValues();
+      rows.forEach((values) => {
+        const row = {};
+        layout.headers.forEach((header, column) => {
+          if (header) row[header] = String(values[column] == null ? "" : values[column]).trim();
+        });
+        const id = row.id || "";
+        if (id && !existingById[id]) existingById[id] = row;
+      });
+    }
+
+    const channelItems = fetchYouTubeChannelItems_();
+    if (!channelItems.length) throw new Error("No se pudieron obtener los videos del canal de YouTube.");
+    const merged = {};
+
+    channelItems.forEach((item) => {
+      const id = item.id;
+      if (!id || !/^[\w-]{11}$/.test(id) || merged[id]) return;
+      const existing = existingById[id] || {};
+      const existingDate = String(existing.fecha || "").trim();
+      const fecha = item.fecha || YOUTUBE_KNOWN_DATES[id] || (/^\d{4}-\d{2}-\d{2}$/.test(existingDate) ? existingDate : "");
+      merged[id] = {
+        id,
+        titulo: String(item.titulo || existing.titulo || "Video de Cúmulo").trim(),
+        fecha,
+        categoria: resolveYouTubeCategory_(existing.categoria, item),
+        tipo: item.tipo || existing.tipo || "Video",
+        miniatura: youtubeThumbnailUrl_(id)
+      };
+    });
+
+    const missingDates = Object.keys(merged).filter((id) => !/^\d{4}-\d{2}-\d{2}$/.test(merged[id].fecha));
+    if (missingDates.length) {
+      const fetchedDates = fetchYouTubeWatchDates_(missingDates);
+      missingDates.forEach((id) => {
+        if (fetchedDates[id]) merged[id].fecha = fetchedDates[id];
+      });
+    }
+
+    const rows = Object.keys(merged)
+      .map((id) => merged[id])
+      .sort((a, b) => {
+        if (a.fecha && b.fecha && a.fecha !== b.fecha) return b.fecha.localeCompare(a.fecha);
+        if (a.fecha && !b.fecha) return -1;
+        if (!a.fecha && b.fecha) return 1;
+        return 0;
+      })
+      .map((row) => layout.headers.map((header) => row[header] != null ? row[header] : ""));
+
+    if (sheet.getLastRow() >= 2) {
+      sheet.getRange(2, 1, sheet.getLastRow() - 1, Math.max(layout.headers.length, sheet.getLastColumn())).clearContent();
+    }
+    const dataRange = sheet.getRange(2, 1, rows.length, layout.headers.length);
+    dataRange.setNumberFormat("@");
+    dataRange.setValues(rows);
+
+    const result = { ok: true, total: rows.length };
+    Logger.log(`YouTube actualizado: ${rows.length} videos.`);
+    return result;
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+}
+
+function getYouTubeSheet_() {
+  const spreadsheet = getSpreadsheet_();
+  let sheet = spreadsheet.getSheetByName(YOUTUBE_SHEET_NAME);
+  if (!sheet) sheet = spreadsheet.insertSheet(YOUTUBE_SHEET_NAME);
+  if (sheet.getLastRow() === 0 || sheet.getLastColumn() === 0) {
+    sheet.getRange(1, 1, 1, YOUTUBE_HEADERS.length).setValues([YOUTUBE_HEADERS]);
+  }
+  return sheet;
+}
+
+function getYouTubeLayout_(sheet) {
+  const lastColumn = Math.max(sheet.getLastColumn(), 1);
+  const rowCount = sheet.getLastRow();
+  let headers = rowCount >= 1
+    ? sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0].map(normalizeHeader_)
+    : [];
+  if (headers.length === 1 && !headers[0]) headers = [];
+  YOUTUBE_HEADERS.forEach((header) => {
+    if (headers.indexOf(header) < 0) {
+      headers.push(header);
+      sheet.getRange(1, headers.length).setNumberFormat("@").setValue(header);
+    }
+  });
+  return { sheet, headers };
+}
+
+function youtubeThumbnailUrl_(id) {
+  return `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
+}
+
+function resolveYouTubeCategory_(existing, item) {
+  const fromPlaylist = String(item.categoria || "").trim();
+  if (YOUTUBE_CATEGORIES.indexOf(fromPlaylist) >= 0) return fromPlaylist;
+  const fromSeed = String(YOUTUBE_SEED_CATEGORIES[item.id] || "").trim();
+  if (YOUTUBE_CATEGORIES.indexOf(fromSeed) >= 0) return fromSeed;
+  const current = String(existing || "").trim();
+  if (YOUTUBE_CATEGORIES.indexOf(current) >= 0) return current;
+  if (item.tipo === "Short") return "Divulgación";
+  const title = normalizeKey_(item.titulo || "");
+  if (/(astrolectura|club de astro|la estrella y polaris|ray bradbury|hombre ilustrado|color que cayo)/.test(title)) {
+    return "Astrolecturas";
+  }
+  if (/(charla|conferencia|fisica del universo|herencia quimica|telescopios espaciales|presentacion taller|eclipses|universo: todo|viajando por el mundo|maquinas a entender|planetologia|astrofotografia urbana|entre estrellas y planetas)/.test(title)) {
+    return "Conferencias";
+  }
+  return "Divulgación";
+}
+
+function fetchYouTubeChannelItems_() {
+  const items = [];
+  const byId = {};
+  const addItem = (item, overwrite) => {
+    if (!item || !item.id) return 0;
+    const id = String(item.id).trim();
+    if (!id) return 0;
+    const current = byId[id];
+    if (current) {
+      if (overwrite) {
+        if (item.titulo) current.titulo = String(item.titulo).trim();
+        if (item.tipo) current.tipo = item.tipo;
+        if (item.fecha) current.fecha = item.fecha;
+        if (item.categoria) current.categoria = item.categoria;
+      } else {
+        if (!current.titulo && item.titulo) current.titulo = String(item.titulo).trim();
+        if (!current.fecha && item.fecha) current.fecha = item.fecha;
+        if (!current.categoria && item.categoria) current.categoria = item.categoria;
+      }
+      return 0;
+    }
+    const record = {
+      id,
+      titulo: String(item.titulo || "").trim(),
+      tipo: item.tipo || "Video",
+      fecha: String(item.fecha || "").trim(),
+      categoria: String(item.categoria || "").trim()
+    };
+    byId[id] = record;
+    items.push(record);
+    return 1;
+  };
+
+  YOUTUBE_SEED_VIDEOS.forEach((seed) => {
+    addItem({
+      id: seed.id,
+      titulo: seed.titulo,
+      tipo: seed.tipo,
+      fecha: YOUTUBE_KNOWN_DATES[seed.id] || "",
+      categoria: YOUTUBE_SEED_CATEGORIES[seed.id] || ""
+    }, false);
+  });
+
+  fetchYouTubeRssItems_().forEach((item) => addItem(item, false));
+
+  const tabs = [
+    { path: "videos", tipo: "Video" },
+    { path: "shorts", tipo: "Short" },
+    { path: "streams", tipo: "Video" }
+  ];
+  tabs.forEach((tab) => {
+    const urls = [
+      `https://www.youtube.com/channel/${YOUTUBE_CHANNEL_ID}/${tab.path}?hl=es&gl=CO`,
+      `https://www.youtube.com/${YOUTUBE_CHANNEL_HANDLE}/${tab.path}?hl=es&gl=CO`
+    ];
+    let html = "";
+    urls.forEach((url) => {
+      if (html) return;
+      let response;
+      try {
+        response = UrlFetchApp.fetch(url, {
+          muteHttpExceptions: true,
+          headers: YOUTUBE_FETCH_HEADERS,
+          followRedirects: true
+        });
+      } catch (error) {
+        return;
+      }
+      if (!response || response.getResponseCode() !== 200) return;
+      const text = response.getContentText();
+      if (text && text.indexOf("ytInitialData") >= 0) html = text;
+    });
+    if (!html) return;
+    let root;
+    try {
+      root = parseYouTubeInitialData_(html);
+    } catch (error) {
+      return;
+    }
+    const page = extractYouTubePage_(root, tab.tipo);
+    page.items.forEach((item) => addItem(item, true));
+    let token = page.tokens[0] || "";
+    let requests = 0;
+    while (token && requests < 5) {
+      requests += 1;
+      const data = fetchYouTubeContinuation_(html, token);
+      if (!data) break;
+      const extra = extractYouTubePage_(data, tab.tipo);
+      let added = 0;
+      extra.items.forEach((item) => {
+        added += addItem(item, true);
+      });
+      if (!added) break;
+      token = extra.tokens[0] || "";
+    }
+  });
+
+  const playlistCategories = fetchYouTubePlaylistCategories_();
+  items.forEach((item) => {
+    if (playlistCategories[item.id]) {
+      item.categoria = playlistCategories[item.id];
+    } else if (!item.categoria && YOUTUBE_SEED_CATEGORIES[item.id]) {
+      item.categoria = YOUTUBE_SEED_CATEGORIES[item.id];
+    }
+  });
+
+  return items;
+}
+
+function fetchYouTubePlaylistCategories_() {
+  const categories = {};
+  YOUTUBE_PLAYLISTS.forEach((playlist) => {
+    const ids = fetchYouTubePlaylistVideoIds_(playlist.id);
+    ids.forEach((id) => {
+      if (id && !categories[id]) categories[id] = playlist.categoria;
+    });
+  });
+  return categories;
+}
+
+function fetchYouTubePlaylistVideoIds_(playlistId) {
+  const ids = [];
+  const seen = {};
+  const url = `https://www.youtube.com/playlist?list=${encodeURIComponent(playlistId)}&hl=es&gl=CO`;
+  let response;
+  try {
+    response = UrlFetchApp.fetch(url, {
+      muteHttpExceptions: true,
+      headers: YOUTUBE_FETCH_HEADERS,
+      followRedirects: true
+    });
+  } catch (error) {
+    return ids;
+  }
+  if (!response || response.getResponseCode() !== 200) return ids;
+  const html = response.getContentText();
+  if (!html || html.indexOf("ytInitialData") < 0) return ids;
+  let root;
+  try {
+    root = parseYouTubeInitialData_(html);
+  } catch (error) {
+    return ids;
+  }
+  const addItems = (list) => {
+    let added = 0;
+    list.forEach((item) => {
+      if (!item.id || seen[item.id]) return;
+      seen[item.id] = true;
+      ids.push(item.id);
+      added += 1;
+    });
+    return added;
+  };
+  const page = extractYouTubePage_(root, "Video");
+  addItems(page.items);
+  let token = page.tokens[0] || "";
+  let requests = 0;
+  while (token && requests < 5) {
+    requests += 1;
+    const data = fetchYouTubeContinuation_(html, token);
+    if (!data) break;
+    const extra = extractYouTubePage_(data, "Video");
+    if (!addItems(extra.items)) break;
+    token = extra.tokens[0] || "";
+  }
+  return ids;
+}
+
+function extractYouTubePage_(root, tipo) {
+  const items = [];
+  const tokens = [];
+  const seen = {};
+  walkJson_(root, (node) => {
+    if (node.lockupViewModel) {
+      const lockup = node.lockupViewModel;
+      const id = String(lockup.contentId || "").trim();
+      const contentType = String(lockup.contentType || "");
+      if (id && !seen[id] && (!contentType || contentType.indexOf("VIDEO") >= 0)) {
+        seen[id] = true;
+        const meta = lockup.metadata && lockup.metadata.lockupMetadataViewModel || {};
+        const titulo = meta.title && meta.title.content || "";
+        items.push({ id, titulo: String(titulo).trim(), tipo });
+      }
+    }
+    if (node.shortsLockupViewModel) {
+      const shorts = node.shortsLockupViewModel;
+      let id = "";
+      walkJson_(shorts, (child) => {
+        if (!id && child.reelWatchEndpoint && child.reelWatchEndpoint.videoId) {
+          id = String(child.reelWatchEndpoint.videoId).trim();
+        }
+      });
+      if (!id) {
+        const match = String(shorts.entityId || "").match(/shorts-shelf-item-([\w-]{11})/);
+        if (match) id = match[1];
+      }
+      if (id && !seen[id]) {
+        seen[id] = true;
+        const titulo = shorts.overlayMetadata && shorts.overlayMetadata.primaryText && shorts.overlayMetadata.primaryText.content || "";
+        items.push({ id, titulo: String(titulo).trim(), tipo: "Short" });
+      }
+    }
+    if (node.continuationCommand && node.continuationCommand.token) {
+      tokens.push(String(node.continuationCommand.token));
+    }
+  });
+  return { items, tokens };
+}
+
+function parseYouTubeInitialData_(html) {
+  const source = String(html || "");
+  const patterns = [
+    /var ytInitialData\s*=\s*(\{[\s\S]*?\});<\/script>/,
+    /window\["ytInitialData"\]\s*=\s*(\{[\s\S]*?\});<\/script>/,
+    /ytInitialData\s*=\s*(\{[\s\S]*?\});\s*<\/script>/
+  ];
+  for (let i = 0; i < patterns.length; i += 1) {
+    const match = source.match(patterns[i]);
+    if (!match) continue;
+    try {
+      return JSON.parse(match[1]);
+    } catch (error) {
+      continue;
+    }
+  }
+  throw new Error("La página de YouTube no contiene datos iniciales.");
+}
+
+function fetchYouTubeContinuation_(html, token) {
+  const source = String(html || "");
+  const key = (source.match(/"INNERTUBE_API_KEY":"([^"]+)"/) || [])[1];
+  const clientVersion = (source.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/) || [])[1];
+  const visitorData = (source.match(/"VISITOR_DATA":"([^"]+)"/) || [])[1];
+  if (!key || !clientVersion) return null;
+  const client = { clientName: "WEB", clientVersion, hl: "es", gl: "CO" };
+  if (visitorData) client.visitorData = visitorData;
+  const url = `https://www.youtube.com/youtubei/v1/browse?key=${encodeURIComponent(key)}&prettyPrint=false`;
+  const headers = Object.assign({}, YOUTUBE_FETCH_HEADERS, {
+    Origin: "https://www.youtube.com",
+    Referer: "https://www.youtube.com/"
+  });
+  let response;
+  try {
+    response = UrlFetchApp.fetch(url, {
+      method: "post",
+      contentType: "application/json",
+      headers,
+      payload: JSON.stringify({ context: { client }, continuation: token }),
+      muteHttpExceptions: true
+    });
+  } catch (error) {
+    return null;
+  }
+  if (response.getResponseCode() !== 200) return null;
+  try {
+    return JSON.parse(response.getContentText());
+  } catch (error) {
+    return null;
+  }
+}
+
+function fetchYouTubeRssItems_() {
+  const items = [];
+  let response;
+  try {
+    response = UrlFetchApp.fetch(
+      `https://www.youtube.com/feeds/videos.xml?channel_id=${YOUTUBE_CHANNEL_ID}`,
+      { muteHttpExceptions: true, headers: YOUTUBE_FETCH_HEADERS }
+    );
+  } catch (error) {
+    return items;
+  }
+  if (response.getResponseCode() !== 200) return items;
+  const entries = response.getContentText().match(/<entry>[\s\S]*?<\/entry>/g) || [];
+  entries.forEach((entry) => {
+    const idMatch = entry.match(/<yt:videoId>([^<]+)<\/yt:videoId>/);
+    if (!idMatch) return;
+    const titleMatch = entry.match(/<title>([\s\S]*?)<\/title>/);
+    let titulo = titleMatch ? titleMatch[1] : "";
+    titulo = titulo.replace(/^<!\[CDATA\[/, "").replace(/\]\]>$/, "");
+    titulo = titulo
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'");
+    const dateMatch = entry.match(/<published>(\d{4}-\d{2}-\d{2})/);
+    const linkMatch = entry.match(/<link[^>]+href="([^"]+)"/);
+    const link = linkMatch ? linkMatch[1] : "";
+    items.push({
+      id: idMatch[1].trim(),
+      titulo: titulo.trim(),
+      fecha: dateMatch ? dateMatch[1] : "",
+      tipo: /\/shorts\//.test(link) ? "Short" : "Video"
+    });
+  });
+  return items;
+}
+
+function fetchYouTubeWatchDates_(ids) {
+  const dates = {};
+  for (let start = 0; start < ids.length; start += 10) {
+    const batch = ids.slice(start, start + 10);
+    const requests = batch.map((id) => ({
+      url: `https://www.youtube.com/watch?v=${encodeURIComponent(id)}&hl=es&gl=CO`,
+      muteHttpExceptions: true,
+      headers: YOUTUBE_FETCH_HEADERS
+    }));
+    let responses;
+    try {
+      responses = UrlFetchApp.fetchAll(requests);
+    } catch (error) {
+      continue;
+    }
+    responses.forEach((response, index) => {
+      if (!response || response.getResponseCode() !== 200) return;
+      const date = parseYouTubePublishDate_(response.getContentText());
+      if (date) dates[batch[index]] = date;
+    });
+  }
+  return dates;
+}
+
+function parseYouTubePublishDate_(html) {
+  const match = String(html || "").match(/"publishDate":\{"simpleText":"([^"]+)"/);
+  if (!match) return "";
+  const dateMatch = match[1].match(/(\d{1,2})\s+([a-záéíóú]+)\s+(\d{4})/i);
+  if (!dateMatch) return "";
+  const months = {
+    ene: "01", jan: "01",
+    feb: "02",
+    mar: "03",
+    abr: "04", apr: "04",
+    may: "05",
+    jun: "06",
+    jul: "07",
+    ago: "08", aug: "08",
+    sep: "09",
+    oct: "10",
+    nov: "11",
+    dic: "12", dec: "12"
+  };
+  const monthKey = dateMatch[2].slice(0, 3).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const month = months[monthKey];
+  if (!month) return "";
+  return `${dateMatch[3]}-${month}-${String(Number(dateMatch[1])).padStart(2, "0")}`;
+}
+
+function walkJson_(value, visitor) {
+  if (!value || typeof value !== "object") return;
+  visitor(value);
+  if (Array.isArray(value)) {
+    value.forEach((item) => walkJson_(item, visitor));
+    return;
+  }
+  Object.keys(value).forEach((key) => walkJson_(value[key], visitor));
 }
 
 function migrarCategoriasEventos() {

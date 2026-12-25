@@ -169,7 +169,7 @@
         player.replaceChildren(iframe);
         requestPlay();
       } else {
-        const thumb = `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/hqdefault.jpg`;
+        const thumb = video.miniatura || `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/hqdefault.jpg`;
         player.innerHTML = `
           <button type="button" class="youtube-player__poster" style="background-image:url('${thumb}')" aria-label="Reproducir video: ${escapeHTML(video.titulo)}">
             <span class="youtube-player__play">${PLAY_ICON}</span>
@@ -239,7 +239,7 @@
         card.style.transitionDelay = `${Math.min(index, 6) * 45}ms`;
         card.setAttribute("aria-pressed", String(video.id === selectedId));
         card.setAttribute("aria-label", `Reproducir: ${video.titulo}`);
-        const thumb = `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/hqdefault.jpg`;
+        const thumb = video.miniatura || `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/hqdefault.jpg`;
         const meta = [formatDate(video.fecha), video.tipo].filter(Boolean).join(" · ");
         card.innerHTML = `
           <span class="video-card__media">
