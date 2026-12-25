@@ -1,0 +1,238 @@
+(() => {
+  "use strict";
+
+  const { escapeHTML, updateContent, createContent } = window.Cumulo;
+  const cards = new Map();
+  let enabled = false;
+  let activeRecord = null;
+
+  const fieldsBySheet = {
+    actividades: [
+      { name: "titulo", label: "Título", required: true },
+      { name: "descripcion", label: "Descripción", type: "textarea", required: true },
+      { name: "duracion", label: "Duración" }
+    ],
+    youtube: [
+      { name: "titulo", label: "Título", required: true },
+      { name: "fecha", label: "Fecha", required: true },
+      { name: "categoria", label: "Categoría", type: "select", options: ["Conferencias", "Astrolecturas", "Divulgación"], required: true },
+      { name: "tipo", label: "Formato", type: "select", options: ["Video", "Short"], required: true }
+    ],
+    astrochaza: [
+      { name: "nombre", label: "Nombre", required: true },
+      { name: "precio", label: "Precio (COP)", type: "number", min: 0, required: true },
+      { name: "descripcion", label: "Descripción", type: "textarea", required: true }
+    ],
+    eventos: [
+      { name: "nombre", label: "Título", required: true },
+      { name: "fecha", label: "Fecha", type: "date", required: true },
+      { name: "categorias", label: "Categorías (separadas por coma)", type: "textarea", required: true },
+      { name: "lugar", label: "Lugar", required: true },
+      { name: "descripcion", label: "Descripción", type: "textarea" }
+    ]
+  };
+
+  const getFieldValue = (record, field) => {
+    if (field.name === "fecha" && record.fechaTexto !== undefined) {
+      const text = String(record.fechaTexto || "").trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+      const spanishDate = /^(\d{1,2})\s+de\s+([a-záéíóúü]+)\s+de\s+(\d{4})$/i.exec(text);
+      if (spanishDate) {
+        const monthNames = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+        const month = monthNames.indexOf(spanishDate[2].toLowerCase());
+        if (month >= 0) return `${spanishDate[3]}-${String(month + 1).padStart(2, "0")}-${String(spanishDate[1]).padStart(2, "0")}`;
+      }
+      return "";
+    }
+    const value = record[field.name];
+    return Array.isArray(value) ? value.join(field.name === "etiquetas" ? "; " : ", ") : String(value == null ? "" : value);
+  };
+
+  const renderField = (record, field) => {
+    const value = getFieldValue(record, field);
+    const required = field.required ? " required" : "";
+    if (field.type === "textarea") {
+      return `<label class="profile-form__field">${escapeHTML(field.label)}<textarea name="${field.name}"${required}>${escapeHTML(value)}</textarea></label>`;
+    }
+    if (field.type === "select") {
+      return `<label class="profile-form__field">${escapeHTML(field.label)}<select name="${field.name}"${required}>${field.options.map((option) => `<option value="${escapeHTML(option)}"${option === value ? " selected" : ""}>${escapeHTML(option)}</option>`).join("")}</select></label>`;
+    }
+    const type = field.type || "text";
+    const min = field.min === undefined ? "" : ` min="${field.min}"`;
+    return `<label class="profile-form__field">${escapeHTML(field.label)}<input name="${field.name}" type="${type}" value="${escapeHTML(value)}"${min}${required}></label>`;
+  };
+
+  const dialog = document.createElement("dialog");
+  dialog.className = "profile-dialog profile-dialog--editor";
+  dialog.setAttribute("aria-labelledby", "contentEditorTitle");
+  dialog.innerHTML = `
+    <div class="profile-dialog__panel">
+      <header class="profile-dialog__header">
+        <div>
+          <p class="profile-dialog__eyebrow">Modo edición</p>
+          <h2 class="profile-dialog__title" id="contentEditorTitle">Editar ficha</h2>
+        </div>
+        <button class="profile-dialog__close" type="button" aria-label="Cerrar" data-editor-action="close">×</button>
+      </header>
+      <p class="profile-dialog__intro" data-content-editor-note hidden></p>
+      <form class="profile-form" data-content-edit-form>
+        <div data-content-editor-fields></div>
+        <p class="profile-dialog__status" id="contentEditorStatus" data-type="error" role="status" hidden></p>
+        <button class="btn btn--primary btn--block" type="submit">Guardar cambios</button>
+      </form>
+    </div>
+  `;
+  document.body.appendChild(dialog);
+  const form = dialog.querySelector("[data-content-edit-form]");
+  const editorFields = dialog.querySelector("[data-content-editor-fields]");
+  const title = dialog.querySelector("#contentEditorTitle");
+  const status = dialog.querySelector("#contentEditorStatus");
+  const note = dialog.querySelector("[data-content-editor-note]");
+  const submitButton = form.querySelector('[type="submit"]');
+
+  const setStatus = (message, type = "error") => {
+    status.textContent = message;
+    status.dataset.type = type;
+    status.hidden = !message;
+  };
+
+  const setCardButton = (card, key) => {
+    let button = card.querySelector(":scope > .admin-edit-trigger");
+    if (!enabled) {
+      if (button) button.remove();
+      return;
+    }
+    if (button) return;
+    button = document.createElement("button");
+    button.className = "admin-edit-trigger";
+    button.type = "button";
+    button.title = "Editar esta ficha";
+    button.setAttribute("aria-label", "Editar esta ficha");
+    button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>';
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const record = cards.get(key);
+      if (record) openEditor(record);
+    });
+    card.appendChild(button);
+  };
+
+  const registerCard = (card, record) => {
+    if (!card || !record || !fieldsBySheet[record.sheet]) return;
+    const key = `${record.sheet}:${record.row || record.identity}`;
+    card.dataset.adminEditorKey = key;
+    cards.set(key, { ...record, card, fields: fieldsBySheet[record.sheet] });
+    setCardButton(card, key);
+  };
+
+  const setEnabled = (value) => {
+    enabled = Boolean(value);
+    document.body.classList.toggle("admin-editing", enabled);
+    cards.forEach((record, key) => {
+      if (!record.card || !record.card.isConnected) return;
+      setCardButton(record.card, key);
+    });
+    document.querySelectorAll("[data-admin-editor-key]").forEach((card) => {
+      const key = card.dataset.adminEditorKey;
+      if (!cards.has(key)) return;
+      const record = cards.get(key);
+      record.card = card;
+      setCardButton(card, key);
+    });
+    window.dispatchEvent(new CustomEvent("cumulo:admin-mode-changed", { detail: { enabled } }));
+  };
+
+  const openEditor = (record) => {
+    activeRecord = record;
+    title.textContent = record.sheet === "youtube" ? "Editar grabación" : "Editar ficha";
+    note.hidden = true;
+    editorFields.innerHTML = record.fields.map((field) => renderField(record.values, field)).join("");
+    submitButton.textContent = "Guardar cambios";
+    setStatus("");
+    if (!dialog.open) dialog.showModal();
+    const firstInput = form.querySelector("input, select, textarea");
+    if (firstInput) firstInput.focus();
+  };
+
+  const openCreateForm = (sheet) => {
+    if (!enabled || !["actividades", "astrochaza"].includes(sheet)) return;
+    activeRecord = {
+      sheet,
+      create: true,
+      values: {},
+      fields: fieldsBySheet[sheet]
+    };
+    title.textContent = sheet === "actividades" ? "Agregar nuevo servicio" : "Agregar nuevo producto";
+    note.textContent = "Se asignará una imagen inicial; puedes cambiarla luego directamente en la hoja de Google Sheets.";
+    note.hidden = false;
+    editorFields.innerHTML = activeRecord.fields.map((field) => renderField(activeRecord.values, field)).join("");
+    submitButton.textContent = "Crear ficha";
+    setStatus("");
+    if (!dialog.open) dialog.showModal();
+    const firstInput = form.querySelector("input, select, textarea");
+    if (firstInput) firstInput.focus();
+  };
+
+  dialog.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (target && target.closest('[data-editor-action="close"]')) {
+      dialog.close();
+    } else if (event.target === dialog) {
+      dialog.close();
+    }
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!activeRecord || !enabled) return;
+    const originalLabel = submitButton.textContent;
+    submitButton.disabled = true;
+    submitButton.textContent = "Guardando…";
+    setStatus("");
+    const updates = {};
+    new FormData(form).forEach((value, key) => {
+      updates[key] = key === "precio" ? Number(value) : String(value).trim();
+    });
+    try {
+      const token = sessionStorage.getItem("cumulo-admin-token") || "";
+      const result = activeRecord.create
+        ? await createContent({ sheet: activeRecord.sheet, values: updates, token })
+        : await updateContent({
+          sheet: activeRecord.sheet,
+          row: activeRecord.row,
+          identity: activeRecord.identity,
+          updates,
+          token
+        });
+      if (!result || result.ok !== true) throw new Error("Apps Script no confirmó los cambios.");
+      dialog.close();
+      if (activeRecord.sheet === "eventos") {
+        window.dispatchEvent(new CustomEvent("cumulo:events-updated"));
+      }
+      window.dispatchEvent(new CustomEvent("cumulo:content-updated", {
+        detail: { sheet: activeRecord.sheet }
+      }));
+    } catch (error) {
+      setStatus(error.message || "No se pudieron guardar los cambios.", "error");
+    } finally {
+      if (submitButton.isConnected) {
+        submitButton.disabled = false;
+        submitButton.textContent = originalLabel;
+      }
+    }
+  });
+
+  dialog.addEventListener("close", () => {
+    activeRecord = null;
+  });
+
+  window.CumuloAdmin = {
+    get enabled() {
+      return enabled;
+    },
+    setEnabled,
+    registerCard,
+    openCreateForm
+  };
+})();

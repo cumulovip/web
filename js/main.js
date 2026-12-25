@@ -61,12 +61,8 @@
       appsScriptUrl: "https://script.google.com/macros/s/AKfycbzXLTWIy8mi1amvpGCp4l2IYY_iLodRqGlU6jalXvATqwlcbTV8iJUDs4ZpL1cc1yAq7A/exec",
       passportUrl: ""
     },
-    data: {
-      actividades: "data/actividades.json",
-      hojaDeVida: "data/hoja-de-vida.json",
-      youtube: "data/youtube.json",
-      astrochaza: "data/astrochaza.json",
-      admins: "data/admins.json"
+    cv: {
+      canvaUrl: "https://canva.link/39stqt8iw43altp"
     },
     eventCategories: [
       { value: "festival", label: "Festival", aliases: ["Festival"] },
@@ -81,14 +77,7 @@
       { value: "capacitaciones", label: "Capacitaciones", aliases: [], semilleroOnly: true },
       { value: "astrocine", label: "Astrocine", aliases: [], semilleroOnly: true },
       { value: "juegos-y-concursos", label: "Juegos y concursos", aliases: [], semilleroOnly: true }
-    ],
-    youtube: {
-      channelId: "UCJqcsfZ0hc9-4fkVA_ezvQQ",
-      feedUrl: "https://www.youtube.com/feeds/videos.xml?channel_id=UCJqcsfZ0hc9-4fkVA_ezvQQ",
-      feedProxyUrl: "https://api.allorigins.win/raw?url={url}",
-      feedFallbackUrl: "https://api.rss2json.com/v1/api.json?rss_url={url}",
-      maxVideos: 0
-    }
+    ]
   };
 
   const icons = {
@@ -135,29 +124,6 @@
     probe.src = candidate;
   };
 
-  async function fetchJSON(url, validate) {
-    let response;
-    try {
-      response = await fetch(url, { cache: "no-store" });
-    } catch (error) {
-      throw new Error("No se pudo conectar con el servidor para cargar los datos.");
-    }
-    if (!response.ok) {
-      throw new Error(`No se pudo cargar ${url} (HTTP ${response.status}).`);
-    }
-    const text = await response.text();
-    let data;
-    try {
-      data = JSON.parse(text);
-    } catch (error) {
-      throw new Error(`El archivo ${url} no contiene JSON válido.`);
-    }
-    if (typeof validate === "function" && !validate(data)) {
-      throw new Error(`El archivo ${url} no tiene la estructura esperada.`);
-    }
-    return data;
-  }
-
   const requestJSONP = (endpoint, params = {}, timeout = 12000) => new Promise((resolve, reject) => {
     const url = new URL(endpoint);
     Object.entries(params).forEach(([key, value]) => {
@@ -188,6 +154,102 @@
     script.src = url.toString();
     document.head.appendChild(script);
   });
+
+  const getAppsScriptEndpoint = () => {
+    const endpoint = String(CONFIG.profile && CONFIG.profile.appsScriptUrl || "").trim();
+    if (!endpoint) throw new Error("La conexión con Google Sheets aún no está configurada.");
+    return endpoint;
+  };
+
+  const postAppsScript = async (payload) => {
+    try {
+      await fetch(getAppsScriptEndpoint(), {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+    } catch (error) {
+      throw new Error("No se pudo enviar la solicitud a Apps Script. Verifica la conexión y el despliegue.");
+    }
+    const result = await requestJSONP(getAppsScriptEndpoint(), {
+      action: "operationStatus",
+      id: payload.operationId,
+      _: Date.now()
+    });
+    if (!result || result.ok !== true) {
+      throw new Error(result && result.error ? result.error : "Apps Script no confirmó la operación.");
+    }
+    return result;
+  };
+
+  const fetchSheet = async (sheet, validate) => {
+    let payload;
+    try {
+      payload = await requestJSONP(getAppsScriptEndpoint(), {
+        action: "content",
+        sheet,
+        _: Date.now()
+      });
+    } catch (error) {
+      throw new Error(error && error.message ? error.message : `No se pudo cargar la hoja ${sheet}.`);
+    }
+    if (!payload || payload.ok !== true || !payload.data) {
+      throw new Error(payload && payload.error ? payload.error : `Apps Script no devolvió datos válidos para ${sheet}.`);
+    }
+    if (typeof validate === "function" && !validate(payload.data)) {
+      throw new Error(`La pestaña ${sheet} no tiene la estructura esperada.`);
+    }
+    return payload.data;
+  };
+
+  const requestAdminCode = async (email) => postAppsScript({
+    action: "requestAdminCode",
+    email,
+    operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
+  });
+
+  const verifyAdminCode = async (email, code) => {
+    const payload = await postAppsScript({
+      action: "verifyAdminCode",
+      email,
+      code,
+      operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
+    });
+    if (!payload || payload.ok !== true || !payload.token) {
+      throw new Error(payload && payload.error ? payload.error : "No se pudo verificar el código.");
+    }
+    return payload.token;
+  };
+
+  const updateContent = async ({ sheet, row, identity = "", updates, token }) => {
+    if (!updates || typeof updates !== "object" || Array.isArray(updates)) {
+      throw new Error("No se recibieron cambios válidos.");
+    }
+    const operationId = `${Date.now()}${Math.random().toString(36).slice(2)}`;
+    return postAppsScript({
+      action: "updateContent",
+      sheet,
+      row,
+      identity,
+      updates,
+      token,
+      operationId
+    });
+  };
+
+  const createContent = async ({ sheet, values, token }) => {
+    if (!values || typeof values !== "object" || Array.isArray(values)) {
+      throw new Error("No se recibieron datos válidos para crear la ficha.");
+    }
+    return postAppsScript({
+      action: "createContent",
+      sheet,
+      values,
+      token,
+      operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
+    });
+  };
 
   const categoryKey = (value) => String(value || "")
     .trim()
@@ -231,15 +293,13 @@
       imagen: imagen || "assets/img/eventos/charla.webp",
       descripcion: String(item.descripcion || "").trim(),
       fotos: item.fotos || [],
-      carpetaDrive: String(item.carpetaDrive || "").trim()
+      carpetaDrive: String(item.carpetaDrive || "").trim(),
+      _row: Number(item._row) || 0
     };
   };
 
   async function fetchEvents() {
-    const endpoint = String(CONFIG.profile && CONFIG.profile.appsScriptUrl || "").trim();
-    if (!endpoint) {
-      throw new Error("La conexión con Google Sheets aún no está configurada.");
-    }
+    const endpoint = getAppsScriptEndpoint();
     let payload;
     try {
       payload = await requestJSONP(endpoint, { action: "events", _: Date.now() });
@@ -599,8 +659,12 @@
 
   window.Cumulo = {
     CONFIG,
-    fetchJSON,
     fetchEvents,
+    fetchSheet,
+    requestAdminCode,
+    verifyAdminCode,
+    updateContent,
+    createContent,
     escapeHTML,
     advanceImageVariant,
     whatsappUrl,

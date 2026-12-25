@@ -2,7 +2,16 @@ const SHEET_NAME = "perfiles";
 const PROFILE_HEADERS = ["nombre", "correo"];
 const EVENT_SHEET_NAME = "eventos";
 const EVENT_HEADERS = ["nombre", "fecha", "lugar", "descripcion", "categorias", "imagen", "fotos", "carpetaDrive"];
+const CONTENT_SHEETS = {
+  actividades: "actividades",
+  youtube: "youtube",
+  astrochaza: "astrochaza",
+  admins: "admins"
+};
+const ADMIN_SESSION_TTL_SECONDS = 21600;
 const DEFAULT_EVENT_IMAGE = "assets/img/eventos/charla.webp";
+const DEFAULT_ACTIVITY_IMAGE = "assets/img/actividades/charlas-astronomia.webp";
+const DEFAULT_PRODUCT_IMAGE = "assets/img/astrochaza/astronauta-3d-normal.webp";
 const EVENT_MONTHS = [
   "enero", "febrero", "marzo", "abril", "mayo", "junio",
   "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
@@ -60,6 +69,22 @@ function doGet(e) {
     if (action === "events" || action === "eventos") {
       return jsonOutput_({ ok: true, eventos: getEvents_() }, callback);
     }
+    if (action === "content") {
+      const sheetName = normalizeKey_(e.parameter.sheet);
+      return jsonOutput_({ ok: true, data: getContentSheetData_(sheetName) }, callback);
+    }
+    if (action === "admincodestatus") {
+      const email = normalizeEmail_(e.parameter.email);
+      return jsonOutput_({
+        ok: true,
+        codeSent: Boolean(CacheService.getScriptCache().get(adminCodeCacheKey_(email)))
+      }, callback);
+    }
+    if (action === "operationstatus") {
+      const operationId = String(e.parameter.id || "");
+      const result = CacheService.getScriptCache().get(`cumulo_operation_${operationId}`);
+      return jsonOutput_(result ? JSON.parse(result) : { ok: false, error: "No se encontró la confirmación del guardado." }, callback);
+    }
     if (action !== "get") throw new Error("Acción GET no válida.");
 
     const email = normalizeEmail_(e && e.parameter && e.parameter.email);
@@ -88,17 +113,45 @@ function doGet(e) {
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
+  let payload = {};
   try {
-    const payload = JSON.parse(e && e.postData && e.postData.contents || "{}");
+    payload = JSON.parse(e && e.postData && e.postData.contents || "{}");
     const action = String(payload.action || "").trim().toLowerCase();
     if (action === "upsert") return jsonOutput_(upsertProfile_(payload, lock));
     if (action === "addevent" || action === "add_event") return jsonOutput_(addEvent_(payload, lock));
+    if (action === "requestadmincode") {
+      const result = requestAdminCode_(payload);
+      storeOperationStatus_(payload.operationId, result);
+      return jsonOutput_(result);
+    }
+    if (action === "verifyadmincode") {
+      const result = { ok: true, token: verifyAdminCode_(payload.email, payload.code) };
+      storeOperationStatus_(payload.operationId, result);
+      return jsonOutput_(result);
+    }
+    if (action === "updatecontent") {
+      const result = updateContent_(payload);
+      storeOperationStatus_(payload.operationId, result);
+      return jsonOutput_(result);
+    }
+    if (action === "createcontent") {
+      const result = createContent_(payload);
+      storeOperationStatus_(payload.operationId, result);
+      return jsonOutput_(result);
+    }
     throw new Error("Acción POST no válida.");
   } catch (error) {
+    if (payload.operationId) {
+      storeOperationStatus_(payload.operationId, { ok: false, error: error.message || "No se pudo guardar el contenido." });
+    }
     return jsonOutput_({ ok: false, error: error.message || "No se pudo guardar la información." });
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
+}
+
+function authorizeMailApp() {
+  return MailApp.getRemainingDailyQuota();
 }
 
 function upsertProfile_(payload, lock) {
@@ -130,6 +183,7 @@ function upsertProfile_(payload, lock) {
 }
 
 function addEvent_(payload, lock) {
+  requireAdminSession_(payload.token);
   const nombre = normalizeText_(payload.nombre, 180, "nombre");
   const fechaTexto = formatEventDate_(payload.fecha);
   const categorias = parseEventCategories_(payload.categorias != null ? payload.categorias : payload.categoria);
@@ -177,6 +231,338 @@ function addEvent_(payload, lock) {
       descripcion
     }
   };
+}
+
+function getContentSheetData_(sheetName) {
+  if (sheetName === "admins") {
+    return { admins: getAdminEmails_() };
+  }
+  const table = getContentTable_(sheetName);
+  if (sheetName === "actividades") {
+    const actividades = table.rows
+      .filter((row) => row.titulo)
+      .map((row) => ({
+        id: String(row._row),
+        titulo: String(row.titulo),
+        descripcion: String(row.descripcion || ""),
+        imagen: String(row.imagen || DEFAULT_ACTIVITY_IMAGE),
+        duracion: String(row.duracion || ""),
+        _row: row._row
+      }));
+    return { actividades };
+  }
+  if (sheetName === "youtube") {
+    const videos = table.rows
+      .filter((row) => row.id && row.titulo)
+      .map((row) => ({
+        id: String(row.id),
+        titulo: String(row.titulo),
+        fecha: String(row.fecha || ""),
+        categoria: String(row.categoria || "Divulgación"),
+        tipo: String(row.tipo || "Video"),
+        _row: row._row
+      }));
+    return { videos };
+  }
+  if (sheetName === "astrochaza") {
+    const Astrochaza = table.rows
+      .filter((row) => row.nombre && row.precio !== "")
+      .map((row) => ({
+        id: String(row._row),
+        nombre: String(row.nombre),
+        precio: parsePrice_(row.precio),
+        imagen: String(row.imagen || ""),
+        descripcion: String(row.descripcion || ""),
+        _row: row._row
+      }));
+    return { Astrochaza };
+  }
+  throw new Error("La hoja solicitada no es una hoja de contenido permitida.");
+}
+
+function getContentTable_(sheetName) {
+  const actualName = CONTENT_SHEETS[sheetName];
+  if (!actualName) throw new Error("La hoja solicitada no es una hoja de contenido permitida.");
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(actualName);
+  if (!sheet) throw new Error(`No existe la pestaña "${actualName}".`);
+  const lastColumn = sheet.getLastColumn();
+  if (lastColumn < 1) throw new Error(`La pestaña "${actualName}" no tiene encabezados.`);
+  const headers = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0].map(normalizeHeader_);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return { sheet, headers, rows: [], firstDataRow: 2 };
+  const values = sheet.getRange(2, 1, lastRow - 1, lastColumn).getDisplayValues();
+  const rows = values.map((cells, rowIndex) => {
+    const row = { _row: rowIndex + 2 };
+    headers.forEach((header, index) => {
+      if (header) row[header] = cells[index];
+    });
+    return row;
+  }).filter((row) => Object.keys(row).some((key) => key !== "_row" && String(row[key] || "").trim()));
+  return { sheet, headers, rows, firstDataRow: 2 };
+}
+
+function getAdminEmails_() {
+  const table = getContentTable_("admins");
+  const emailColumn = table.headers.indexOf("correo") >= 0 ? "correo" : "email";
+  return table.rows
+    .map((row) => normalizeEmail_(row[emailColumn]))
+    .filter((email) => isValidEmail_(email));
+}
+
+function isAdminEmail_(email) {
+  return getAdminEmails_().includes(normalizeEmail_(email));
+}
+
+function adminCodeCacheKey_(email) {
+  return `cumulo_admin_code_${normalizeEmail_(email)}`;
+}
+
+function requestAdminCode_(payload) {
+  const email = normalizeEmail_(payload.email);
+  if (!isValidEmail_(email) || !isAdminEmail_(email)) {
+    throw new Error("Ese correo no está autorizado en la hoja admins.");
+  }
+  const cache = CacheService.getScriptCache();
+  const cooldownKey = `cumulo_admin_cooldown_${email}`;
+  if (cache.get(cooldownKey)) throw new Error("Espera un minuto antes de solicitar otro código.");
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  MailApp.sendEmail({
+    to: email,
+    subject: "Código para activar el modo de edición de Cúmulo",
+    body: `Tu código de verificación es ${code}. Expira en 10 minutos. Si no solicitaste este código, ignora este correo.`
+  });
+  cache.put(adminCodeCacheKey_(email), code, 600);
+  cache.put(`cumulo_admin_attempts_${email}`, "0", 600);
+  cache.put(cooldownKey, "1", 60);
+  return { ok: true };
+}
+
+function verifyAdminCode_(rawEmail, rawCode) {
+  const email = normalizeEmail_(rawEmail);
+  const code = String(rawCode || "").trim();
+  if (!isValidEmail_(email) || !isAdminEmail_(email) || !/^\d{6}$/.test(code)) {
+    throw new Error("El código o correo no es válido.");
+  }
+  const cache = CacheService.getScriptCache();
+  const codeKey = adminCodeCacheKey_(email);
+  const storedCode = cache.get(codeKey);
+  const attemptsKey = `cumulo_admin_attempts_${email}`;
+  const attempts = Number(cache.get(attemptsKey) || 0);
+  if (!storedCode || attempts >= 5) {
+    cache.remove(codeKey);
+    throw new Error("El código expiró o se agotaron los intentos. Solicita uno nuevo.");
+  }
+  if (code !== storedCode) {
+    cache.put(attemptsKey, String(attempts + 1), 600);
+    throw new Error("El código no coincide.");
+  }
+  cache.remove(codeKey);
+  cache.remove(attemptsKey);
+  const token = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "");
+  cache.put(`cumulo_admin_session_${token}`, email, ADMIN_SESSION_TTL_SECONDS);
+  return token;
+}
+
+function requireAdminSession_(rawToken) {
+  const token = String(rawToken || "").trim();
+  const email = token ? CacheService.getScriptCache().get(`cumulo_admin_session_${token}`) : "";
+  if (!email || !isAdminEmail_(email)) {
+    throw new Error("Activa el modo de edición con un código enviado al correo de un administrador.");
+  }
+  return email;
+}
+
+function updateContent_(payload) {
+  requireAdminSession_(payload.token);
+  const sheetName = normalizeKey_(payload.sheet);
+  const updates = payload.updates;
+  if (!updates || typeof updates !== "object" || Array.isArray(updates)) {
+    throw new Error("No se recibieron cambios válidos.");
+  }
+  if (Number(payload.row) < 2 && sheetName === "youtube") {
+    return appendVideoFromFeed_(payload.identity, updates);
+  }
+  const editableFields = {
+    actividades: { titulo: "titulo", descripcion: "descripcion", duracion: "duracion" },
+    youtube: { titulo: "titulo", fecha: "fecha", categoria: "categoria", tipo: "tipo" },
+    astrochaza: { nombre: "nombre", precio: "precio", descripcion: "descripcion" },
+    eventos: { nombre: "nombre", fecha: "fecha", categorias: "categoria", lugar: "lugar", descripcion: "descripcion" }
+  };
+  const fields = editableFields[sheetName];
+  if (!fields) throw new Error("No se permite editar esta pestaña.");
+  const requestedFields = Object.keys(updates);
+  if (!requestedFields.length || requestedFields.some((field) => !Object.prototype.hasOwnProperty.call(fields, field))) {
+    throw new Error("Se intentó editar un campo no permitido.");
+  }
+  const rowNumber = Number(payload.row);
+  if (!Number.isInteger(rowNumber) || rowNumber < 2) throw new Error("La fila a editar no es válida.");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    let sheet;
+    let columns;
+    let lastRow;
+    if (sheetName === "eventos") {
+      const layout = getEventLayout_(getEventSheet_());
+      sheet = layout.sheet;
+      columns = layout.columns;
+      lastRow = sheet.getLastRow();
+    } else {
+      const table = getContentTable_(sheetName);
+      sheet = table.sheet;
+      columns = Object.fromEntries(table.headers.map((header, index) => [header, index]));
+      lastRow = sheet.getLastRow();
+    }
+    if (rowNumber > lastRow) throw new Error("La ficha ya no existe en la hoja.");
+    requestedFields.forEach((field) => {
+      const column = columns[fields[field]];
+      if (column === undefined || column < 0) throw new Error(`Falta la columna ${fields[field]} en la hoja ${sheetName}.`);
+      const value = validateContentField_(sheetName, field, updates[field]);
+      const cell = sheet.getRange(rowNumber, column + 1);
+      if (typeof value === "string") cell.setNumberFormat("@");
+      cell.setValue(value);
+    });
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+  return { ok: true };
+}
+
+function createContent_(payload) {
+  requireAdminSession_(payload.token);
+  const sheetName = normalizeKey_(payload.sheet);
+  const values = payload.values;
+  if (!values || typeof values !== "object" || Array.isArray(values)) {
+    throw new Error("No se recibieron datos válidos para crear la ficha.");
+  }
+  const schemas = {
+    actividades: {
+      fields: { titulo: "titulo", descripcion: "descripcion", duracion: "duracion" },
+      required: ["titulo", "descripcion"],
+      image: DEFAULT_ACTIVITY_IMAGE
+    },
+    astrochaza: {
+      fields: { nombre: "nombre", precio: "precio", descripcion: "descripcion" },
+      required: ["nombre", "precio", "descripcion"],
+      image: DEFAULT_PRODUCT_IMAGE
+    }
+  };
+  const schema = schemas[sheetName];
+  if (!schema) throw new Error("No se permite crear fichas en esta pestaña.");
+  const requestedFields = Object.keys(values);
+  if (!requestedFields.length || requestedFields.some((field) => !Object.prototype.hasOwnProperty.call(schema.fields, field))) {
+    throw new Error("Se intentó crear una ficha con campos no permitidos.");
+  }
+  const missingFields = schema.required.filter((field) => !Object.prototype.hasOwnProperty.call(values, field));
+  if (missingFields.length) throw new Error(`Faltan campos obligatorios: ${missingFields.join(", ")}.`);
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const table = getContentTable_(sheetName);
+    const requiredHeaders = Object.keys(schema.fields).map((field) => schema.fields[field]).concat("imagen");
+    const missingHeaders = requiredHeaders.filter((header) => table.headers.indexOf(header) < 0);
+    if (missingHeaders.length) throw new Error(`Faltan columnas en la pestaña ${sheetName}: ${missingHeaders.join(", ")}.`);
+    const row = new Array(table.headers.length).fill("");
+    requestedFields.forEach((field) => {
+      const column = table.headers.indexOf(schema.fields[field]);
+      row[column] = validateContentField_(sheetName, field, values[field]);
+    });
+    row[table.headers.indexOf("imagen")] = schema.image;
+    const rowNumber = Math.max(table.sheet.getLastRow() + 1, 2);
+    const range = table.sheet.getRange(rowNumber, 1, 1, row.length);
+    range.setNumberFormat("@");
+    if (sheetName === "astrochaza") {
+      range.getCell(1, table.headers.indexOf("precio") + 1).setNumberFormat("0");
+    }
+    range.setValues([row]);
+    return { ok: true, row: rowNumber };
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+}
+
+function storeOperationStatus_(operationId, result) {
+  const id = String(operationId || "");
+  if (!/^[\w-]{20,100}$/.test(id)) return;
+  CacheService.getScriptCache().put(`cumulo_operation_${id}`, JSON.stringify(result), 300);
+}
+
+function validateContentField_(sheetName, field, value) {
+  if (sheetName === "astrochaza" && field === "precio") {
+    const price = parsePrice_(value);
+    if (!Number.isFinite(price) || price < 0) throw new Error("Ingresa un precio válido.");
+    return price;
+  }
+  if (sheetName === "eventos" && field === "categorias") {
+    const categories = parseEventCategories_(value);
+    const invalid = categories.filter((category) => EVENT_CATEGORIES.indexOf(category) < 0);
+    if (!categories.length || invalid.length) throw new Error("Selecciona únicamente categorías válidas para el evento.");
+    return categories.join(", ");
+  }
+  const limits = {
+    titulo: 180, categoria: 100, descripcion: 4000, idealPara: 300, duracion: 120,
+    fecha: 80, tipo: 30, nombre: 180, lugar: 200
+  };
+  const text = String(value == null ? "" : value).trim();
+  const label = field === "idealPara" ? "Ideal para" : field;
+  const requiredTextFields = ["titulo", "nombre", "fecha", "categoria", "tipo", "lugar"];
+  if ((sheetName === "actividades" || sheetName === "astrochaza") && field === "descripcion") {
+    requiredTextFields.push("descripcion");
+  }
+  if (!text && requiredTextFields.indexOf(field) >= 0) {
+    throw new Error(`El campo ${label} es obligatorio.`);
+  }
+  const maxLength = limits[field] || 2000;
+  if (text.length > maxLength) throw new Error(`El campo ${label} supera el máximo de ${maxLength} caracteres.`);
+  if (sheetName === "youtube" && field === "categoria" && ["Conferencias", "Astrolecturas", "Divulgación"].indexOf(text) < 0) {
+    throw new Error("La categoría de grabación no es válida.");
+  }
+  if (sheetName === "youtube" && field === "tipo" && ["Video", "Short"].indexOf(text) < 0) {
+    throw new Error("El tipo de grabación no es válido.");
+  }
+  if (sheetName === "eventos" && field === "fecha" && /^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    return formatEventDate_(text);
+  }
+  return text;
+}
+
+function parsePrice_(value) {
+  const normalized = String(value == null ? "" : value).replace(/[^\d-]/g, "");
+  return normalized ? Number(normalized) : NaN;
+}
+
+function appendVideoFromFeed_(rawId, updates) {
+  const id = String(rawId || "").trim();
+  if (!/^[\w-]{11}$/.test(id)) throw new Error("La grabación no tiene un identificador de YouTube válido.");
+  const allowed = ["titulo", "fecha", "categoria", "tipo"];
+  if (Object.keys(updates).some((field) => allowed.indexOf(field) < 0)) throw new Error("Se intentó editar un campo no permitido.");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const table = getContentTable_("youtube");
+    const row = new Array(table.headers.length).fill("");
+    const values = Object.assign({ titulo: "Video de Cúmulo", fecha: "", categoria: "Divulgación", tipo: "Video" }, updates);
+    const normalized = {
+      id,
+      titulo: validateContentField_("youtube", "titulo", values.titulo),
+      fecha: String(values.fecha || "").trim(),
+      categoria: validateContentField_("youtube", "categoria", values.categoria),
+      tipo: validateContentField_("youtube", "tipo", values.tipo)
+    };
+    Object.keys(normalized).forEach((key) => {
+      const column = table.headers.indexOf(key);
+      if (column < 0) throw new Error(`Falta la columna ${key} en la hoja youtube.`);
+      row[column] = normalized[key];
+    });
+    const rowNumber = Math.max(table.sheet.getLastRow() + 1, 2);
+    const range = table.sheet.getRange(rowNumber, 1, 1, row.length);
+    range.setNumberFormat("@");
+    range.setValues([row]);
+    return { ok: true, row: rowNumber };
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
 }
 
 function migrarCategoriasEventos() {
@@ -228,7 +614,7 @@ function getEventsFromLayout_(layout) {
     .getDisplayValues();
 
   return rows
-    .map((values) => {
+    .map((values, index) => {
       const nombre = cellText_(values, layout.columns.nombre);
       const fechaTexto = cellText_(values, layout.columns.fecha);
       const categorias = parseEventCategories_(cellText_(values, layout.columns.categoria));
@@ -242,7 +628,8 @@ function getEventsFromLayout_(layout) {
         imagen: imagen || DEFAULT_EVENT_IMAGE,
         descripcion: cellText_(values, layout.columns.descripcion),
         fotos: cellText_(values, layout.columns.fotos),
-        carpetaDrive: cellText_(values, layout.columns.carpetaDrive)
+        carpetaDrive: cellText_(values, layout.columns.carpetaDrive),
+        _row: layout.firstDataRow + index
       };
     })
     .filter(Boolean);

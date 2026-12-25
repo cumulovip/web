@@ -3,7 +3,7 @@
 
   const {
     CONFIG,
-    fetchJSON,
+    fetchSheet,
     fetchEvents,
     escapeHTML,
     advanceImageVariant,
@@ -15,8 +15,8 @@
   const FALLBACK_EVENT_IMAGE = "assets/img/eventos/charla.webp";
 
   const isActivitiesData = (data) => Boolean(
-    data && Array.isArray(data.actividades) && data.actividades.length > 0 &&
-    data.actividades.every((item) => item && item.id && item.titulo && item.descripcion && item.imagen)
+    data && Array.isArray(data.actividades) &&
+    data.actividades.every((item) => item && item.titulo && item.descripcion && item.imagen)
   );
 
   const getEventTitle = (event) => event.nombre || "";
@@ -65,9 +65,10 @@
     card.className = "activity-card";
     card.dataset.reveal = "";
     card.style.transitionDelay = `${Math.min(index, 5) * 60}ms`;
+    const image = activity.imagen || document.getElementById("portafolio").dataset.defaultImage;
     card.innerHTML = `
       <div class="activity-card__media">
-        <img src="${escapeHTML(activity.imagen)}" data-image-sequence-base="${escapeHTML(activity.imagen)}" alt="${escapeHTML(activity.titulo)}" loading="lazy" width="1200" height="800">
+        <img src="${escapeHTML(image)}" data-image-sequence-base="${escapeHTML(image)}" alt="${escapeHTML(activity.titulo)}" loading="lazy" width="1200" height="800">
         <span class="activity-card__index">${String(index + 1).padStart(2, "0")}</span>
       </div>
       <div class="activity-card__body">
@@ -78,6 +79,12 @@
         </div>
       </div>
     `;
+    window.CumuloAdmin.registerCard(card, {
+      sheet: "actividades",
+      row: activity._row,
+      identity: activity.id,
+      values: activity
+    });
     return card;
   };
 
@@ -87,9 +94,7 @@
     grid.setAttribute("aria-busy", "true");
     renderSkeletons(grid, 4);
     try {
-      const data = await fetchJSON(CONFIG.data.actividades, isActivitiesData);
-      const lead = document.getElementById("portfolioLead");
-      if (lead && data.descripcion) lead.textContent = data.descripcion;
+      const data = await fetchSheet("actividades", isActivitiesData);
       const fragment = document.createDocumentFragment();
       data.actividades.forEach((activity, index) => fragment.appendChild(createActivityCard(activity, index)));
       grid.replaceChildren(fragment);
@@ -160,6 +165,12 @@
         </div>
       </a>
     `;
+    window.CumuloAdmin.registerCard(card, {
+      sheet: "eventos",
+      row: event._row,
+      identity: event.nombre,
+      values: { ...event, fecha: event.fechaTexto }
+    });
     return card;
   };
 
@@ -285,12 +296,9 @@
       grid.setAttribute("aria-busy", "true");
       renderSkeletons(grid, 4);
       try {
-        const [cv, eventsData] = await Promise.all([
-          fetchJSON(CONFIG.data.hojaDeVida, (data) => Boolean(data && typeof data === "object" && !Array.isArray(data))),
-          fetchEvents()
-        ]);
+        const eventsData = await fetchEvents();
         document.querySelectorAll("[data-cv-canva]").forEach((link) => {
-          if (cv.canvaUrl) link.href = cv.canvaUrl;
+          if (CONFIG.cv && CONFIG.cv.canvaUrl) link.href = CONFIG.cv.canvaUrl;
         });
         events = eventsData.eventos.slice().sort(compareEventsNewestFirst);
         const lead = document.getElementById("cvLead");
@@ -321,4 +329,7 @@
 
   loadActivities();
   initCV();
+  window.addEventListener("cumulo:content-updated", (event) => {
+    if (event.detail && event.detail.sheet === "actividades") loadActivities();
+  });
 })();

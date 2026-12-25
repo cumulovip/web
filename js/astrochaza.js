@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const { CONFIG, fetchJSON, escapeHTML, advanceImageVariant, renderState, renderSkeletons, observeReveals } = window.Cumulo;
+  const { CONFIG, fetchSheet, escapeHTML, advanceImageVariant, renderState, renderSkeletons, observeReveals } = window.Cumulo;
 
   const isAstrochazaData = (data) => Boolean(
     data && Array.isArray(data.Astrochaza) && data.Astrochaza.length > 0 &&
@@ -32,10 +32,11 @@
     card.className = "product-card";
     card.dataset.reveal = "";
     card.style.transitionDelay = `${Math.min(index, 5) * 60}ms`;
-    const price = formatPrice(product.precio, product.moneda);
+    const price = formatPrice(product.precio, "COP");
+    const image = product.imagen || document.getElementById("astrochaza").dataset.defaultImage;
     card.innerHTML = `
       <div class="product-card__media">
-        <img src="${escapeHTML(product.imagen)}" alt="${escapeHTML(product.nombre)}" loading="lazy" width="1200" height="1200">
+        <img src="${escapeHTML(image)}" alt="${escapeHTML(product.nombre)}" loading="lazy" width="1200" height="1200">
         <button class="product-card__cart" type="button" data-add-to-cart="${escapeHTML(product.id)}" aria-label="Agregar ${escapeHTML(product.nombre)} al carrito">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1"/><circle cx="17" cy="20" r="1"/><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 8H6"/></svg>
           <span class="cart-qty" data-product-qty="${escapeHTML(product.id)}" hidden>0</span>
@@ -47,12 +48,19 @@
         <p class="product-card__desc">${escapeHTML(product.descripcion)}</p>
       </div>
     `;
+    window.CumuloAdmin.registerCard(card, {
+      sheet: "astrochaza",
+      row: product._row,
+      identity: product.id,
+      values: product
+    });
     return card;
   };
 
   const initAstrochaza = () => {
     const grid = document.getElementById("astrochazaGrid");
-    if (!grid) return;
+    const section = document.getElementById("astrochaza");
+    if (!grid || !section) return;
 
     const sortSelect = document.getElementById("astrochazaSort");
     const cartCount = document.getElementById("astrochazaCartCount");
@@ -65,7 +73,7 @@
     const cartToggle = document.querySelector(".floating-cart");
     const cart = new Map();
     let products = [];
-    let whatsappNumber = "573332503218";
+    const whatsappNumber = section.dataset.whatsappNumber;
     let lastFocused = null;
 
     const getProduct = (id) => products.find((product) => product.id == id);
@@ -243,10 +251,7 @@
       grid.setAttribute("aria-busy", "true");
       renderSkeletons(grid, 3);
       try {
-        const data = await fetchJSON(CONFIG.data.astrochaza, isAstrochazaData);
-        const lead = document.getElementById("astrochazaLead");
-        if (lead && data.descripcion) lead.textContent = data.descripcion;
-        whatsappNumber = data.whatsapp || "573332503218";
+        const data = await fetchSheet("astrochaza", isAstrochazaData);
         products = data.Astrochaza;
         renderProducts();
         grid.setAttribute("aria-busy", "false");
@@ -262,6 +267,10 @@
         });
       }
     };
+
+    window.addEventListener("cumulo:content-updated", (event) => {
+      if (event.detail && event.detail.sheet === "astrochaza") load();
+    });
 
     renderCart();
     load();

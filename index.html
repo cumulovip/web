@@ -173,11 +173,14 @@
       </div>
     </section>
 
-    <section class="section section--tight view" id="portafolio" data-view data-title="Portafolio de servicios" aria-labelledby="portafolio-title" hidden>
+    <section class="section section--tight view" id="portafolio" data-view data-title="Portafolio de servicios" data-default-image="assets/img/actividades/charlas-astronomia.webp" aria-labelledby="portafolio-title" hidden>
       <div class="container">
         <div class="section-head" data-reveal>
           <h2 class="section-title" id="portafolio-title">Portafolio de <span>servicios</span></h2>
           <p class="section-lead" id="portfolioLead">Llevamos la astronomía a colegios, universidades, festivales y territorios de Colombia. Para mayor información o solicitar una cotización, escríbenos por WhatsApp.</p>
+          <div class="section-actions admin-create-actions" hidden>
+            <button class="btn btn--ghost admin-create-button" id="createActivityButton" type="button" hidden>Agregar nuevo servicio</button>
+          </div>
         </div>
         <div class="portfolio-grid" id="activitiesGrid" aria-live="polite"></div>
       </div>
@@ -188,6 +191,9 @@
         <div class="section-head" data-reveal>
           <h2 class="section-title" id="cv-title">Hoja de vida de <span>eventos</span></h2>
           <p class="section-lead" id="cvLead">Eventos y actividades de Cúmulo Bogotá registrados en la hoja de vida. Cada tarjeta abre una página de detalle con la información completa y una galería de imágenes.</p>
+          <div class="section-actions admin-create-actions" hidden>
+            <button class="btn btn--ghost admin-create-button" id="createEventButton" type="button" hidden>Agregar nuevo evento</button>
+          </div>
         </div>
         <div class="cv-filters" id="cvFilters" data-reveal>
           <div class="cv-filters__group">
@@ -239,14 +245,11 @@
       </div>
     </section>
 
-    <section class="section view" id="charlas" data-view data-title="Grabaciones" aria-labelledby="charlas-title" hidden>
+    <section class="section view" id="charlas" data-view data-title="Grabaciones" data-youtube-channel-id="UCJqcsfZ0hc9-4fkVA_ezvQQ" data-youtube-channel-url="https://www.youtube.com/@C%C3%BAmuloBogot%C3%A1" data-youtube-feed-url="https://www.youtube.com/feeds/videos.xml?channel_id=UCJqcsfZ0hc9-4fkVA_ezvQQ" data-youtube-feed-proxy-url="https://api.allorigins.win/raw?url={url}" data-youtube-feed-fallback-url="https://api.rss2json.com/v1/api.json?rss_url={url}" data-youtube-max-videos="0" aria-labelledby="charlas-title" hidden>
       <div class="container">
         <div class="section-head" data-reveal>
           <h2 class="section-title" id="charlas-title">Grabaciones</h2>
           <p class="section-lead" id="youtubeLead">Charlas, talleres y experiencias de Cúmulo Bogotá. Explora por categorías y revive nuestras actividades en YouTube.</p>
-          <div class="section-actions">
-
-          </div>
         </div>
         <div class="youtube-featured is-hidden" id="youtubeFeatured">
           <div class="youtube-player" id="youtubePlayer"></div>
@@ -260,11 +263,14 @@
       </div>
     </section>
 
-    <section class="section astrochaza view" id="astrochaza" data-view data-title="Productos" aria-labelledby="astrochaza-title" hidden>
+    <section class="section astrochaza view" id="astrochaza" data-view data-title="Productos" data-default-image="assets/img/astrochaza/astronauta-3d-normal.webp" data-whatsapp-number="573332503218" aria-labelledby="astrochaza-title" hidden>
       <div class="container">
         <div class="section-head" data-reveal>
           <h2 class="section-title" id="astrochaza-title">Productos</h2>
           <p class="section-lead" id="astrochazaLead">Productos, libros y recuerdos astronómicos de Cúmulo. Cada compra apoya nuestras actividades de divulgación.</p>
+          <div class="section-actions admin-create-actions" hidden>
+            <button class="btn btn--ghost admin-create-button" id="createProductButton" type="button" hidden>Agregar nuevo producto</button>
+          </div>
         </div>
         <div class="astrochaza-toolbar" data-reveal>
           <label for="astrochazaSort">Ordenar productos</label>
@@ -366,6 +372,7 @@
 
   <script src="js/main.js" defer></script>
   <script src="js/profile.js" defer></script>
+  <script src="js/admin-editor.js" defer></script>
   <script src="js/hero.js" defer></script>
   <script src="js/portfolio.js" defer></script>
   <script src="js/youtube.js" defer></script>

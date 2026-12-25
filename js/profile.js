@@ -1,23 +1,26 @@
 (() => {
   "use strict";
 
-  const { CONFIG, escapeHTML, fetchJSON, fetchEvents } = window.Cumulo;
+  const { CONFIG, escapeHTML, fetchEvents } = window.Cumulo;
   const STORAGE_KEY = "cumulo-profile-session";
   const menu = document.getElementById("profileMenu");
   const menuToggle = document.getElementById("profileMenuToggle");
   const dropdown = document.getElementById("profileMenuDropdown");
   const passportLink = document.getElementById("profilePassportLink");
+  const createEventButton = document.getElementById("createEventButton");
+  const createActivityButton = document.getElementById("createActivityButton");
+  const createProductButton = document.getElementById("createProductButton");
 
   if (!menu || !menuToggle || !dropdown || !passportLink) return;
 
-  const eventEditorButton = document.createElement("button");
-  eventEditorButton.className = "profile-menu__item";
-  eventEditorButton.type = "button";
-  eventEditorButton.innerHTML = `
-    <span class="profile-menu__item-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="m16 3 5 5"/><path d="m10 14 8.5-8.5a2.1 2.1 0 0 1 3 3L13 17l-4 1z"/></svg></span>
-    <span>Agregar evento</span>
+  const adminModeButton = document.createElement("button");
+  adminModeButton.className = "profile-menu__item";
+  adminModeButton.type = "button";
+  adminModeButton.innerHTML = `
+    <span class="profile-menu__item-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></span>
+    <span data-admin-mode-label>Activar modo edición</span>
   `;
-  eventEditorButton.hidden = true;
+  adminModeButton.hidden = true;
 
   const logoutButton = document.createElement("button");
   logoutButton.className = "profile-menu__item";
@@ -40,7 +43,7 @@
   editNameButton.textContent = "Editar nombre";
   greeting.append(greetingText, editNameButton);
   dropdown.prepend(greeting);
-  dropdown.append(eventEditorButton, logoutButton);
+  dropdown.append(adminModeButton, logoutButton);
 
   const dialog = document.createElement("dialog");
   dialog.className = "profile-dialog";
@@ -119,8 +122,26 @@
     Array.isArray(data.admins) &&
     data.admins.every((email) => typeof email === "string")
   );
-  const updateEventEditorButton = () => {
-    eventEditorButton.hidden = !currentProfile || !adminEmails.has(normalizeEmail(currentProfile.email));
+  const getAdminSessionToken = () => {
+    try {
+      if (!currentProfile || sessionStorage.getItem("cumulo-admin-email") !== normalizeEmail(currentProfile.email)) return "";
+      return sessionStorage.getItem("cumulo-admin-token") || "";
+    } catch (error) {
+      return "";
+    }
+  };
+  const isEditingMode = () => Boolean(window.CumuloAdmin && window.CumuloAdmin.enabled);
+  const updateAdminControls = () => {
+    const isAdmin = Boolean(currentProfile && adminEmails.has(normalizeEmail(currentProfile.email)));
+    adminModeButton.hidden = !isAdmin;
+    [createEventButton, createActivityButton, createProductButton].forEach((button) => {
+      if (!button) return;
+      const hidden = !isAdmin || !isEditingMode();
+      button.hidden = hidden;
+      if (button.parentElement) button.parentElement.hidden = hidden;
+    });
+    const label = adminModeButton.querySelector("[data-admin-mode-label]");
+    if (label) label.textContent = isEditingMode() ? "Desactivar modo edición" : "Activar modo edición";
   };
   const updateHeaderTrigger = () => {
     const label = menuToggle.querySelector("[data-profile-label]");
@@ -147,13 +168,13 @@
     storageReadError = "No se pudo recuperar el perfil guardado en este navegador.";
   }
   updateHeaderTrigger();
-  updateEventEditorButton();
+  updateAdminControls();
 
   const loadAdminEmails = async () => {
     try {
-      const data = await fetchJSON(CONFIG.data.admins, isAdminData);
+      const data = await window.Cumulo.fetchSheet("admins", isAdminData);
       adminEmails = new Set(data.admins.map(normalizeEmail).filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)));
-      updateEventEditorButton();
+      updateAdminControls();
     } catch (error) {
       console.error("No se pudo cargar la lista de administradores; el enlace de edición queda oculto.", error);
     }
@@ -295,6 +316,7 @@
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify({
           action: "addEvent",
+          token: getAdminSessionToken(),
           nombre: values.nombre,
           fecha: values.fecha,
           categorias: values.categorias,
@@ -321,7 +343,7 @@
   };
 
   const openEventDialog = () => {
-    if (!currentProfile || !adminEmails.has(normalizeEmail(currentProfile.email))) return;
+    if (!currentProfile || !adminEmails.has(normalizeEmail(currentProfile.email)) || !isEditingMode() || !getAdminSessionToken()) return;
     setDropdownOpen(false);
     eventForm.reset();
     populateEventCategories();
@@ -334,6 +356,45 @@
     if (!eventDialog.open) eventDialog.showModal();
     const dateInput = eventForm.querySelector('[name="fecha"]');
     if (dateInput) dateInput.focus();
+  };
+
+  const renderAdminCodeForm = (email, statusMessage = "") => {
+    dialogTitle.textContent = "Activar modo edición";
+    dialogBody.innerHTML = `
+      <p class="profile-dialog__intro">Escribe el código de seis dígitos enviado a ${escapeHTML(email)}. El código vence en 10 minutos.</p>
+      <form class="profile-form" data-admin-code-form data-admin-email="${escapeHTML(email)}">
+        <label class="profile-form__field">Código de verificación
+          <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+        </label>
+        <p class="profile-dialog__status" id="profileActionStatus" data-type="error" role="status" hidden></p>
+        <button class="btn btn--primary btn--block" type="submit">Verificar y activar</button>
+        <button class="profile-form__back" type="button" data-admin-action="resend-code">Enviar otro código</button>
+      </form>
+    `;
+    dialogBody.querySelector('[name="code"]').focus();
+    if (statusMessage) setStatus(statusMessage, "error");
+  };
+
+  const activateAdminMode = async () => {
+    if (!currentProfile || !adminEmails.has(normalizeEmail(currentProfile.email))) return;
+    const email = normalizeEmail(currentProfile.email);
+    setDropdownOpen(false);
+    const existingToken = getAdminSessionToken();
+    if (existingToken) {
+      if (!window.CumuloAdmin) throw new Error("No se pudo cargar el editor de contenido.");
+      window.CumuloAdmin.setEnabled(true);
+      updateAdminControls();
+      return;
+    }
+    renderAdminCodeForm(email);
+    if (!dialog.open) dialog.showModal();
+    setStatus("Solicitando el código de verificación…", "info");
+    try {
+      await window.Cumulo.requestAdminCode(email);
+      setStatus("Código enviado. Ingresa el código que recibiste por correo.", "success");
+    } catch (error) {
+      setStatus(error.message, "error");
+    }
   };
 
   const setStatus = (message, type) => {
@@ -406,7 +467,7 @@
   const saveSession = (profile) => {
     currentProfile = profile;
     updateHeaderTrigger();
-    updateEventEditorButton();
+    updateAdminControls();
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
       storageReadError = "";
@@ -423,12 +484,15 @@
   };
 
   const logout = () => {
+    if (window.CumuloAdmin) window.CumuloAdmin.setEnabled(false);
     currentProfile = null;
     updateHeaderTrigger();
-    updateEventEditorButton();
+    updateAdminControls();
     setDropdownOpen(false);
     try {
       localStorage.removeItem(STORAGE_KEY);
+      sessionStorage.removeItem("cumulo-admin-token");
+      sessionStorage.removeItem("cumulo-admin-email");
       storageReadError = "";
     } catch (error) {
       console.error("No se pudo borrar la sesión local.", error);
@@ -475,11 +539,19 @@
 
   dialog.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
-    const action = target && target.closest("[data-profile-action]");
-    if (!action) {
-      if (event.target === dialog) dialog.close();
+    const resendButton = target && target.closest('[data-admin-action="resend-code"]');
+    if (resendButton) {
+      const form = resendButton.closest("[data-admin-code-form]");
+      if (!form) return;
+      resendButton.disabled = true;
+      window.Cumulo.requestAdminCode(form.dataset.adminEmail)
+        .then(() => setStatus("Enviamos un nuevo código a tu correo.", "success"))
+        .catch((error) => setStatus(error.message, "error"))
+        .finally(() => { resendButton.disabled = false; });
       return;
     }
+    const action = target && target.closest("[data-profile-action]");
+    if (!action) return;
 
     switch (action.dataset.profileAction) {
       case "close":
@@ -506,7 +578,7 @@
   });
 
   eventDialog.addEventListener("close", () => {
-    if (!dropdown.hidden && eventEditorButton.isConnected && !eventEditorButton.hidden) eventEditorButton.focus();
+    if (createEventButton && !createEventButton.hidden) createEventButton.focus();
   });
 
   eventDialog.addEventListener("submit", async (event) => {
@@ -554,7 +626,29 @@
     }
   });
 
-  eventEditorButton.addEventListener("click", openEventDialog);
+  if (createEventButton) createEventButton.addEventListener("click", openEventDialog);
+  if (createActivityButton) {
+    createActivityButton.addEventListener("click", () => {
+      if (window.CumuloAdmin) window.CumuloAdmin.openCreateForm("actividades");
+    });
+  }
+  if (createProductButton) {
+    createProductButton.addEventListener("click", () => {
+      if (window.CumuloAdmin) window.CumuloAdmin.openCreateForm("astrochaza");
+    });
+  }
+  adminModeButton.addEventListener("click", () => {
+    if (isEditingMode()) {
+      if (window.CumuloAdmin) window.CumuloAdmin.setEnabled(false);
+      setDropdownOpen(false);
+      updateAdminControls();
+      return;
+    }
+    activateAdminMode().catch((error) => {
+      renderAdminCodeForm(currentProfile ? currentProfile.email : "", error.message);
+      if (!dialog.open) dialog.showModal();
+    });
+  });
   editNameButton.addEventListener("click", () => {
     if (!currentProfile) return;
     setDropdownOpen(false);
@@ -572,9 +666,37 @@
 
   dialog.addEventListener("submit", async (event) => {
     const form = event.target instanceof HTMLFormElement ? event.target : null;
-    if (!form || !form.matches("[data-profile-form]")) return;
+    if (!form) return;
     event.preventDefault();
 
+    if (form.matches("[data-admin-code-form]")) {
+      const submitButton = form.querySelector('[type="submit"]');
+      const originalLabel = submitButton.textContent;
+      submitButton.disabled = true;
+      submitButton.textContent = "Verificando…";
+      setStatus("", "error");
+      try {
+        const token = await window.Cumulo.verifyAdminCode(
+          form.dataset.adminEmail,
+          String(new FormData(form).get("code") || "").trim()
+        );
+        sessionStorage.setItem("cumulo-admin-token", token);
+        sessionStorage.setItem("cumulo-admin-email", normalizeEmail(form.dataset.adminEmail));
+        if (!window.CumuloAdmin) throw new Error("No se pudo cargar el editor de contenido.");
+        window.CumuloAdmin.setEnabled(true);
+        updateAdminControls();
+        dialog.close();
+      } catch (error) {
+        setStatus(error.message, "error");
+        if (submitButton.isConnected) {
+          submitButton.disabled = false;
+          submitButton.textContent = originalLabel;
+        }
+      }
+      return;
+    }
+
+    if (!form.matches("[data-profile-form]")) return;
     const formData = new FormData(form);
     const submitButton = form.querySelector('[type="submit"]');
     const originalLabel = submitButton.textContent;
@@ -634,4 +756,7 @@
   });
 
   dialog.addEventListener("close", () => menuToggle.focus());
+  dialog.addEventListener("cancel", (event) => {
+    if (dialogBody.querySelector("[data-admin-code-form]")) event.preventDefault();
+  });
 })();

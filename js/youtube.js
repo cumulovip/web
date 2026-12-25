@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const { CONFIG, fetchJSON, escapeHTML, renderState, observeReveals } = window.Cumulo;
+  const { CONFIG, fetchSheet, escapeHTML, renderState, observeReveals } = window.Cumulo;
 
   const FALLBACK_THUMB = "assets/img/actividades/charlas-astronomia.webp";
   const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
@@ -85,10 +85,10 @@
   };
 
   const fetchFeedItems = async (data) => {
-    const feedUrl = data.feedUrl || CONFIG.youtube.feedUrl;
+    const feedUrl = String(data.feedUrl || "").trim();
     if (!feedUrl) return [];
-    const proxy = data.feedProxyUrl !== undefined ? data.feedProxyUrl : CONFIG.youtube.feedProxyUrl;
-    const fallback = data.feedFallbackUrl !== undefined ? data.feedFallbackUrl : CONFIG.youtube.feedFallbackUrl;
+    const proxy = String(data.feedProxyUrl || "").trim();
+    const fallback = String(data.feedFallbackUrl || "").trim();
     const candidates = [feedUrl];
     if (/^https?:\/\//i.test(feedUrl)) {
       [proxy, fallback].forEach((template) => {
@@ -119,16 +119,24 @@
     const player = document.getElementById("youtubePlayer");
     const categoriesContainer = document.getElementById("youtubeCategories");
     const count = document.getElementById("youtubeCount");
-    if (!grid || !featured || !player) return;
+    const section = document.getElementById("charlas");
+    if (!grid || !featured || !player || !section) return;
 
     let videos = [];
     let categories = [];
-    let channelUrl = CONFIG.links.youtube.url;
     let activeCategory = "Conferencias";
     let selectedId = null;
-    let feedConfig = {};
+    const channelUrl = section.dataset.youtubeChannelUrl || CONFIG.links.youtube.url;
+    const feedConfig = {
+      channelId: section.dataset.youtubeChannelId || "",
+      feedUrl: section.dataset.youtubeFeedUrl || "",
+      feedProxyUrl: section.dataset.youtubeFeedProxyUrl || "",
+      feedFallbackUrl: section.dataset.youtubeFeedFallbackUrl || "",
+      maxVideos: Number(section.dataset.youtubeMaxVideos || 0)
+    };
 
     const channelButton = document.querySelector("[data-youtube-channel]");
+    if (channelButton) channelButton.href = channelUrl;
 
     const scrollPlayerIntoView = () => {
       const header = document.getElementById("siteHeader");
@@ -221,6 +229,8 @@
 
       const fragment = document.createDocumentFragment();
       filtered.forEach((video, index) => {
+        const shell = document.createElement("div");
+        shell.className = "video-card-shell";
         const card = document.createElement("button");
         card.type = "button";
         card.className = `video-card${video.id === selectedId ? " is-active" : ""}`;
@@ -242,7 +252,14 @@
           </span>
         `;
         card.addEventListener("click", () => selectVideo(video, true, true));
-        fragment.appendChild(card);
+        shell.appendChild(card);
+        window.CumuloAdmin.registerCard(shell, {
+          sheet: "youtube",
+          row: video._row || 0,
+          identity: video.id,
+          values: video
+        });
+        fragment.appendChild(shell);
       });
       grid.replaceChildren(fragment);
       observeReveals(grid);
@@ -272,7 +289,8 @@
           titulo: item.titulo || "Video de Cúmulo",
           fecha: item.fecha || "",
           categoria: resolveCategory({ tipo: item.tipo, categoria: item.categoria || defaultCategory }),
-          tipo: item.tipo || "Video"
+          tipo: item.tipo || "Video",
+          _row: 0
         };
         videos.push(video);
         byId.set(video.id, video);
@@ -293,7 +311,7 @@
         return 0;
       });
 
-      const maxVideos = Number(feedConfig.maxVideos ?? CONFIG.youtube.maxVideos ?? 0);
+      const maxVideos = Number(feedConfig.maxVideos || 0);
       if (maxVideos > 0) videos = videos.slice(0, maxVideos);
 
       rebuildCategories();
@@ -318,17 +336,14 @@
       grid.setAttribute("aria-busy", "true");
       renderState(grid, { type: "loading", message: "Cargando videos…" });
       try {
-        const data = await fetchJSON(CONFIG.data.youtube, isYouTubeData);
-        feedConfig = data;
+        const data = await fetchSheet("youtube", isYouTubeData);
         videos = data.videos.map((video) => ({
           ...video,
           categoria: resolveCategory(video)
         }));
-        channelUrl = data.canalUrl || CONFIG.links.youtube.url;
-        if (channelButton) channelButton.href = channelUrl;
         categories = [...TARGET_CATEGORIES];
         activeCategory = "Conferencias";
-        const maxVideos = Number(data.maxVideos ?? CONFIG.youtube.maxVideos ?? 0);
+        const maxVideos = Number(feedConfig.maxVideos || 0);
         if (maxVideos > 0) videos = videos.slice(0, maxVideos);
         rebuildCategories();
         renderCategories();
@@ -347,6 +362,9 @@
       }
     };
 
+    window.addEventListener("cumulo:content-updated", (event) => {
+      if (event.detail && event.detail.sheet === "youtube") load();
+    });
     load();
   };
 
