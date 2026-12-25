@@ -202,12 +202,15 @@
       if (!images.length) {
         throw new Error("No hay imágenes disponibles en assets/img/images.");
       }
+      const preferredFile = isMobileViewport()
+        ? "1.webp"
+        : "carina nebula complex roman.webp";
       const startIndex = images.findIndex((src) => {
         const file = src.split("/").pop() || "";
         try {
-          return decodeURIComponent(file).toLowerCase() === "1.webp";
+          return decodeURIComponent(file).toLowerCase() === preferredFile;
         } catch (error) {
-          return file.toLowerCase() === "1.webp";
+          return file.toLowerCase() === preferredFile;
         }
       });
       if (startIndex > 0) {

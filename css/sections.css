@@ -236,6 +236,10 @@
   margin: 0;
 }
 
+.history__text > p + p {
+  margin-top: 0.85rem;
+}
+
 .history__rest {
   margin-top: 0.85rem;
 }
@@ -265,6 +269,43 @@
 
 .history__toggle:hover {
   color: var(--indigo-light);
+}
+
+@media (min-width: 761px) {
+  .hero__intro p {
+    font-size: 1.15rem;
+  }
+
+  .hero__intro ul {
+    font-size: 1.05rem;
+  }
+
+  .history__title {
+    font-size: clamp(1.25rem, 2vw, 1.55rem);
+  }
+
+  .history__text {
+    max-width: 70%;
+    font-size: 1.1rem;
+  }
+
+  .history__toggle {
+    font-size: 1rem;
+  }
+
+  .partners-grid {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  }
+
+  .partner-card img {
+    max-width: 220px;
+    height: 104px;
+  }
+
+  .partner-card__desc {
+    font-size: 1.1rem;
+    line-height: 1.5;
+  }
 }
 
 .hero__content {
