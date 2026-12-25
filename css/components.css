@@ -362,6 +362,18 @@
   font-weight: 400;
 }
 
+.content-editor__image-upload {
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(5, 6, 15, 0.38);
+}
+
+.profile-form input[type="file"] {
+  padding: 0.45rem;
+  font-size: 0.82rem;
+}
+
 .profile-dialog--editor .profile-dialog__panel {
   max-height: min(850px, calc(100vh - 2rem));
 }

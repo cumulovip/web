@@ -248,6 +248,41 @@
     });
   };
 
+  const uploadContentImage = async ({ sheet, row, identity = "", eventId = "", file, token }) => {
+    if (!(file instanceof File)) throw new Error("Selecciona una imagen WebP.");
+    if (!/\.webp$/i.test(file.name) || file.type !== "image/webp") {
+      throw new Error("La imagen debe ser un archivo WebP.");
+    }
+    if (!file.size || file.size > 10 * 1024 * 1024) {
+      throw new Error("La imagen debe pesar menos de 10 MB.");
+    }
+    const imageBase64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = String(reader.result || "");
+        const separator = result.indexOf(",");
+        if (separator < 0) {
+          reject(new Error("No se pudo leer el archivo de imagen."));
+          return;
+        }
+        resolve(result.slice(separator + 1));
+      };
+      reader.onerror = () => reject(new Error("No se pudo leer el archivo de imagen."));
+      reader.readAsDataURL(file);
+    });
+    return postAppsScript({
+      action: "uploadContentImage",
+      sheet,
+      row,
+      identity,
+      eventId,
+      mimeType: file.type,
+      imageBase64,
+      token,
+      operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
+    });
+  };
+
   const categoryKey = (value) => String(value || "")
     .trim()
     .toLowerCase()
@@ -655,6 +690,7 @@
     verifyAdminCode,
     updateContent,
     createContent,
+    uploadContentImage,
     escapeHTML,
     advanceImageVariant,
     whatsappUrl,

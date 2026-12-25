@@ -192,10 +192,10 @@
         </div>
         <div class="cv-filters" id="cvFilters" data-reveal>
           <div class="cv-filters__group">
-            <select class="select" id="cvCity" aria-label="Ciudad" disabled></select>
-          </div>
-          <div class="cv-filters__group">
-            <select class="select" id="cvYear" aria-label="Año" disabled></select>
+            <select class="select" id="cvType" aria-label="Tipo de evento">
+              <option value="externos" selected>Eventos externos</option>
+              <option value="semillero">Actividades del semillero</option>
+            </select>
           </div>
           <div class="cv-filters__group">
             <select class="select" id="cvCategory" aria-label="Categoría" disabled>
@@ -210,10 +210,10 @@
             </select>
           </div>
           <div class="cv-filters__group">
-            <select class="select" id="cvType" aria-label="Tipo de evento">
-              <option value="externos" selected>Eventos externos</option>
-              <option value="semillero">Actividades del semillero</option>
-            </select>
+            <select class="select" id="cvCity" aria-label="Ciudad" disabled></select>
+          </div>
+          <div class="cv-filters__group">
+            <select class="select" id="cvYear" aria-label="Año" disabled></select>
           </div>
           <div class="cv-filters__summary">
             <p class="filters__count cv-filters__count" id="cvCount" aria-live="polite"></p>

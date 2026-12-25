@@ -60,6 +60,18 @@
     if (description.textContent) body.appendChild(description);
     link.append(media, body);
     card.appendChild(link);
+    if (event.eventId) {
+      window.CumuloAdmin.registerCard(card, {
+        sheet: "eventosProximos",
+        identity: event.eventId,
+        eventId: event.eventId,
+        values: {
+          eventId: event.eventId,
+          title: event.title,
+          posterUrl: event.posterUrl
+        }
+      });
+    }
     return card;
   };
 
@@ -108,6 +120,10 @@
       grid.setAttribute("aria-busy", "false");
     }
   };
+
+  window.addEventListener("cumulo:content-updated", (event) => {
+    if (event.detail && event.detail.sheet === "eventosProximos") load();
+  });
 
   load();
 })();

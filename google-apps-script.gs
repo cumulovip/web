@@ -2,7 +2,15 @@ const SHEET_NAME = "perfiles";
 const PROFILE_HEADERS = ["nombre", "correo"];
 const EVENT_SHEET_NAME = "eventos";
 const EVENT_HEADERS = ["nombre", "fecha", "lugar", "descripcion", "categorias", "imagen", "fotos", "carpetaDrive"];
+const UPCOMING_EVENT_SHEET_NAME = "eventosProximos";
+const UPCOMING_EVENT_HEADERS = ["idEvento", "titulo", "fecha", "imagen"];
 const GOOGLE_CALENDAR_ID = "f4e0d91fbde37ba431e1047bd5c11622d14f30bf63445a940e85b68e19a44e4c@group.calendar.google.com";
+const DRIVE_IMAGE_FOLDERS = {
+  eventosproximos: "1ax6xarVC9Idry1KmhEOBxK1sDcgXnars",
+  actividades: "1tSS_jnYAZf8_ElgcQlmdWvP5FPYhClbv",
+  astrochaza: "1s4dK7RD_hjwAS6otnvXgfTrTigjFh9Xg",
+  eventos: "1g7Y8Q_l5djyPIgRQI2XYQZwdekjR6RhT"
+};
 const CONTENT_SHEETS = {
   actividades: "actividades",
   youtube: "youtube",
@@ -408,6 +416,11 @@ function doPost(e) {
       storeOperationStatus_(payload.operationId, result);
       return jsonOutput_(result);
     }
+    if (action === "uploadcontentimage") {
+      const result = uploadContentImage_(payload);
+      storeOperationStatus_(payload.operationId, result);
+      return jsonOutput_(result);
+    }
     if (action === "updatecontent") {
       const result = updateContent_(payload);
       storeOperationStatus_(payload.operationId, result);
@@ -799,6 +812,370 @@ function createContent_(payload) {
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
+}
+
+function uploadContentImage_(payload) {
+  requireAdminSession_(payload.token);
+  const sheetName = normalizeKey_(payload.sheet);
+  if (!Object.prototype.hasOwnProperty.call(DRIVE_IMAGE_FOLDERS, sheetName)) {
+    throw new Error("No se permite subir imágenes a esa sección.");
+  }
+  if (String(payload.mimeType || "") !== "image/webp") {
+    throw new Error("La imagen debe ser un archivo WebP.");
+  }
+  const encoded = String(payload.imageBase64 || "");
+  if (!encoded || encoded.length > 14 * 1024 * 1024) {
+    throw new Error("La imagen está vacía o supera el límite de 10 MB.");
+  }
+  const bytes = Utilities.base64Decode(encoded);
+  if (bytes.length < 12 || bytes.length > 10 * 1024 * 1024) {
+    throw new Error("La imagen está vacía o supera el límite de 10 MB.");
+  }
+  const header = bytes.slice(0, 4).concat(bytes.slice(8, 12))
+    .map((byte) => String.fromCharCode((byte + 256) % 256))
+    .join("");
+  if (header !== "RIFFWEBP") throw new Error("El archivo seleccionado no contiene una imagen WebP válida.");
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const target = getDriveImageUploadTarget_(sheetName, payload);
+    const folder = DriveApp.getFolderById(DRIVE_IMAGE_FOLDERS[sheetName]);
+    const blob = Utilities.newBlob(bytes, "image/webp", target.fileName);
+    const file = folder.createFile(blob);
+    try {
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      const imageUrl = `https://drive.google.com/uc?export=view&id=${encodeURIComponent(file.getId())}`;
+      writeDriveImageUrl_(target, imageUrl);
+      return { ok: true, imageUrl, fileName: target.fileName };
+    } catch (error) {
+      file.setTrashed(true);
+      throw error;
+    }
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+}
+
+function getDriveImageUploadTarget_(sheetName, payload) {
+  if (sheetName === "eventosproximos") {
+    const eventId = String(payload.eventId || "").trim();
+    if (!eventId) throw new Error("Falta el identificador del evento de Calendar.");
+    const calendar = CalendarApp.getCalendarById(GOOGLE_CALENDAR_ID);
+    if (!calendar) throw new Error("No se pudo acceder al calendario de Cúmulo Bogotá.");
+    const event = calendar.getEventById(eventId);
+    if (!event || event.getEndTime().getTime() < Date.now()) {
+      throw new Error("El evento ya no existe o no es un próximo evento.");
+    }
+    const layout = getUpcomingEventPosterSheet_();
+    const idColumn = layout.columns.idevento;
+    const lastRow = layout.sheet.getLastRow();
+    const rows = lastRow >= 2
+      ? layout.sheet.getRange(2, 1, lastRow - 1, layout.headers.length).getDisplayValues()
+      : [];
+    const existingIndex = rows.findIndex((row) => cellText_(row, idColumn) === eventId);
+    const rowNumber = existingIndex >= 0 ? existingIndex + 2 : Math.max(lastRow + 1, 2);
+    return {
+      sheetName,
+      sheet: layout.sheet,
+      headers: layout.headers,
+      columns: layout.columns,
+      rowNumber,
+      eventId,
+      title: String(event.getTitle() || "").trim(),
+      date: Utilities.formatDate(event.getStartTime(), Session.getScriptTimeZone(), "yyyy-MM-dd"),
+      fileName: driveImageFileName_(sheetName, event.getTitle(), Utilities.formatDate(event.getStartTime(), Session.getScriptTimeZone(), "yyyy-MM-dd"))
+    };
+  }
+
+  if (sheetName === "eventos") {
+    const layout = getEventLayout_(getEventSheet_());
+    const rowNumber = Number(payload.row);
+    if (!Number.isInteger(rowNumber) || rowNumber < layout.firstDataRow || rowNumber > layout.sheet.getLastRow()) {
+      throw new Error("La fila del evento no es válida.");
+    }
+    if (layout.columns.imagen < 0) {
+      layout.columns.imagen = layout.lastColumn;
+      layout.sheet.getRange(layout.headerRow, layout.lastColumn + 1).setNumberFormat("@").setValue("imagen");
+    }
+    const values = layout.sheet.getRange(rowNumber, 1, 1, layout.sheet.getLastColumn()).getDisplayValues()[0];
+    const title = cellText_(values, layout.columns.nombre);
+    const date = cellText_(values, layout.columns.fecha);
+    if (!title || !date) throw new Error("El evento no tiene título o fecha para nombrar la imagen.");
+    if (payload.identity && normalizeKey_(payload.identity) !== normalizeKey_(title)) {
+      throw new Error("El evento cambió; recarga la página antes de subir la imagen.");
+    }
+    return {
+      sheetName,
+      sheet: layout.sheet,
+      rowNumber,
+      imageColumn: layout.columns.imagen,
+      title,
+      date,
+      fileName: driveImageFileName_(sheetName, title, date)
+    };
+  }
+
+  if (sheetName === "actividades" || sheetName === "astrochaza") {
+    const table = getContentTable_(sheetName);
+    const rowNumber = Number(payload.row);
+    const row = table.rows.find((item) => item._row === rowNumber);
+    if (!Number.isInteger(rowNumber) || rowNumber < 2 || !row) {
+      throw new Error("La ficha ya no existe en la hoja.");
+    }
+    const title = String(sheetName === "actividades" ? row.titulo || "" : row.nombre || "").trim();
+    if (!title) throw new Error("La ficha no tiene título para nombrar la imagen.");
+    if (payload.identity && String(payload.identity) !== String(rowNumber)) {
+      throw new Error("La ficha cambió; recarga la página antes de subir la imagen.");
+    }
+    let imageColumn = table.headers.indexOf("imagen");
+    if (imageColumn < 0) {
+      imageColumn = table.headers.length;
+      table.sheet.getRange(1, imageColumn + 1).setNumberFormat("@").setValue("imagen");
+    }
+    return {
+      sheetName,
+      sheet: table.sheet,
+      rowNumber,
+      imageColumn,
+      title,
+      fileName: driveImageFileName_(sheetName, title, "")
+    };
+  }
+  throw new Error("No se permite subir imágenes a esa sección.");
+}
+
+function writeDriveImageUrl_(target, imageUrl) {
+  if (target.sheetName === "eventosproximos") {
+    const row = new Array(target.headers.length).fill("");
+    row[target.columns.idevento] = target.eventId;
+    row[target.columns.titulo] = target.title;
+    row[target.columns.fecha] = target.date;
+    row[target.columns.imagen] = imageUrl;
+    const range = target.sheet.getRange(target.rowNumber, 1, 1, row.length);
+    range.setNumberFormat("@");
+    range.setValues([row]);
+    return;
+  }
+  const cell = target.sheet.getRange(target.rowNumber, target.imageColumn + 1);
+  cell.setNumberFormat("@");
+  cell.setValue(imageUrl);
+}
+
+function driveImageFileName_(sheetName, title, date) {
+  const slug = normalizeKey_(title)
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "imagen";
+  if (sheetName === "actividades" || sheetName === "astrochaza") return `${slug}.webp`;
+  return `${formatImageDate_(date)}_${slug}.webp`;
+}
+
+function formatImageDate_(value) {
+  const text = String(value || "").trim();
+  let match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) {
+    const yearFirst = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(text);
+    if (yearFirst) {
+      match = [text, yearFirst[1], String(yearFirst[2]).padStart(2, "0"), String(yearFirst[3]).padStart(2, "0")];
+    }
+  }
+  if (!match) {
+    const dayFirst = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(text);
+    if (dayFirst) {
+      match = [text, dayFirst[3], String(dayFirst[2]).padStart(2, "0"), String(dayFirst[1]).padStart(2, "0")];
+    }
+  }
+  if (!match) {
+    const spanishDate = /^(\d{1,2})\s+de\s+([a-záéíóúü]+)\s+de\s+(\d{4})$/i.exec(text);
+    if (spanishDate) {
+      const month = EVENT_MONTHS.indexOf(normalizeKey_(spanishDate[2]));
+      if (month >= 0) match = [text, spanishDate[3], String(month + 1).padStart(2, "0"), String(spanishDate[1]).padStart(2, "0")];
+    }
+  }
+  if (!match) throw new Error("La fecha del evento no permite crear el nombre de la imagen.");
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = new Date(year, month - 1, day);
+  if (parsed.getFullYear() !== year || parsed.getMonth() !== month - 1 || parsed.getDate() !== day) {
+    throw new Error("La fecha del evento no es válida para el nombre de la imagen.");
+  }
+  return `${match[1]}-${match[2]}-${match[3]}`;
+}
+
+function migrarImagenesDriveExistentes() {
+  const results = {
+    eventos: migrateEventDriveImages_(),
+    actividades: migrateContentDriveImages_("actividades"),
+    astrochaza: migrateContentDriveImages_("astrochaza")
+  };
+  Logger.log(JSON.stringify(results));
+  return { ok: true, results };
+}
+
+function migrateEventDriveImages_() {
+  const layout = getEventLayout_(getEventSheet_());
+  if (layout.columns.imagen < 0) {
+    layout.columns.imagen = layout.lastColumn;
+    layout.sheet.getRange(layout.headerRow, layout.lastColumn + 1).setNumberFormat("@").setValue("imagen");
+  }
+  const lastRow = layout.sheet.getLastRow();
+  const folder = DriveApp.getFolderById(DRIVE_IMAGE_FOLDERS.eventos);
+  const report = { renamed: 0, linked: 0, copied: 0, missing: [], errors: [] };
+  if (lastRow < layout.firstDataRow) return report;
+  const rows = layout.sheet.getRange(
+    layout.firstDataRow,
+    1,
+    lastRow - layout.firstDataRow + 1,
+    layout.sheet.getLastColumn()
+  ).getDisplayValues();
+  const plans = rows.map((values, index) => {
+    const title = cellText_(values, layout.columns.nombre);
+    const date = cellText_(values, layout.columns.fecha);
+    if (!title || !date) return null;
+    const imageValue = cellText_(values, layout.columns.imagen);
+    return {
+      rowNumber: layout.firstDataRow + index,
+      title,
+      date,
+      imageValue
+    };
+  }).filter(Boolean);
+  const usedFileIds = {};
+  const fileCache = {};
+  plans.forEach((plan) => {
+    try {
+      plan.targetName = driveImageFileName_("eventos", plan.title, plan.date);
+      const cacheKey = plan.imageValue || plan.targetName;
+      if (!Object.prototype.hasOwnProperty.call(fileCache, cacheKey)) {
+        fileCache[cacheKey] = findDriveImageForMigration_(folder, plan.imageValue, plan.targetName);
+      }
+      const sourceFile = fileCache[cacheKey];
+      if (!sourceFile) {
+        report.missing.push({ row: plan.rowNumber, title: plan.title, image: plan.imageValue });
+        return;
+      }
+      if (sourceFile.getMimeType() !== "image/webp") {
+        throw new Error(`El archivo ${sourceFile.getName()} no es WebP.`);
+      }
+      let file = sourceFile;
+      if (usedFileIds[file.getId()]) {
+        file = file.makeCopy(plan.targetName, folder);
+        report.copied += 1;
+      } else {
+        usedFileIds[file.getId()] = true;
+        if (file.getName() !== plan.targetName) {
+          file.setName(plan.targetName);
+          report.renamed += 1;
+        }
+      }
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      const imageUrl = driveImageUrl_(file);
+      const cell = layout.sheet.getRange(plan.rowNumber, layout.columns.imagen + 1);
+      cell.setNumberFormat("@");
+      cell.setValue(imageUrl);
+      report.linked += 1;
+    } catch (error) {
+      report.errors.push({ row: plan.rowNumber, title: plan.title, error: error.message || String(error) });
+    }
+  });
+  return report;
+}
+
+function migrateContentDriveImages_(sheetName) {
+  const table = getContentTable_(sheetName);
+  const folder = DriveApp.getFolderById(DRIVE_IMAGE_FOLDERS[sheetName]);
+  const report = { renamed: 0, linked: 0, missing: [], errors: [] };
+  const titleField = sheetName === "actividades" ? "titulo" : "nombre";
+  let imageColumn = table.headers.indexOf("imagen");
+  if (imageColumn < 0) {
+    imageColumn = table.headers.length;
+    table.sheet.getRange(1, imageColumn + 1).setNumberFormat("@").setValue("imagen");
+  }
+  table.rows.forEach((row) => {
+    const title = String(row[titleField] || "").trim();
+    if (!title) return;
+    const imageValue = String(row.imagen || "").trim();
+    const sourceName = imageFilenameFromValue_(imageValue);
+    const targetName = /\.webp$/i.test(sourceName)
+      ? sourceName
+      : driveImageFileName_(sheetName, title, "");
+    try {
+      const file = findDriveImageForMigration_(folder, imageValue, targetName);
+      if (!file) {
+        report.missing.push({ row: row._row, title, image: imageValue });
+        return;
+      }
+      if (file.getMimeType() !== "image/webp") {
+        throw new Error(`El archivo ${file.getName()} no es WebP.`);
+      }
+      if (file.getName() !== targetName) {
+        file.setName(targetName);
+        report.renamed += 1;
+      }
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      const cell = table.sheet.getRange(row._row, imageColumn + 1);
+      cell.setNumberFormat("@");
+      cell.setValue(driveImageUrl_(file));
+      report.linked += 1;
+    } catch (error) {
+      report.errors.push({ row: row._row, title, error: error.message || String(error) });
+    }
+  });
+  return report;
+}
+
+function findDriveImageForMigration_(folder, imageValue, targetName) {
+  const fileId = driveImageIdFromUrl_(imageValue);
+  let sourceFile = null;
+  if (fileId) {
+    sourceFile = DriveApp.getFileById(fileId);
+    const parents = sourceFile.getParents();
+    let belongsToFolder = false;
+    while (parents.hasNext()) {
+      if (parents.next().getId() === folder.getId()) belongsToFolder = true;
+    }
+    if (!belongsToFolder) throw new Error(`El archivo ${sourceFile.getName()} no está en la carpeta asignada.`);
+  } else {
+    const sourceName = imageFilenameFromValue_(imageValue);
+    if (sourceName) sourceFile = findUniqueDriveFile_(folder, sourceName);
+  }
+  const targetFile = findUniqueDriveFile_(folder, targetName);
+  return targetFile || sourceFile;
+}
+
+function findUniqueDriveFile_(folder, name) {
+  if (!name) return null;
+  const files = folder.getFilesByName(name);
+  let found = null;
+  while (files.hasNext()) {
+    const file = files.next();
+    if (file.isTrashed()) continue;
+    if (found) throw new Error(`Hay más de un archivo llamado ${name} en la carpeta.`);
+    found = file;
+  }
+  return found;
+}
+
+function imageFilenameFromValue_(value) {
+  const clean = String(value || "").split(/[?#]/)[0].replace(/\\/g, "/");
+  const filename = clean.slice(clean.lastIndexOf("/") + 1);
+  if (!filename) return "";
+  try {
+    return decodeURIComponent(filename);
+  } catch (error) {
+    throw new Error("El enlace de imagen contiene un nombre de archivo no válido.");
+  }
+}
+
+function driveImageIdFromUrl_(value) {
+  const text = String(value || "");
+  const match = /[?&]id=([\w-]+)/.exec(text) || /\/d\/([\w-]+)/.exec(text);
+  return match ? match[1] : "";
+}
+
+function driveImageUrl_(file) {
+  return `https://drive.google.com/uc?export=view&id=${encodeURIComponent(file.getId())}`;
 }
 
 function storeOperationStatus_(operationId, result) {
@@ -1601,6 +1978,7 @@ function getUpcomingCalendarEvents_() {
   const now = new Date();
   const through = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
   const events = calendar.getEvents(now, through);
+  const savedPosters = getUpcomingEventPosterMap_();
   return events.map((event) => {
     const rawDescription = String(event.getDescription() || "");
     const urls = rawDescription.match(/https?:\/\/[^\s<>"']+/gi) || [];
@@ -1616,11 +1994,11 @@ function getUpcomingCalendarEvents_() {
       }
       return "";
     };
-    const posterUrl = findLabeledUrl(/(?:afiche|poster|flyer|imagen)\s*[:\-]?/i) ||
+    const calendarPosterUrl = findLabeledUrl(/(?:afiche|poster|flyer|imagen)\s*[:\-]?/i) ||
       urls.map(cleanUrl).find((url) => /\.(?:png|jpe?g|gif|webp)(?:[?#]|$)/i.test(url)) ||
       "";
     const registrationUrl = findLabeledUrl(/(?:inscripci[oó]n|inscr[ií]bete|registro|reg[ií]strate)\s*[:\-]?/i) ||
-      urls.map(cleanUrl).find((url) => url !== posterUrl) ||
+      urls.map(cleanUrl).find((url) => url !== calendarPosterUrl) ||
       "";
     const description = rawDescription
       .replace(/https?:\/\/[^\s<>"']+/gi, "")
@@ -1630,11 +2008,13 @@ function getUpcomingCalendarEvents_() {
       .trim();
 
     return {
+      eventId: event.getId(),
       title: String(event.getTitle() || "").trim(),
       startTime: event.getStartTime().toISOString(),
+      eventDate: Utilities.formatDate(event.getStartTime(), Session.getScriptTimeZone(), "yyyy-MM-dd"),
       allDay: event.isAllDayEvent(),
       description,
-      posterUrl: /^https?:\/\//i.test(posterUrl) ? posterUrl : "",
+      posterUrl: savedPosters[event.getId()] || (/^https?:\/\//i.test(calendarPosterUrl) ? calendarPosterUrl : ""),
       registrationUrl: /^https?:\/\//i.test(registrationUrl) ? registrationUrl : ""
     };
   }).filter((event) => event.title).sort((a, b) => a.startTime.localeCompare(b.startTime));
@@ -1644,6 +2024,52 @@ function authorizeCalendarAccess() {
   const calendar = CalendarApp.getCalendarById(GOOGLE_CALENDAR_ID);
   if (!calendar) throw new Error("No se pudo acceder al calendario público de Cúmulo Bogotá.");
   Logger.log(`Acceso autorizado al calendario: ${calendar.getName()}`);
+}
+
+function authorizeDriveAccess() {
+  const folderNames = Object.keys(DRIVE_IMAGE_FOLDERS).map((sheetName) => {
+    const folder = DriveApp.getFolderById(DRIVE_IMAGE_FOLDERS[sheetName]);
+    return folder.getName();
+  });
+  Logger.log(`Acceso autorizado a carpetas de imágenes: ${folderNames.join(", ")}`);
+  return folderNames;
+}
+
+function getUpcomingEventPosterSheet_() {
+  const spreadsheet = getSpreadsheet_();
+  let sheet = spreadsheet.getSheetByName(UPCOMING_EVENT_SHEET_NAME);
+  if (!sheet) sheet = spreadsheet.insertSheet(UPCOMING_EVENT_SHEET_NAME);
+  let headers = sheet.getLastColumn()
+    ? sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(normalizeHeader_)
+    : [];
+  if (headers.length === 1 && !headers[0]) headers = [];
+  UPCOMING_EVENT_HEADERS.forEach((header) => {
+    const key = normalizeHeader_(header);
+    if (headers.indexOf(key) >= 0) return;
+    headers.push(key);
+    sheet.getRange(1, headers.length).setNumberFormat("@").setValue(header);
+  });
+  return {
+    sheet,
+    headers,
+    columns: Object.fromEntries(headers.map((header, index) => [header, index]))
+  };
+}
+
+function getUpcomingEventPosterMap_() {
+  const layout = getUpcomingEventPosterSheet_();
+  const lastRow = layout.sheet.getLastRow();
+  if (lastRow < 2) return {};
+  const rows = layout.sheet.getRange(2, 1, lastRow - 1, layout.headers.length).getDisplayValues();
+  const idColumn = layout.columns.idevento;
+  const imageColumn = layout.columns.imagen;
+  const posterMap = {};
+  rows.forEach((row) => {
+    const eventId = cellText_(row, idColumn);
+    const imageUrl = cellText_(row, imageColumn);
+    if (eventId && imageUrl) posterMap[eventId] = imageUrl;
+  });
+  return posterMap;
 }
 
 function getEventsFromLayout_(layout) {

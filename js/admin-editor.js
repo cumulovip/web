@@ -29,8 +29,10 @@
       { name: "categorias", label: "Categorías (separadas por coma)", type: "textarea", required: true },
       { name: "lugar", label: "Lugar", required: true },
       { name: "descripcion", label: "Descripción", type: "textarea" }
-    ]
+    ],
+    eventosProximos: []
   };
+  const imageUploadSheets = new Set(["actividades", "astrochaza", "eventos", "eventosProximos"]);
 
   const getFieldValue = (record, field) => {
     if (field.name === "fecha" && record.fechaTexto !== undefined) {
@@ -64,6 +66,41 @@
     const type = field.type || "text";
     const min = field.min === undefined ? "" : ` min="${field.min}"`;
     return `<label class="profile-form__field">${escapeHTML(field.label)}<input name="${field.name}" type="${type}" value="${escapeHTML(value)}"${min}${required}></label>`;
+  };
+
+  const renderImageUpload = (record) => {
+    if (!imageUploadSheets.has(record.sheet)) return "";
+    const values = record.values || {};
+    const defaultImages = {
+      actividades: "assets/img/actividades/charlas-astronomia.webp",
+      astrochaza: "assets/img/astrochaza/astronauta-3d-normal.webp",
+      eventos: "assets/img/eventos/charla.webp",
+      eventosProximos: "assets/img/eventos/charla.webp"
+    };
+    const imageUrl = values.imagen || values.posterUrl || defaultImages[record.sheet];
+    const imageAlt = values.nombre || values.titulo || values.title || "la ficha";
+    return `<div class="content-editor__thumbnail content-editor__image-upload">
+      <span>Imagen WebP</span>
+      <img data-content-editor-image src="${escapeHTML(imageUrl)}" alt="Imagen de ${escapeHTML(imageAlt)}">
+      <label class="profile-form__field">Subir o cambiar imagen
+        <input name="contentImage" type="file" accept="image/webp,.webp">
+      </label>
+      <small>WebP hasta 10 MB. El nombre se asigna automáticamente; el archivo se guarda en Drive y el enlace se actualiza en la hoja.</small>
+    </div>`;
+  };
+
+  const bindImagePreview = () => {
+    const imageInput = form.querySelector('[name="contentImage"]');
+    const imagePreview = form.querySelector("[data-content-editor-image]");
+    if (!imageInput || !imagePreview) return;
+    imageInput.addEventListener("change", () => {
+      const file = imageInput.files && imageInput.files[0];
+      if (imagePreview.dataset.objectUrl) URL.revokeObjectURL(imagePreview.dataset.objectUrl);
+      delete imagePreview.dataset.objectUrl;
+      if (!file) return;
+      imagePreview.dataset.objectUrl = URL.createObjectURL(file);
+      imagePreview.src = imagePreview.dataset.objectUrl;
+    });
   };
 
   const dialog = document.createElement("dialog");
@@ -149,7 +186,11 @@
 
   const openEditor = (record) => {
     activeRecord = record;
-    title.textContent = record.sheet === "youtube" ? "Editar grabación" : "Editar ficha";
+    title.textContent = record.sheet === "youtube"
+      ? "Editar grabación"
+      : record.sheet === "eventosProximos"
+        ? "Cambiar afiche del próximo evento"
+        : "Editar ficha";
     note.hidden = true;
     const thumbnail = record.sheet === "youtube"
       ? `<div class="content-editor__thumbnail">
@@ -158,7 +199,7 @@
           <small>Enlace público directo a una imagen JPG o PNG (máximo 2 MB).</small>
         </div>`
       : "";
-    editorFields.innerHTML = thumbnail + record.fields.map((field) => renderField(record.values, field)).join("");
+    editorFields.innerHTML = thumbnail + renderImageUpload(record) + record.fields.map((field) => renderField(record.values, field)).join("");
     const thumbnailInput = form.querySelector('[name="miniatura"]');
     const thumbnailPreview = form.querySelector("[data-content-editor-thumbnail]");
     if (thumbnailInput && thumbnailPreview) {
@@ -167,6 +208,7 @@
         thumbnailPreview.src = nextThumbnail || (record.values.id ? `https://i.ytimg.com/vi/${encodeURIComponent(record.values.id)}/hqdefault.jpg` : "");
       });
     }
+    bindImagePreview();
     submitButton.textContent = "Guardar cambios";
     setStatus("");
     if (!dialog.open) dialog.showModal();
@@ -183,9 +225,10 @@
       fields: fieldsBySheet[sheet]
     };
     title.textContent = sheet === "actividades" ? "Agregar nuevo servicio" : "Agregar nuevo producto";
-    note.textContent = "Se asignará una imagen inicial; puedes cambiarla luego directamente en la hoja de Google Sheets.";
+    note.textContent = "Puedes seleccionar una imagen WebP; se subirá a la carpeta de Drive y quedará vinculada en la hoja.";
     note.hidden = false;
-    editorFields.innerHTML = activeRecord.fields.map((field) => renderField(activeRecord.values, field)).join("");
+    editorFields.innerHTML = renderImageUpload(activeRecord) + activeRecord.fields.map((field) => renderField(activeRecord.values, field)).join("");
+    bindImagePreview();
     submitButton.textContent = "Crear ficha";
     setStatus("");
     if (!dialog.open) dialog.showModal();
@@ -212,6 +255,7 @@
     const updates = {};
     const fields = fieldsBySheet[activeRecord.sheet] || [];
     new FormData(form).forEach((value, key) => {
+      if (key === "contentImage") return;
       const nextValue = key === "precio" ? Number(value) : String(value).trim();
       const field = fields.find((item) => item.name === key);
       const currentValue = activeRecord.create || !field
@@ -219,17 +263,31 @@
         : getFieldValue(activeRecord.values, field);
       if (activeRecord.create || String(nextValue) !== String(currentValue)) updates[key] = nextValue;
     });
-    if (!activeRecord.create && !Object.keys(updates).length) {
+    const imageInput = form.querySelector('[name="contentImage"]');
+    const imageFile = imageInput && imageInput.files ? imageInput.files[0] : null;
+    if (!activeRecord.create && !Object.keys(updates).length && !imageFile) {
       submitButton.disabled = false;
       submitButton.textContent = originalLabel;
       setStatus("No hay cambios para guardar.", "success");
       return;
     }
+    let changesSaved = false;
     try {
       const token = sessionStorage.getItem("cumulo-admin-token") || "";
-      const result = activeRecord.create
-        ? await createContent({ sheet: activeRecord.sheet, values: updates, token })
-        : await updateContent({
+      if (activeRecord.create) {
+        const result = await createContent({ sheet: activeRecord.sheet, values: updates, token });
+        if (!result || result.ok !== true || !result.row) {
+          throw new Error("Apps Script no confirmó la creación de la ficha.");
+        }
+        activeRecord = {
+          ...activeRecord,
+          create: false,
+          row: result.row,
+          values: { ...activeRecord.values, ...updates }
+        };
+        changesSaved = true;
+      } else if (Object.keys(updates).length) {
+        const result = await updateContent({
           sheet: activeRecord.sheet,
           row: activeRecord.row,
           identity: activeRecord.identity,
@@ -239,7 +297,24 @@
             : undefined,
           token
         });
-      if (!result || result.ok !== true) throw new Error("Apps Script no confirmó los cambios.");
+        if (!result || result.ok !== true) throw new Error("Apps Script no confirmó los cambios.");
+        activeRecord.values = { ...activeRecord.values, ...updates };
+        if (activeRecord.sheet === "eventos" && updates.nombre) {
+          activeRecord.identity = updates.nombre;
+        }
+        changesSaved = true;
+      }
+      if (imageFile) {
+        await window.Cumulo.uploadContentImage({
+          sheet: activeRecord.sheet,
+          row: activeRecord.row,
+          identity: activeRecord.identity,
+          eventId: activeRecord.eventId || activeRecord.values.eventId || "",
+          file: imageFile,
+          token
+        });
+        changesSaved = true;
+      }
       dialog.close();
       if (activeRecord.sheet === "eventos") {
         window.dispatchEvent(new CustomEvent("cumulo:events-updated"));
@@ -248,16 +323,30 @@
         detail: { sheet: activeRecord.sheet }
       }));
     } catch (error) {
-      setStatus(error.message || "No se pudieron guardar los cambios.", "error");
+      if (changesSaved) {
+        if (activeRecord.sheet === "eventos") {
+          window.dispatchEvent(new CustomEvent("cumulo:events-updated"));
+        }
+        window.dispatchEvent(new CustomEvent("cumulo:content-updated", {
+          detail: { sheet: activeRecord.sheet }
+        }));
+        setStatus(`Los demás cambios se guardaron, pero no se completó la imagen: ${error.message || "error desconocido"}`, "error");
+      } else {
+        setStatus(error.message || "No se pudieron guardar los cambios.", "error");
+      }
     } finally {
       if (submitButton.isConnected) {
         submitButton.disabled = false;
-        submitButton.textContent = originalLabel;
+        submitButton.textContent = activeRecord
+          ? (activeRecord.create ? originalLabel : "Guardar cambios")
+          : originalLabel;
       }
     }
   });
 
   dialog.addEventListener("close", () => {
+    const imagePreview = form.querySelector("[data-content-editor-image]");
+    if (imagePreview && imagePreview.dataset.objectUrl) URL.revokeObjectURL(imagePreview.dataset.objectUrl);
     activeRecord = null;
   });
 

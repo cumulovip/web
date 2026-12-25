@@ -359,8 +359,11 @@
 
 .hero__actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
   gap: 0.8rem;
+  width: 100%;
 }
 
 .hero__actions .btn {
@@ -807,7 +810,7 @@
 
 .cv-filters {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: 0.6rem 0.75rem;
   margin-bottom: 0.9rem;
@@ -2461,12 +2464,18 @@ body.view-inicio .footer-partners {
 
 @media (max-width: 520px) {
   .hero__actions {
-    flex-direction: column;
+    flex-direction: row;
     width: 100%;
+    gap: 0.35rem;
   }
 
   .hero__actions .btn {
-    width: 100%;
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    padding: 0.65rem 0.35rem;
+    font-size: clamp(0.75rem, 4vw, 0.9rem);
+    white-space: nowrap;
   }
 
   .video-grid:not(.is-list-view) {
