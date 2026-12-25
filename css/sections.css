@@ -1216,7 +1216,7 @@ body.admin-editing .youtube-note {
 }
 
 .youtube-note a {
-  color: var(--brand);
+  color: #fff;
   font-weight: 700;
   text-decoration: none;
   transition: filter var(--transition);

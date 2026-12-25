@@ -14,6 +14,7 @@
     ],
     youtube: [
       { name: "titulo", label: "Título", required: true },
+      { name: "descripcion", label: "Descripción del video", type: "textarea" },
       { name: "fecha", label: "Fecha", required: true },
       { name: "categoria", label: "Categoría", type: "select", options: ["Conferencias", "Astrolecturas", "Divulgación"], required: true },
       { name: "tipo", label: "Formato", type: "select", options: ["Video", "Short"], required: true }
@@ -195,9 +196,21 @@
     submitButton.textContent = "Guardando…";
     setStatus("");
     const updates = {};
+    const fields = fieldsBySheet[activeRecord.sheet] || [];
     new FormData(form).forEach((value, key) => {
-      updates[key] = key === "precio" ? Number(value) : String(value).trim();
+      const nextValue = key === "precio" ? Number(value) : String(value).trim();
+      const field = fields.find((item) => item.name === key);
+      const currentValue = activeRecord.create || !field
+        ? ""
+        : getFieldValue(activeRecord.values, field);
+      if (activeRecord.create || String(nextValue) !== String(currentValue)) updates[key] = nextValue;
     });
+    if (!activeRecord.create && !Object.keys(updates).length) {
+      submitButton.disabled = false;
+      submitButton.textContent = originalLabel;
+      setStatus("No hay cambios para guardar.", "success");
+      return;
+    }
     try {
       const token = sessionStorage.getItem("cumulo-admin-token") || "";
       const result = activeRecord.create

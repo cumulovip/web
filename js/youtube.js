@@ -253,6 +253,12 @@
         `;
         card.addEventListener("click", () => selectVideo(video, true, true));
         shell.appendChild(card);
+        window.CumuloAdmin.registerCard(shell, {
+          sheet: "youtube",
+          row: video._row,
+          identity: video.id,
+          values: video
+        });
         fragment.appendChild(shell);
       });
       grid.replaceChildren(fragment);

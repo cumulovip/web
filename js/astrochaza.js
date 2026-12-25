@@ -5,6 +5,7 @@
 
   const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
   const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.7 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2"/><path d="M6.6 6.6A17.5 17.5 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M2 2l20 20"/></svg>';
+  const pendingProductVisibility = new Set();
 
   const isProductVisible = (product) => !product || product.visible !== false;
   const isEditingMode = () => Boolean(window.CumuloAdmin && window.CumuloAdmin.enabled);
@@ -37,7 +38,9 @@
     const card = document.createElement("article");
     const isVisible = isProductVisible(product);
     const editing = isEditingMode();
+    const visibilityPending = pendingProductVisibility.has(String(product.id));
     card.className = `product-card${isVisible ? "" : " product-card--hidden"}`;
+    card.dataset.productId = String(product.id);
     card.dataset.reveal = "";
     card.style.transitionDelay = `${Math.min(index, 5) * 60}ms`;
     const price = formatPrice(product.precio, "COP");
@@ -56,7 +59,7 @@
         <p class="product-card__price">${escapeHTML(price)}</p>
         <p class="product-card__desc">${escapeHTML(product.descripcion)}</p>
       </div>
-      ${editing ? `<button class="product-card__visibility" type="button" data-toggle-product-visibility="${escapeHTML(product.id)}" aria-label="${visibilityLabel} ${escapeHTML(product.nombre)}" title="${visibilityLabel} producto">${isVisible ? ICON_EYE_OFF : ICON_EYE}</button>` : ""}
+      ${editing ? `<button class="product-card__visibility" type="button" data-toggle-product-visibility="${escapeHTML(product.id)}" aria-label="${visibilityLabel} ${escapeHTML(product.nombre)}" title="${visibilityLabel} producto" ${visibilityPending ? 'disabled aria-busy="true"' : ""}>${isVisible ? ICON_EYE_OFF : ICON_EYE}</button>` : ""}
     `;
     window.CumuloAdmin.registerCard(card, {
       sheet: "astrochaza",
@@ -118,6 +121,20 @@
       sortedProducts.forEach((product, index) => fragment.appendChild(createProductCard(product, index)));
       grid.replaceChildren(fragment);
       observeReveals(grid);
+    };
+
+    const updateProductCard = (product) => {
+      const currentCard = Array.from(grid.querySelectorAll(".product-card"))
+        .find((card) => card.dataset.productId === String(product.id));
+      if (!currentCard) {
+        renderProducts();
+        return;
+      }
+      const index = Array.prototype.indexOf.call(grid.children, currentCard);
+      const replacement = createProductCard(product, index);
+      replacement.removeAttribute("data-reveal");
+      replacement.style.transitionDelay = "";
+      currentCard.replaceWith(replacement);
     };
 
     const setCartOpen = (open) => {
@@ -212,14 +229,16 @@
     };
     const toggleProductVisibility = async (id) => {
       const product = getProduct(id);
-      if (!product || !isEditingMode()) return;
+      const key = String(id);
+      if (!product || !isEditingMode() || pendingProductVisibility.has(key)) return;
+      const previousVisible = isProductVisible(product);
       const nextVisible = !isProductVisible(product);
-      const button = Array.from(grid.querySelectorAll("[data-toggle-product-visibility]"))
-        .find((item) => item.dataset.toggleProductVisibility == id) || null;
-      if (button) {
-        button.disabled = true;
-        button.setAttribute("aria-busy", "true");
-      }
+      const previousQuantity = cart.get(id);
+      pendingProductVisibility.add(key);
+      product.visible = nextVisible;
+      if (!nextVisible) cart.delete(id);
+      updateProductCard(product);
+      renderCart();
       setAdminStatus("Actualizando visibilidad…", "info");
       try {
         const token = sessionStorage.getItem("cumulo-admin-token") || "";
@@ -233,20 +252,24 @@
         if (!result || result.ok !== true) {
           throw new Error(result && result.error ? result.error : "Apps Script no confirmó los cambios.");
         }
-        product.visible = nextVisible;
-        if (!nextVisible) cart.delete(id);
-        renderProducts();
-        renderCart();
         setAdminStatus(
           nextVisible ? "El producto vuelve a ser visible para los visitantes." : "El producto quedó oculto para los visitantes.",
           "success"
         );
       } catch (error) {
-        if (button && button.isConnected) {
+        product.visible = previousVisible;
+        if (previousQuantity !== undefined) cart.set(id, previousQuantity);
+        updateProductCard(product);
+        renderCart();
+        setAdminStatus(error && error.message ? error.message : "No se pudo actualizar la visibilidad del producto.", "error");
+      } finally {
+        pendingProductVisibility.delete(key);
+        const button = Array.from(grid.querySelectorAll("[data-toggle-product-visibility]"))
+          .find((item) => item.dataset.toggleProductVisibility === key) || null;
+        if (button) {
           button.disabled = false;
           button.removeAttribute("aria-busy");
         }
-        setAdminStatus(error && error.message ? error.message : "No se pudo actualizar la visibilidad del producto.", "error");
       }
     };
 

@@ -9,7 +9,7 @@ const CONTENT_SHEETS = {
   admins: "admins"
 };
 const YOUTUBE_SHEET_NAME = "youtube";
-const YOUTUBE_HEADERS = ["id", "titulo", "fecha", "categoria", "tipo", "miniatura"];
+const YOUTUBE_HEADERS = ["id", "titulo", "descripcion", "fecha", "categoria", "tipo", "miniatura"];
 const YOUTUBE_CATEGORIES = ["Conferencias", "Astrolecturas", "Divulgación"];
 const YOUTUBE_PLAYLISTS = [
   { categoria: "Conferencias", id: "PLZjIIckpV_cr1EC7rW2wH-6rA80LyMjA9" },
@@ -266,10 +266,64 @@ function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu("Cúmulo")
     .addItem("Sincronizar videos de YouTube", "sincronizarYouTube")
+    .addItem("Configurar actualización desde la hoja", "configurarActualizacionYouTube")
     .addSeparator()
     .addItem("Activar actualización automática de YouTube", "programarSincronizacionYouTube")
     .addItem("Desactivar actualización automática de YouTube", "detenerSincronizacionYouTube")
     .addToUi();
+}
+
+function configurarActualizacionYouTube() {
+  const spreadsheet = getSpreadsheet_();
+  getYouTubeLayout_(getYouTubeSheet_());
+  authorizeYouTubeApi_();
+  ScriptApp.getProjectTriggers().forEach((trigger) => {
+    if (trigger.getHandlerFunction() === "actualizarYouTubeAlEditar") ScriptApp.deleteTrigger(trigger);
+  });
+  ScriptApp.newTrigger("actualizarYouTubeAlEditar").forSpreadsheet(spreadsheet).onEdit().create();
+  spreadsheet.toast("Los cambios en título y descripción se enviarán a YouTube.", "Cúmulo", 8);
+}
+
+function actualizarYouTubeAlEditar(event) {
+  if (!event || !event.range) return;
+  const sheet = event.range.getSheet();
+  if (sheet.getName() !== YOUTUBE_SHEET_NAME) return;
+  const layout = getYouTubeLayout_(sheet);
+  const firstColumn = event.range.getColumn();
+  const lastColumn = firstColumn + event.range.getNumColumns() - 1;
+  const titleColumn = layout.headers.indexOf("titulo") + 1;
+  const descriptionColumn = layout.headers.indexOf("descripcion") + 1;
+  const titleChanged = titleColumn >= firstColumn && titleColumn <= lastColumn;
+  const descriptionChanged = descriptionColumn >= firstColumn && descriptionColumn <= lastColumn;
+  if (!titleChanged && !descriptionChanged) return;
+
+  const firstRow = Math.max(event.range.getRow(), 2);
+  const lastRow = event.range.getRow() + event.range.getNumRows() - 1;
+  let updated = 0;
+  const failures = [];
+  for (let rowNumber = firstRow; rowNumber <= lastRow; rowNumber += 1) {
+    const rowValues = sheet.getRange(rowNumber, 1, 1, layout.headers.length).getDisplayValues()[0];
+    const row = {};
+    layout.headers.forEach((header, index) => {
+      if (header) row[header] = String(rowValues[index] == null ? "" : rowValues[index]).trim();
+    });
+    if (!/^[\w-]{11}$/.test(row.id || "")) continue;
+    const changes = {};
+    if (titleChanged) changes.titulo = row.titulo;
+    if (descriptionChanged) changes.descripcion = row.descripcion || "";
+    try {
+      updateYouTubeVideoMetadata_(row.id, changes);
+      updated += 1;
+    } catch (error) {
+      failures.push(`${row.id}: ${error.message || error}`);
+      console.error(`No se pudo actualizar el video ${row.id} en YouTube:`, error);
+    }
+  }
+  if (failures.length) {
+    sheet.getParent().toast(`No se actualizaron ${failures.length} video(s) en YouTube. Revisa el registro de ejecuciones.`, "Error de sincronización", 10);
+  } else if (updated) {
+    sheet.getParent().toast(`${updated} video(s) actualizado(s) en YouTube.`, "Cúmulo", 5);
+  }
 }
 
 function programarSincronizacionYouTube() {
@@ -478,6 +532,7 @@ function getContentSheetData_(sheetName) {
       .map((row) => ({
         id: String(row.id),
         titulo: String(row.titulo),
+        descripcion: String(row.descripcion || ""),
         fecha: String(row.fecha || ""),
         categoria: String(row.categoria || "Divulgación"),
         tipo: String(row.tipo || "Video"),
@@ -506,11 +561,18 @@ function getContentSheetData_(sheetName) {
 function getContentTable_(sheetName) {
   const actualName = CONTENT_SHEETS[sheetName];
   if (!actualName) throw new Error("La hoja solicitada no es una hoja de contenido permitida.");
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(actualName);
+  const sheet = sheetName === "youtube"
+    ? getYouTubeSheet_()
+    : SpreadsheetApp.getActiveSpreadsheet().getSheetByName(actualName);
   if (!sheet) throw new Error(`No existe la pestaña "${actualName}".`);
-  const lastColumn = sheet.getLastColumn();
+  if (sheetName !== "youtube" && sheet.getLastColumn() < 1) {
+    throw new Error(`La pestaña "${actualName}" no tiene encabezados.`);
+  }
+  const headers = sheetName === "youtube"
+    ? getYouTubeLayout_(sheet).headers
+    : sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(normalizeHeader_);
+  const lastColumn = headers.length;
   if (lastColumn < 1) throw new Error(`La pestaña "${actualName}" no tiene encabezados.`);
-  const headers = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0].map(normalizeHeader_);
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return { sheet, headers, rows: [], firstDataRow: 2 };
   const values = sheet.getRange(2, 1, lastRow - 1, lastColumn).getDisplayValues();
@@ -607,7 +669,7 @@ function updateContent_(payload) {
   }
   const editableFields = {
     actividades: { titulo: "titulo", descripcion: "descripcion", duracion: "duracion" },
-    youtube: { titulo: "titulo", fecha: "fecha", categoria: "categoria", tipo: "tipo" },
+    youtube: { titulo: "titulo", descripcion: "descripcion", fecha: "fecha", categoria: "categoria", tipo: "tipo" },
     astrochaza: { nombre: "nombre", precio: "precio", descripcion: "descripcion", visible: "visible" },
     eventos: { nombre: "nombre", fecha: "fecha", categorias: "categoria", lugar: "lugar", descripcion: "descripcion" }
   };
@@ -626,13 +688,14 @@ function updateContent_(payload) {
     let columns;
     let lastRow;
     let columnsLength = 0;
+    let table = null;
     if (sheetName === "eventos") {
       const layout = getEventLayout_(getEventSheet_());
       sheet = layout.sheet;
       columns = layout.columns;
       lastRow = sheet.getLastRow();
     } else {
-      const table = getContentTable_(sheetName);
+      table = getContentTable_(sheetName);
       sheet = table.sheet;
       columns = Object.fromEntries(table.headers.map((header, index) => [header, index]));
       columnsLength = table.headers.length;
@@ -644,13 +707,28 @@ function updateContent_(payload) {
       columns.visible = columnsLength;
       columnsLength += 1;
     }
+    const normalizedUpdates = {};
     requestedFields.forEach((field) => {
       const column = columns[fields[field]];
       if (column === undefined || column < 0) throw new Error(`Falta la columna ${fields[field]} en la hoja ${sheetName}.`);
-      const value = validateContentField_(sheetName, field, updates[field]);
-      const cell = sheet.getRange(rowNumber, column + 1);
-      if (typeof value === "string") cell.setNumberFormat("@");
-      cell.setValue(value);
+      normalizedUpdates[field] = validateContentField_(sheetName, field, updates[field]);
+    });
+    if (sheetName === "youtube" && requestedFields.some((field) => field === "titulo" || field === "descripcion")) {
+      const current = sheet.getRange(rowNumber, 1, 1, table.headers.length).getDisplayValues()[0];
+      const currentRow = {};
+      table.headers.forEach((header, index) => {
+        if (header) currentRow[header] = String(current[index] == null ? "" : current[index]).trim();
+      });
+      if (!/^[\w-]{11}$/.test(currentRow.id || "")) throw new Error("La grabación no tiene un identificador de YouTube válido.");
+      const metadataUpdates = {};
+      if (Object.prototype.hasOwnProperty.call(normalizedUpdates, "titulo")) metadataUpdates.titulo = normalizedUpdates.titulo;
+      if (Object.prototype.hasOwnProperty.call(normalizedUpdates, "descripcion")) metadataUpdates.descripcion = normalizedUpdates.descripcion;
+      updateYouTubeVideoMetadata_(currentRow.id, metadataUpdates);
+    }
+    requestedFields.forEach((field) => {
+      const cell = sheet.getRange(rowNumber, columns[fields[field]] + 1);
+      if (typeof normalizedUpdates[field] === "string") cell.setNumberFormat("@");
+      cell.setValue(normalizedUpdates[field]);
     });
   } finally {
     if (lock.hasLock()) lock.releaseLock();
@@ -743,6 +821,12 @@ function validateContentField_(sheetName, field, value) {
     fecha: 80, tipo: 30, nombre: 180, lugar: 200
   };
   const text = String(value == null ? "" : value).trim();
+  if (sheetName === "youtube" && field === "titulo" && text.length > 100) {
+    throw new Error("El título de YouTube no puede superar los 100 caracteres.");
+  }
+  if (sheetName === "youtube" && field === "descripcion" && text.length > 5000) {
+    throw new Error("La descripción de YouTube no puede superar los 5000 caracteres.");
+  }
   const label = field === "idealPara" ? "Ideal para" : field;
   const requiredTextFields = ["titulo", "nombre", "fecha", "categoria", "tipo", "lugar"];
   if ((sheetName === "actividades" || sheetName === "astrochaza") && field === "descripcion") {
@@ -751,7 +835,7 @@ function validateContentField_(sheetName, field, value) {
   if (!text && requiredTextFields.indexOf(field) >= 0) {
     throw new Error(`El campo ${label} es obligatorio.`);
   }
-  const maxLength = limits[field] || 2000;
+  const maxLength = sheetName === "youtube" && field === "descripcion" ? 5000 : (limits[field] || 2000);
   if (text.length > maxLength) throw new Error(`El campo ${label} supera el máximo de ${maxLength} caracteres.`);
   if (sheetName === "youtube" && field === "categoria" && ["Conferencias", "Astrolecturas", "Divulgación"].indexOf(text) < 0) {
     throw new Error("La categoría de grabación no es válida.");
@@ -778,7 +862,7 @@ function parseVisibleValue_(value) {
 function appendVideoFromFeed_(rawId, updates) {
   const id = String(rawId || "").trim();
   if (!/^[\w-]{11}$/.test(id)) throw new Error("La grabación no tiene un identificador de YouTube válido.");
-  const allowed = ["titulo", "fecha", "categoria", "tipo"];
+  const allowed = ["titulo", "descripcion", "fecha", "categoria", "tipo"];
   if (Object.keys(updates).some((field) => allowed.indexOf(field) < 0)) throw new Error("Se intentó editar un campo no permitido.");
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -789,6 +873,7 @@ function appendVideoFromFeed_(rawId, updates) {
     const normalized = {
       id,
       titulo: validateContentField_("youtube", "titulo", values.titulo),
+      descripcion: validateContentField_("youtube", "descripcion", values.descripcion || ""),
       fecha: String(values.fecha || "").trim(),
       categoria: validateContentField_("youtube", "categoria", values.categoria),
       tipo: validateContentField_("youtube", "tipo", values.tipo)
@@ -832,17 +917,22 @@ function sincronizarYouTube() {
 
     const channelItems = fetchYouTubeChannelItems_();
     if (!channelItems.length) throw new Error("No se pudieron obtener los videos del canal de YouTube.");
+    const youtubeSnippets = fetchYouTubeVideoSnippets_(channelItems.map((item) => item.id));
     const merged = {};
 
     channelItems.forEach((item) => {
       const id = item.id;
       if (!id || !/^[\w-]{11}$/.test(id) || merged[id]) return;
       const existing = existingById[id] || {};
+      const snippet = youtubeSnippets[id] || {};
       const existingDate = String(existing.fecha || "").trim();
       const fecha = item.fecha || YOUTUBE_KNOWN_DATES[id] || (/^\d{4}-\d{2}-\d{2}$/.test(existingDate) ? existingDate : "");
       merged[id] = {
         id,
-        titulo: String(item.titulo || existing.titulo || "Video de Cúmulo").trim(),
+        titulo: String(snippet.title || item.titulo || existing.titulo || "Video de Cúmulo").trim(),
+        descripcion: Object.prototype.hasOwnProperty.call(snippet, "description")
+          ? String(snippet.description || "")
+          : String(existing.descripcion || ""),
         fecha,
         categoria: resolveYouTubeCategory_(existing.categoria, item),
         tipo: item.tipo || existing.tipo || "Video",
@@ -907,6 +997,74 @@ function getYouTubeLayout_(sheet) {
     }
   });
   return { sheet, headers };
+}
+
+function updateYouTubeVideoMetadata_(rawId, updates) {
+  const id = String(rawId || "").trim();
+  if (!/^[\w-]{11}$/.test(id)) throw new Error("La grabación no tiene un identificador de YouTube válido.");
+  const current = fetchYouTubeVideoSnippets_([id])[id];
+  if (!current) throw new Error(`No se encontró el video ${id} en el canal de YouTube.`);
+
+  const snippet = {
+    title: Object.prototype.hasOwnProperty.call(updates, "titulo") ? updates.titulo : current.title,
+    description: Object.prototype.hasOwnProperty.call(updates, "descripcion") ? updates.descripcion : current.description || "",
+    categoryId: current.categoryId
+  };
+  ["tags", "defaultLanguage", "defaultAudioLanguage"].forEach((field) => {
+    if (current[field] !== undefined) snippet[field] = current[field];
+  });
+  const response = UrlFetchApp.fetch("https://youtube.googleapis.com/youtube/v3/videos?part=snippet", {
+    method: "put",
+    contentType: "application/json",
+    muteHttpExceptions: true,
+    headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` },
+    payload: JSON.stringify({ id, snippet })
+  });
+  const result = parseYouTubeApiResponse_(response, "No se pudo guardar el título o la descripción en YouTube.");
+  if (!result.id) throw new Error("YouTube no confirmó la actualización del video.");
+  return result;
+}
+
+function authorizeYouTubeApi_() {
+  const url = `https://youtube.googleapis.com/youtube/v3/channels?part=id&id=${encodeURIComponent(YOUTUBE_CHANNEL_ID)}`;
+  const response = UrlFetchApp.fetch(url, {
+    muteHttpExceptions: true,
+    headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` }
+  });
+  parseYouTubeApiResponse_(response, "No se pudo autorizar el acceso a YouTube.");
+}
+
+function fetchYouTubeVideoSnippets_(rawIds) {
+  const ids = Array.from(new Set(rawIds.map((id) => String(id || "").trim()).filter((id) => /^[\w-]{11}$/.test(id))));
+  const snippets = {};
+  for (let start = 0; start < ids.length; start += 50) {
+    const batch = ids.slice(start, start + 50);
+    const url = `https://youtube.googleapis.com/youtube/v3/videos?part=snippet&id=${encodeURIComponent(batch.join(","))}`;
+    const response = UrlFetchApp.fetch(url, {
+      muteHttpExceptions: true,
+      headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` }
+    });
+    const result = parseYouTubeApiResponse_(response, "No se pudieron leer los datos de los videos en YouTube.");
+    (result.items || []).forEach((item) => {
+      if (item.id && item.snippet) snippets[item.id] = item.snippet;
+    });
+  }
+  return snippets;
+}
+
+function parseYouTubeApiResponse_(response, fallbackMessage) {
+  const status = response.getResponseCode();
+  let body = {};
+  try {
+    body = JSON.parse(response.getContentText() || "{}");
+  } catch (error) {
+    throw new Error(`${fallbackMessage} Respuesta no válida de la API de YouTube (HTTP ${status}).`);
+  }
+  if (status < 200 || status >= 300) {
+    const detail = body.error && body.error.message;
+    throw new Error(detail ? `${fallbackMessage} ${detail}` : `${fallbackMessage} HTTP ${status}.`);
+  }
+  return body;
 }
 
 function youtubeThumbnailUrl_(id) {
