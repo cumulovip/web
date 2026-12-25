@@ -10,6 +10,13 @@
   padding-top: calc(var(--header-h) + clamp(4rem, 6vw, 5rem));
 }
 
+#portafolio,
+#hoja-de-vida,
+#charlas,
+#astrochaza {
+  padding-bottom: 1.25rem;
+}
+
 .view.is-view-dragging {
   transition: none !important;
   will-change: transform, opacity;
@@ -52,6 +59,10 @@
   }
 
   body {
+    touch-action: pan-y pinch-zoom;
+  }
+
+  .view {
     touch-action: pan-y pinch-zoom;
   }
 
@@ -834,7 +845,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: center;
   gap: 0.6rem 0.75rem;
-  margin-bottom: 1.2rem;
+  margin-bottom: 0.9rem;
   padding: 0;
   border: 0;
   background: transparent;
@@ -869,10 +880,22 @@
   accent-color: var(--yellow);
 }
 
-.cv-filters__count {
+.cv-filters__summary {
   grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cv-filters__count {
   margin: 0;
-  text-align: center;
+  text-align: left;
+}
+
+.cv-filters__summary .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 #hoja-de-vida .section-head {

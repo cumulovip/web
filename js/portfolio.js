@@ -237,6 +237,7 @@
     const categorySelect = document.getElementById("cvCategory");
     const typeSelect = document.getElementById("cvType");
     const count = document.getElementById("cvCount");
+    const clearButton = document.getElementById("cvClearFilters");
     const filters = { city: "", year: "", category: "", type: "externos" };
     let events = [];
 
@@ -245,17 +246,65 @@
       { value: "externos", label: "Eventos externos" },
       { value: "semillero", label: "Actividades del semillero" }
     ];
+    const filterSelects = [citySelect, yearSelect, categorySelect, typeSelect].filter(Boolean);
+    const supportsSelectOpen = window.CSS && CSS.supports("selector(select:open)");
 
-    const populateOptions = (select, placeholderLabel, options) => {
+    const setExpandedOptionCounts = (select, expanded) => {
       if (!select) return;
+      select.dataset.optionsExpanded = String(expanded);
+      Array.from(select.options).forEach((option) => {
+        const label = expanded ? option.dataset.expandedLabel : option.dataset.displayLabel;
+        if (label !== undefined && option.textContent !== label) option.textContent = label;
+      });
+    };
+    const syncExpandedOptionCounts = (select) => {
+      if (!supportsSelectOpen) return;
+      window.requestAnimationFrame(() => {
+        setExpandedOptionCounts(select, select.matches(":open"));
+      });
+    };
+    filterSelects.forEach((select) => {
+      select.addEventListener("pointerdown", () => setExpandedOptionCounts(select, true));
+      select.addEventListener("pointerup", () => syncExpandedOptionCounts(select));
+      select.addEventListener("click", () => syncExpandedOptionCounts(select));
+      select.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          setExpandedOptionCounts(select, false);
+        } else if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) {
+          setExpandedOptionCounts(select, true);
+          syncExpandedOptionCounts(select);
+        }
+      });
+      select.addEventListener("blur", () => setExpandedOptionCounts(select, false));
+    });
+    document.addEventListener("pointerdown", (event) => {
+      filterSelects.forEach((select) => {
+        if (!select.contains(event.target)) setExpandedOptionCounts(select, false);
+      });
+    }, true);
+
+    const populateOptions = (select, placeholderLabel, options, selectedValue, placeholderCount) => {
+      if (!select) return;
+      const createOption = (value, displayLabel, expandedLabel) => (
+        `<option value="${escapeHTML(value)}" data-display-label="${escapeHTML(displayLabel)}" data-expanded-label="${escapeHTML(expandedLabel)}">${escapeHTML(displayLabel)}</option>`
+      );
       const placeholder = placeholderLabel
-        ? `<option value="">${escapeHTML(placeholderLabel)}</option>`
+        ? createOption(
+          "",
+          selectedValue ? `${placeholderLabel} (${placeholderCount})` : placeholderLabel,
+          `${placeholderLabel} (${placeholderCount})`
+        )
         : "";
       const rendered = options.map((option) => (
-        `<option value="${escapeHTML(option.value)}">${escapeHTML(`${option.label} (${option.count})`)}</option>`
+        createOption(
+          option.value,
+          option.value === selectedValue ? option.label : `${option.label} (${option.count})`,
+          `${option.label} (${option.count})`
+        )
       )).join("");
       select.innerHTML = `${placeholder}${rendered}`;
       select.disabled = !options.length;
+      if (select.dataset.optionsExpanded === "true") setExpandedOptionCounts(select, true);
     };
     const matchesCategoryValue = (event, category) => {
       if (!category) return true;
@@ -278,46 +327,76 @@
     const matchesType = (event, type) => (
       type === "semillero" ? hasSemilleroMarker(event) : !hasSemilleroMarker(event)
     );
+    const matchesOtherFilters = (event, excludedFilter) => (
+      (excludedFilter === "type" || matchesType(event, filters.type)) &&
+      (excludedFilter === "city" || matchesRegion(filters.city, event)) &&
+      (excludedFilter === "year" || !filters.year || getEventYear(event) === filters.year) &&
+      (excludedFilter === "category" || matchesCategory(event))
+    );
     const syncFilterOptions = () => {
-      const typeOptions = TYPE_OPTIONS.map((option) => ({
-        ...option,
-        count: events.filter((event) => matchesType(event, option.value)).length
-      })).filter((option) => option.count > 0);
-      if (!typeOptions.some((option) => option.value === filters.type)) {
-        filters.type = typeOptions.length ? typeOptions[0].value : "externos";
+      const availableTypes = TYPE_OPTIONS.filter((option) => (
+        events.some((event) => matchesType(event, option.value))
+      ));
+      if (!availableTypes.some((option) => option.value === filters.type)) {
+        filters.type = availableTypes.length ? availableTypes[0].value : "externos";
       }
 
-      const typedEvents = events.filter((event) => matchesType(event, filters.type));
+      const typeOptions = TYPE_OPTIONS.map((option) => ({
+        ...option,
+        count: events.filter((event) => (
+          matchesOtherFilters(event, "type") && matchesType(event, option.value)
+        )).length
+      }));
       const cityOptions = CV_REGIONS.map((region) => ({
         ...region,
-        count: typedEvents.filter((event) => getRegion(event) === region.value).length
-      })).filter((option) => option.count > 0);
+        count: events.filter((event) => (
+          matchesOtherFilters(event, "city") && getRegion(event) === region.value
+        )).length
+      }));
 
-      const yearCounts = new Map();
-      typedEvents.forEach((event) => {
-        const year = getEventYear(event);
-        if (!year) return;
-        yearCounts.set(year, (yearCounts.get(year) || 0) + 1);
-      });
-      const yearOptions = Array.from(yearCounts.entries())
-        .sort((a, b) => Number(b[0]) - Number(a[0]))
-        .map(([year, count]) => ({ value: year, label: year, count }));
+      const years = new Set(events.map(getEventYear).filter(Boolean));
+      const yearOptions = Array.from(years)
+        .sort((a, b) => Number(b) - Number(a))
+        .map((year) => ({
+          value: year,
+          label: year,
+          count: events.filter((event) => (
+            matchesOtherFilters(event, "year") && getEventYear(event) === year
+          )).length
+        }));
 
       const categories = filters.type === "semillero" ? CV_SEMILLERO_CATEGORIES : CV_EXTERNAL_CATEGORIES;
+      if (!categories.some((category) => category.value === filters.category)) filters.category = "";
       const categoryOptions = categories.map((category) => ({
         value: category.value,
         label: category.label,
-        count: typedEvents.filter((event) => matchesCategoryValue(event, category)).length
-      })).filter((option) => option.count > 0);
+        count: events.filter((event) => (
+          matchesOtherFilters(event, "category") && matchesCategoryValue(event, category)
+        )).length
+      }));
 
-      if (!cityOptions.some((option) => option.value === filters.city)) filters.city = "";
-      if (!yearOptions.some((option) => option.value === filters.year)) filters.year = "";
-      if (!categoryOptions.some((option) => option.value === filters.category)) filters.category = "";
-
-      populateOptions(typeSelect, null, typeOptions);
-      populateOptions(citySelect, `Todas las ciudades (${typedEvents.length})`, cityOptions);
-      populateOptions(yearSelect, `Todos los años (${typedEvents.length})`, yearOptions);
-      populateOptions(categorySelect, `Todas las categorías (${typedEvents.length})`, categoryOptions);
+      populateOptions(typeSelect, null, typeOptions, filters.type);
+      populateOptions(
+        citySelect,
+        "Todas las ciudades",
+        cityOptions,
+        filters.city,
+        events.filter((event) => matchesOtherFilters(event, "city")).length
+      );
+      populateOptions(
+        yearSelect,
+        "Todos los años",
+        yearOptions,
+        filters.year,
+        events.filter((event) => matchesOtherFilters(event, "year")).length
+      );
+      populateOptions(
+        categorySelect,
+        "Todas las categorías",
+        categoryOptions,
+        filters.category,
+        events.filter((event) => matchesOtherFilters(event, "category")).length
+      );
       syncControls();
     };
     const syncControls = () => {
@@ -325,9 +404,13 @@
       if (yearSelect) yearSelect.value = filters.year;
       if (categorySelect) categorySelect.value = filters.category;
       if (typeSelect) typeSelect.value = filters.type;
+      if (clearButton) {
+        clearButton.disabled = !filters.city && !filters.year && !filters.category && filters.type === "externos";
+      }
     };
 
     const renderEvents = () => {
+      syncFilterOptions();
       const filtered = events.filter((event) => {
         const semilleroMatch = matchesType(event, filters.type);
         const cityMatch = matchesRegion(filters.city, event);
@@ -373,7 +456,15 @@
     if (typeSelect) {
       typeSelect.addEventListener("change", () => {
         filters.type = typeSelect.value === "semillero" ? "semillero" : "externos";
-        syncFilterOptions();
+        renderEvents();
+      });
+    }
+    if (clearButton) {
+      clearButton.addEventListener("click", () => {
+        filters.city = "";
+        filters.year = "";
+        filters.category = "";
+        filters.type = "externos";
         renderEvents();
       });
     }
@@ -387,8 +478,7 @@
         });
         events = eventsData.eventos.slice().sort(compareEventsNewestFirst);
         const lead = document.getElementById("cvLead");
-        if (lead) lead.textContent = `Hasta el día de hoy hemos realizado más de ${events.length} actividades.`;
-        syncFilterOptions();
+        if (lead) lead.textContent = `Hasta el día de hoy hemos realizado más de ${events.length} actividades por todo Colombia.`;
         renderEvents();
         grid.setAttribute("aria-busy", "false");
       } catch (error) {

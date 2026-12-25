@@ -529,6 +529,7 @@
     const showView = (id, { updateHash = false, scroll = true, direction = "" } = {}) => {
       const target = views.find((view) => view.id === id) || defaultView;
       if (!target) return;
+      const previousScrollY = window.scrollY;
       currentId = target.id;
       if (target.id === "inicio") requestMobileFullscreen();
       views.forEach((view) => {
@@ -578,6 +579,9 @@
       }
       closeMenu();
       if (scroll) window.scrollTo({ top: 0, behavior: "auto" });
+      else if (window.scrollY !== previousScrollY) {
+        window.scrollTo({ top: previousScrollY, behavior: "auto" });
+      }
       observeReveals(target);
     };
 
@@ -667,17 +671,13 @@
       }
       return null;
     };
-    const activateNavLinkAtPoint = (x, y, { force = false } = {}) => {
+    const getNavViewIdAtPoint = (x, y) => {
       const link = getNavLinkAtPoint(x, y);
       if (!link) return null;
       const href = link.getAttribute("href") || "";
       if (!href.startsWith("#")) return null;
       const id = href.slice(1);
-      if (!views.some((view) => view.id === id)) return null;
-      if (force || id !== currentId) {
-        showView(id, { updateHash: false, scroll: true });
-      }
-      return id;
+      return views.some((view) => view.id === id) ? id : null;
     };
 
     document.addEventListener("pointerdown", (event) => {
@@ -689,7 +689,6 @@
       if (navLink) {
         if (event.cancelable) event.preventDefault();
         tabScrub = { pointerId: event.pointerId, startId: currentId };
-        activateNavLinkAtPoint(event.clientX, event.clientY, { force: true });
         return;
       }
       if ((header && header.classList.contains("is-open")) || shouldIgnoreSwipe(event.target)) {
@@ -709,7 +708,6 @@
     document.addEventListener("pointermove", (event) => {
       if (tabScrub && event.pointerId === tabScrub.pointerId) {
         if (event.cancelable) event.preventDefault();
-        activateNavLinkAtPoint(event.clientX, event.clientY);
         return;
       }
       if (!swipe || event.pointerId !== swipe.pointerId) return;
@@ -756,7 +754,7 @@
         clearViewDrag(state.view, false);
         showView(views[nextIndex].id, {
           updateHash: true,
-          scroll: true,
+          scroll: false,
           direction: goNext ? "next" : "prev"
         });
       } else {
@@ -766,10 +764,16 @@
 
     document.addEventListener("pointerup", (event) => {
       if (tabScrub && event.pointerId === tabScrub.pointerId) {
-        const startId = tabScrub.startId;
+        const state = tabScrub;
         tabScrub = null;
-        if (currentId !== startId) {
-          showView(currentId, { updateHash: true, scroll: false });
+        const targetId = getNavViewIdAtPoint(event.clientX, event.clientY);
+        if (targetId && targetId !== currentId) {
+          suppressClickUntil = Date.now() + 350;
+          showView(targetId, {
+            updateHash: true,
+            scroll: false,
+            direction: getDirectionBetween(state.startId, targetId)
+          });
         }
         return;
       }
