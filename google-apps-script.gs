@@ -218,9 +218,6 @@ const YOUTUBE_SEED_CATEGORIES = {
   "WGwD4E967DY": "Conferencias"
 };
 const ADMIN_SESSION_TTL_SECONDS = 21600;
-const DEFAULT_EVENT_IMAGE = "assets/img/eventos/charla.webp";
-const DEFAULT_ACTIVITY_IMAGE = "assets/img/actividades/charlas-astronomia.webp";
-const DEFAULT_PRODUCT_IMAGE = "assets/img/astrochaza/astronauta-3d-normal.webp";
 const EVENT_MONTHS = [
   "enero", "febrero", "marzo", "abril", "mayo", "junio",
   "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"

@@ -2,7 +2,6 @@
   "use strict";
 
   const { fetchUpcomingEvents, createCalendarEvent, uploadContentImage, renderState, observeReveals } = window.Cumulo;
-  const FALLBACK_POSTER = "assets/img/eventos/charla.webp";
   const DEFAULT_REGISTRATION_URL = "https://forms.gle/qg525rknDjcXKZFbA";
   const ATTENDANCE_URL = "https://forms.gle/e2Yremz1zDkMmZvq9";
   const grid = document.getElementById("upcomingEventsGrid");
@@ -247,10 +246,7 @@
     image.loading = "lazy";
     image.width = 1200;
     image.height = 800;
-    image.addEventListener("error", () => {
-      image.src = FALLBACK_POSTER;
-      image.onerror = null;
-    }, { once: true });
+    image.addEventListener("error", () => media.remove(), { once: true });
     if (event.posterUrl) {
       image.src = event.posterUrl;
       media.appendChild(image);

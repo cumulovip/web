@@ -18,7 +18,7 @@
       product.nombre &&
       product.descripcion &&
       typeof product.precio === "number" &&
-      (!product.imagen || /^(?:assets\/img\/astrochaza\/[^/]+\.webp|https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com)\/\S+)$/i.test(product.imagen))
+      (!product.imagen || /^https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com)\/\S+$/i.test(product.imagen))
     ))
   );
 
@@ -46,7 +46,7 @@
     const price = formatPrice(product.precio, "COP");
     const image = product.imagen || "";
     const imageMarkup = image
-      ? `<img src="${escapeHTML(image)}" alt="${escapeHTML(product.nombre)}" loading="lazy" width="1200" height="1200">`
+      ? `<img src="${escapeHTML(image)}" alt="${escapeHTML(product.nombre)}" loading="lazy" width="1200" height="1200" onerror="this.remove();">`
       : "";
     const visibilityLabel = isVisible ? "Ocultar" : "Mostrar";
     card.innerHTML = `

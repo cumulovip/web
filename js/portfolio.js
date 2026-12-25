@@ -12,11 +12,16 @@
     observeReveals
   } = window.Cumulo;
 
-  const FALLBACK_EVENT_IMAGE = "assets/img/eventos/charla.webp";
+  const isDriveImage = (value) => (
+    !value || /^https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com)\//i.test(value)
+  );
 
   const isActivitiesData = (data) => Boolean(
     data && Array.isArray(data.actividades) &&
-    data.actividades.every((item) => item && item.titulo && item.descripcion && typeof item.imagen === "string")
+    data.actividades.every((item) => (
+      item && item.titulo && item.descripcion &&
+      typeof item.imagen === "string" && isDriveImage(item.imagen)
+    ))
   );
 
   const getEventTitle = (event) => event.nombre || "";
@@ -104,7 +109,7 @@
     card.style.transitionDelay = `${Math.min(index, 5) * 60}ms`;
     const image = activity.imagen || "";
     const imageMarkup = image
-      ? `<img src="${escapeHTML(image)}" data-image-sequence-base="${escapeHTML(image)}" alt="${escapeHTML(activity.titulo)}" loading="lazy" width="1200" height="800">`
+      ? `<img src="${escapeHTML(image)}" data-image-sequence-base="${escapeHTML(image)}" alt="${escapeHTML(activity.titulo)}" loading="lazy" width="1200" height="800" onerror="this.remove();">`
       : "";
     card.innerHTML = `
       <div class="activity-card__media">
@@ -186,12 +191,12 @@
     const description = event.descripcion || "";
     const dateText = formatEventDate(event.fechaTexto || "");
     const cityLabel = getCityLabel(event);
-    const imageMarkup = event.imagen
-      ? `<img src="${escapeHTML(event.imagen)}" alt="${escapeHTML(title)}" loading="lazy" width="${isSemillero ? "800" : "1200"}" height="${isSemillero ? "1200" : "800"}" onerror="this.onerror=null;this.src='${FALLBACK_EVENT_IMAGE}';">`
-      : "";
     const isSemillero = Array.isArray(event.categorias) && event.categorias.some(
       (category) => normalizeCategory(category) === normalizeCategory("Actividades del semillero")
     );
+    const imageMarkup = event.imagen
+      ? `<img src="${escapeHTML(event.imagen)}" alt="${escapeHTML(title)}" loading="lazy" width="${isSemillero ? "800" : "1200"}" height="${isSemillero ? "1200" : "800"}" onerror="this.remove();">`
+      : "";
     if (isSemillero) card.classList.add("event-card--semillero");
     card.innerHTML = `
       <a class="event-card__link" href="${detailUrl}">

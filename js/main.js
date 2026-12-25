@@ -399,13 +399,16 @@
     const fechaTexto = String(item.fechaTexto || item.fecha || "").trim();
     const categorias = normalizeCategories(item);
     if (!nombre || !fechaTexto || !categorias.length) return null;
-    const imagen = String(item.imagen || "").trim();
+    const imageUrl = String(item.imagen || "").trim();
+    const imagen = /^https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com)\//i.test(imageUrl)
+      ? imageUrl
+      : "";
     return {
       nombre,
       fechaTexto,
       lugar: String(item.lugar || "").trim(),
       categorias,
-      imagen: imagen || "assets/img/eventos/charla.webp",
+      imagen,
       descripcion: String(item.descripcion || "").trim(),
       fotos: item.fotos || [],
       carpetaDrive: String(item.carpetaDrive || "").trim(),

@@ -3,8 +3,6 @@
 
   const { fetchEvents, escapeHTML, renderState, renderSkeletons } = window.Cumulo;
 
-  const FALLBACK_EVENT_IMAGE = "assets/img/eventos/charla.webp";
-
   const getEventTitle = (event) => event.nombre || "";
   const normalizeCategory = (value) => String(value || "")
     .trim()
@@ -72,8 +70,7 @@
 
   const isSafePhotoUrl = (value) => {
     const trimmed = String(value || "").trim();
-    if (!trimmed || /^javascript:/i.test(trimmed)) return false;
-    return /^(https?:\/\/|assets\/|\.{0,2}\/)/i.test(trimmed);
+    return /^https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com)\//i.test(trimmed);
   };
 
   const toDriveImageUrl = (value) => {
@@ -144,7 +141,7 @@
     const title = getEventTitle(event);
     const slides = photos.map((photo, index) => `
       <figure class="event-carousel__slide" role="group" aria-roledescription="diapositiva" aria-label="${index + 1} de ${photos.length}">
-        <img src="${escapeHTML(photo.url)}" alt="${escapeHTML(photo.alt || `Imagen ${index + 1} de ${title}`)}" loading="${index === 0 ? "eager" : "lazy"}" onerror="this.onerror=null;this.src='${FALLBACK_EVENT_IMAGE}';">
+        <img src="${escapeHTML(photo.url)}" alt="${escapeHTML(photo.alt || `Imagen ${index + 1} de ${title}`)}" loading="${index === 0 ? "eager" : "lazy"}" onerror="this.remove();">
       </figure>
     `).join("");
     const dots = photos.map((photo, index) => `
@@ -213,7 +210,7 @@
     const tags = Array.isArray(event.categorias) ? event.categorias.filter(Boolean) : [];
     const isSemillero = isSemilleroEvent(event);
     const imageMarkup = event.imagen
-      ? `<img src="${escapeHTML(event.imagen)}" alt="${isSemillero ? "Afiche de " : ""}${escapeHTML(title)}" width="${isSemillero ? "800" : "1400"}" height="${isSemillero ? "1200" : "900"}" onerror="this.onerror=null;this.src='${FALLBACK_EVENT_IMAGE}';">`
+      ? `<img src="${escapeHTML(event.imagen)}" alt="${isSemillero ? "Afiche de " : ""}${escapeHTML(title)}" width="${isSemillero ? "800" : "1400"}" height="${isSemillero ? "1200" : "900"}" onerror="this.remove();">`
       : "";
     document.title = `${title} | Cúmulo Bogotá`;
     if (isSemillero) {

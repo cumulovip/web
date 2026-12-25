@@ -3,7 +3,6 @@
 
   const { CONFIG, fetchSheet, escapeHTML, renderState, observeReveals } = window.Cumulo;
 
-  const FALLBACK_THUMB = "assets/img/actividades/charlas-astronomia.webp";
   const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
   const TARGET_CATEGORIES = ["Conferencias", "Astrolecturas", "Divulgación"];
   const normalizeCategory = (category) => (
@@ -253,7 +252,7 @@
         const meta = [formatDate(video.fecha), video.tipo].filter(Boolean).join(" · ");
         card.innerHTML = `
           <span class="video-card__media">
-            <img src="${thumb}" alt="Miniatura de ${escapeHTML(video.titulo)}" loading="lazy" width="480" height="360" onerror="this.onerror=null;this.src='${FALLBACK_THUMB}';">
+            <img src="${thumb}" alt="Miniatura de ${escapeHTML(video.titulo)}" loading="lazy" width="480" height="360" onerror="this.remove();">
             <span class="video-card__play">${PLAY_ICON}</span>
           </span>
           <span class="video-card__body">
