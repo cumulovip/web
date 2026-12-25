@@ -16,7 +16,7 @@
 
   const isActivitiesData = (data) => Boolean(
     data && Array.isArray(data.actividades) &&
-    data.actividades.every((item) => item && item.titulo && item.descripcion && item.imagen)
+    data.actividades.every((item) => item && item.titulo && item.descripcion && typeof item.imagen === "string")
   );
 
   const getEventTitle = (event) => event.nombre || "";
@@ -102,10 +102,13 @@
     card.className = "activity-card";
     card.dataset.reveal = "";
     card.style.transitionDelay = `${Math.min(index, 5) * 60}ms`;
-    const image = activity.imagen || document.getElementById("portafolio").dataset.defaultImage;
+    const image = activity.imagen || "";
+    const imageMarkup = image
+      ? `<img src="${escapeHTML(image)}" data-image-sequence-base="${escapeHTML(image)}" alt="${escapeHTML(activity.titulo)}" loading="lazy" width="1200" height="800">`
+      : "";
     card.innerHTML = `
       <div class="activity-card__media">
-        <img src="${escapeHTML(image)}" data-image-sequence-base="${escapeHTML(image)}" alt="${escapeHTML(activity.titulo)}" loading="lazy" width="1200" height="800">
+        ${imageMarkup}
         <span class="activity-card__index">${String(index + 1).padStart(2, "0")}</span>
       </div>
       <div class="activity-card__body">
@@ -183,6 +186,9 @@
     const description = event.descripcion || "";
     const dateText = formatEventDate(event.fechaTexto || "");
     const cityLabel = getCityLabel(event);
+    const imageMarkup = event.imagen
+      ? `<img src="${escapeHTML(event.imagen)}" alt="${escapeHTML(title)}" loading="lazy" width="${isSemillero ? "800" : "1200"}" height="${isSemillero ? "1200" : "800"}" onerror="this.onerror=null;this.src='${FALLBACK_EVENT_IMAGE}';">`
+      : "";
     const isSemillero = Array.isArray(event.categorias) && event.categorias.some(
       (category) => normalizeCategory(category) === normalizeCategory("Actividades del semillero")
     );
@@ -190,7 +196,7 @@
     card.innerHTML = `
       <a class="event-card__link" href="${detailUrl}">
         <div class="event-card__media">
-          <img src="${escapeHTML(event.imagen || FALLBACK_EVENT_IMAGE)}" alt="${escapeHTML(title)}" loading="lazy" width="${isSemillero ? "800" : "1200"}" height="${isSemillero ? "1200" : "800"}" onerror="this.onerror=null;this.src='${FALLBACK_EVENT_IMAGE}';">
+          ${imageMarkup}
         </div>
         <div class="event-card__body">
           <h3 class="event-card__title">${escapeHTML(title)}</h3>

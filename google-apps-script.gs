@@ -3,7 +3,7 @@ const PROFILE_HEADERS = ["nombre", "correo"];
 const EVENT_SHEET_NAME = "eventos";
 const EVENT_HEADERS = ["nombre", "fecha", "lugar", "descripcion", "categorias", "imagen", "fotos", "carpetaDrive"];
 const UPCOMING_EVENT_SHEET_NAME = "calendario";
-const UPCOMING_EVENT_HEADERS = ["idEvento", "titulo", "fecha", "hora", "descripcion", "inscripcion", "imagen"];
+const UPCOMING_EVENT_HEADERS = ["idEvento", "titulo", "fecha", "hora", "horaFin", "lugar", "categorias", "descripcion", "inscripcion", "imagen"];
 const GOOGLE_CALENDAR_ID = "f4e0d91fbde37ba431e1047bd5c11622d14f30bf63445a940e85b68e19a44e4c@group.calendar.google.com";
 const DRIVE_IMAGE_FOLDERS = {
   calendario: "1ax6xarVC9Idry1KmhEOBxK1sDcgXnars",
@@ -406,6 +406,16 @@ function doPost(e) {
     const action = String(payload.action || "").trim().toLowerCase();
     if (action === "upsert") return jsonOutput_(upsertProfile_(payload, lock));
     if (action === "addevent" || action === "add_event") return jsonOutput_(addEvent_(payload, lock));
+    if (action === "createcalendarevent") {
+      const result = createCalendarEvent_(payload, lock);
+      storeOperationStatus_(payload.operationId, result);
+      return jsonOutput_(result);
+    }
+    if (action === "updatecalendarevent") {
+      const result = updateCalendarEvent_(payload, lock);
+      storeOperationStatus_(payload.operationId, result);
+      return jsonOutput_(result);
+    }
     if (action === "requestadmincode") {
       const result = requestAdminCode_(payload);
       storeOperationStatus_(payload.operationId, result);
@@ -505,7 +515,7 @@ function addEvent_(payload, lock) {
   row[layout.columns.lugar] = lugar;
   row[layout.columns.descripcion] = descripcion;
   row[layout.columns.categoria] = categorias.join(", ");
-  row[layout.columns.imagen] = DEFAULT_EVENT_IMAGE;
+  row[layout.columns.imagen] = "";
 
   const rowNumber = Math.max(layout.sheet.getLastRow() + 1, layout.firstDataRow);
   const range = layout.sheet.getRange(rowNumber, 1, 1, layout.lastColumn);
@@ -519,7 +529,7 @@ function addEvent_(payload, lock) {
       fechaTexto,
       lugar,
       categorias,
-      imagen: DEFAULT_EVENT_IMAGE,
+      imagen: "",
       descripcion
     }
   };
@@ -537,7 +547,7 @@ function getContentSheetData_(sheetName) {
         id: String(row._row),
         titulo: String(row.titulo),
         descripcion: String(row.descripcion || ""),
-        imagen: normalizeDriveImageUrl_(String(row.imagen || DEFAULT_ACTIVITY_IMAGE)),
+        imagen: normalizeDriveImageUrl_(String(row.imagen || "")),
         duracion: String(row.duracion || ""),
         _row: row._row
       }));
@@ -769,12 +779,12 @@ function createContent_(payload) {
     actividades: {
       fields: { titulo: "titulo", descripcion: "descripcion", duracion: "duracion" },
       required: ["titulo", "descripcion"],
-      image: DEFAULT_ACTIVITY_IMAGE
+      image: ""
     },
     astrochaza: {
       fields: { nombre: "nombre", precio: "precio", descripcion: "descripcion" },
       required: ["nombre", "precio", "descripcion"],
-      image: DEFAULT_PRODUCT_IMAGE
+      image: ""
     }
   };
   const schema = schemas[sheetName];
@@ -1978,6 +1988,174 @@ function getEvents_() {
   return getEventsFromLayout_(getEventLayout_(getEventSheet_()));
 }
 
+function createCalendarEvent_(payload, lock) {
+  requireAdminSession_(payload.token);
+  const title = normalizeText_(payload.title, 180, "título");
+  const eventDate = String(payload.date || "").trim();
+  formatEventDate_(eventDate);
+
+  const startText = String(payload.startTime || "").trim();
+  const endText = String(payload.endTime || "").trim();
+  if (Boolean(startText) !== Boolean(endText)) {
+    throw new Error("Indica tanto la hora de inicio como la de finalización, o deja ambas vacías para un evento de todo el día.");
+  }
+  if (startText && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(startText)) {
+    throw new Error("La hora de inicio no es válida.");
+  }
+  if (endText && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(endText)) {
+    throw new Error("La hora de finalización no es válida.");
+  }
+
+  const description = String(payload.description || "").trim();
+  if (description.length > 2000) {
+    throw new Error("La descripción supera el máximo de 2000 caracteres.");
+  }
+  const registrationUrl = String(payload.registrationUrl || "").trim();
+  if (registrationUrl && !/^https?:\/\/[^\s]+$/i.test(registrationUrl)) {
+    throw new Error("El enlace de inscripción debe ser una URL HTTP o HTTPS válida.");
+  }
+  const calendarDescription = [
+    registrationUrl ? `Inscripción: ${registrationUrl}` : "",
+    description
+  ].filter(Boolean).join("\n\n");
+  const timeZone = Session.getScriptTimeZone();
+  const calendar = CalendarApp.getCalendarById(GOOGLE_CALENDAR_ID);
+  if (!calendar) throw new Error("No se pudo acceder al calendario de Cúmulo Bogotá.");
+
+  lock.waitLock(10000);
+  try {
+    let createdEvent;
+    if (!startText) {
+      const today = Utilities.formatDate(new Date(), timeZone, "yyyy-MM-dd");
+      if (eventDate < today) throw new Error("La fecha del evento debe ser hoy o posterior.");
+      const allDayStart = Utilities.parseDate(eventDate, timeZone, "yyyy-MM-dd");
+      createdEvent = calendar.createAllDayEvent(title, allDayStart, {
+        description: calendarDescription
+      });
+    } else {
+      const startAt = Utilities.parseDate(`${eventDate} ${startText}`, timeZone, "yyyy-MM-dd HH:mm");
+      const endAt = Utilities.parseDate(`${eventDate} ${endText}`, timeZone, "yyyy-MM-dd HH:mm");
+      if (startAt.getTime() <= Date.now()) {
+        throw new Error("La hora de inicio del evento debe ser posterior a la hora actual.");
+      }
+      if (endAt.getTime() <= startAt.getTime()) {
+        throw new Error("La hora de finalización debe ser posterior a la de inicio.");
+      }
+      createdEvent = calendar.createEvent(title, startAt, endAt, {
+        description: calendarDescription
+      });
+    }
+    return {
+      ok: true,
+      eventId: createdEvent.getId(),
+      title: createdEvent.getTitle()
+    };
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+}
+
+function updateCalendarEvent_(payload, lock) {
+  requireAdminSession_(payload.token);
+  const eventId = String(payload.eventId || "").trim();
+  if (!eventId) throw new Error("Falta el identificador del evento de Calendar.");
+  const title = normalizeText_(payload.title, 180, "título");
+  const eventDate = String(payload.date || "").trim();
+  formatEventDate_(eventDate);
+  const startText = String(payload.startTime || "").trim();
+  const endText = String(payload.endTime || "").trim();
+  if (Boolean(startText) !== Boolean(endText)) {
+    throw new Error("Indica ambas horas o déjalas vacías para un evento de todo el día.");
+  }
+  if (startText && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(startText)) {
+    throw new Error("La hora de inicio no es válida.");
+  }
+  if (endText && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(endText)) {
+    throw new Error("La hora de finalización no es válida.");
+  }
+  const categories = parseEventCategories_(payload.categories);
+  if (!categories.length) throw new Error("Selecciona al menos una categoría.");
+  const invalidCategories = categories.filter((category) => EVENT_CATEGORIES.indexOf(category) < 0);
+  if (invalidCategories.length) throw new Error("Selecciona únicamente categorías válidas para el evento.");
+  const location = String(payload.location || "").trim();
+  if (location.length > 200) throw new Error("El lugar supera el máximo de 200 caracteres.");
+
+  const timeZone = Session.getScriptTimeZone();
+  const today = Utilities.formatDate(new Date(), timeZone, "yyyy-MM-dd");
+  if (eventDate < today) throw new Error("La fecha del evento debe ser hoy o posterior.");
+  const calendar = CalendarApp.getCalendarById(GOOGLE_CALENDAR_ID);
+  if (!calendar) throw new Error("No se pudo acceder al calendario de Cúmulo Bogotá.");
+  const event = calendar.getEventById(eventId);
+  if (!event || event.getEndTime().getTime() < Date.now()) {
+    throw new Error("El evento ya no existe o dejó de ser un próximo evento.");
+  }
+
+  lock.waitLock(10000);
+  try {
+    const current = parseCalendarEventDescription_(event.getDescription());
+    const calendarDescription = [
+      `Categorías: ${categories.join(", ")}`,
+      current.registrationUrl ? `Inscripción: ${current.registrationUrl}` : "",
+      current.posterUrl ? `Afiche: ${current.posterUrl}` : "",
+      current.description
+    ].filter(Boolean).join("\n\n");
+    if (startText) {
+      const startAt = Utilities.parseDate(`${eventDate} ${startText}`, timeZone, "yyyy-MM-dd HH:mm");
+      const endAt = Utilities.parseDate(`${eventDate} ${endText}`, timeZone, "yyyy-MM-dd HH:mm");
+      if (endAt.getTime() <= startAt.getTime()) {
+        throw new Error("La hora de finalización debe ser posterior a la de inicio.");
+      }
+      if (startAt.getTime() <= Date.now() && startAt.getTime() !== event.getStartTime().getTime()) {
+        throw new Error("La hora de inicio debe ser futura.");
+      }
+      event.setTime(startAt, endAt);
+    } else {
+      event.setAllDayDate(Utilities.parseDate(eventDate, timeZone, "yyyy-MM-dd"));
+    }
+    event.setTitle(title);
+    event.setLocation(location);
+    event.setDescription(calendarDescription);
+    return { ok: true, eventId, title };
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+}
+
+function parseCalendarEventDescription_(rawDescription) {
+  const text = String(rawDescription || "");
+  const urls = text.match(/https?:\/\/[^\s<>"']+/gi) || [];
+  const cleanUrl = (value) => String(value || "").replace(/[),.;\]}]+$/g, "");
+  const lines = text.split(/\r?\n/);
+  const findLabeledUrl = (pattern) => {
+    for (let index = 0; index < lines.length; index += 1) {
+      if (!pattern.test(lines[index])) continue;
+      const sameLine = lines[index].match(/https?:\/\/[^\s<>"']+/i);
+      const nextLine = lines[index + 1] && lines[index + 1].match(/https?:\/\/[^\s<>"']+/i);
+      const candidate = sameLine || nextLine;
+      if (candidate) return cleanUrl(candidate[0]);
+    }
+    return "";
+  };
+  const posterUrl = findLabeledUrl(/(?:afiche|poster|flyer|imagen)\s*[:\-]?/i) ||
+    urls.map(cleanUrl).find((url) => /\.(?:png|jpe?g|gif|webp)(?:[?#]|$)/i.test(url)) ||
+    "";
+  const registrationUrl = findLabeledUrl(/(?:inscripci[oó]n|inscr[ií]bete|registro|reg[ií]strate)\s*[:\-]?/i) ||
+    urls.map(cleanUrl).find((url) => url !== posterUrl) ||
+    "";
+  const categoryMatch = lines.find((line) => /^\s*categor[ií]as?\s*[:\-]/i.test(line));
+  const categories = categoryMatch
+    ? parseEventCategories_(categoryMatch.replace(/^\s*categor[ií]as?\s*[:\-]\s*/i, ""))
+    : [];
+  const description = text
+    .replace(/https?:\/\/[^\s<>"']+/gi, "")
+    .replace(/^\s*(?:afiche|poster|flyer|imagen|inscripci[oó]n|inscr[ií]bete|registro|reg[ií]strate)\s*[:\-]?\s*$/gim, "")
+    .replace(/^\s*categor[ií]as?\s*[:\-].*$/gim, "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/[ \t]+\n/g, "\n")
+    .trim();
+  return { categories, description, posterUrl, registrationUrl };
+}
+
 function getUpcomingCalendarEvents_() {
   const calendar = CalendarApp.getCalendarById(GOOGLE_CALENDAR_ID);
   if (!calendar) throw new Error("No se pudo acceder al calendario público de Cúmulo Bogotá.");
@@ -1987,42 +2165,19 @@ function getUpcomingCalendarEvents_() {
   const events = calendar.getEvents(now, through);
   const savedPosters = getUpcomingEventPosterMap_();
   const upcomingEvents = events.map((event) => {
-    const rawDescription = String(event.getDescription() || "");
-    const urls = rawDescription.match(/https?:\/\/[^\s<>"']+/gi) || [];
-    const cleanUrl = (value) => String(value || "").replace(/[),.;\]}]+$/g, "");
-    const lines = rawDescription.split(/\r?\n/);
-    const findLabeledUrl = (pattern) => {
-      for (let index = 0; index < lines.length; index += 1) {
-        if (!pattern.test(lines[index])) continue;
-        const sameLine = lines[index].match(/https?:\/\/[^\s<>"']+/i);
-        const nextLine = lines[index + 1] && lines[index + 1].match(/https?:\/\/[^\s<>"']+/i);
-        const candidate = sameLine || nextLine;
-        if (candidate) return cleanUrl(candidate[0]);
-      }
-      return "";
-    };
-    const calendarPosterUrl = findLabeledUrl(/(?:afiche|poster|flyer|imagen)\s*[:\-]?/i) ||
-      urls.map(cleanUrl).find((url) => /\.(?:png|jpe?g|gif|webp)(?:[?#]|$)/i.test(url)) ||
-      "";
-    const registrationUrl = findLabeledUrl(/(?:inscripci[oó]n|inscr[ií]bete|registro|reg[ií]strate)\s*[:\-]?/i) ||
-      urls.map(cleanUrl).find((url) => url !== calendarPosterUrl) ||
-      "";
-    const description = rawDescription
-      .replace(/https?:\/\/[^\s<>"']+/gi, "")
-      .replace(/^\s*(?:afiche|poster|flyer|imagen|inscripci[oó]n|inscr[ií]bete|registro|reg[ií]strate)\s*[:\-]?\s*$/gim, "")
-      .replace(/<[^>]*>/g, " ")
-      .replace(/[ \t]+\n/g, "\n")
-      .trim();
-
+    const metadata = parseCalendarEventDescription_(event.getDescription());
     return {
       eventId: event.getId(),
       title: String(event.getTitle() || "").trim(),
       startTime: event.getStartTime().toISOString(),
+      endTime: event.getEndTime().toISOString(),
       eventDate: Utilities.formatDate(event.getStartTime(), Session.getScriptTimeZone(), "yyyy-MM-dd"),
       allDay: event.isAllDayEvent(),
-      description,
-      posterUrl: normalizeDriveImageUrl_(savedPosters[event.getId()] || (/^https?:\/\//i.test(calendarPosterUrl) ? calendarPosterUrl : "")),
-      registrationUrl: /^https?:\/\//i.test(registrationUrl) ? registrationUrl : ""
+      location: String(event.getLocation() || "").trim(),
+      categories: metadata.categories,
+      description: metadata.description,
+      posterUrl: normalizeDriveImageUrl_(savedPosters[event.getId()] || metadata.posterUrl),
+      registrationUrl: metadata.registrationUrl
     };
   }).filter((event) => event.title).sort((a, b) => a.startTime.localeCompare(b.startTime));
   syncUpcomingCalendarSheet_(upcomingEvents);
@@ -2115,6 +2270,11 @@ function syncUpcomingCalendarSheet_(events) {
     row[columns.hora] = event.allDay
       ? ""
       : Utilities.formatDate(new Date(event.startTime), Session.getScriptTimeZone(), "HH:mm");
+    row[columns.horafin] = event.allDay
+      ? ""
+      : Utilities.formatDate(new Date(event.endTime), Session.getScriptTimeZone(), "HH:mm");
+    row[columns.lugar] = event.location;
+    row[columns.categorias] = event.categories.join(", ");
     row[columns.descripcion] = event.description;
     row[columns.inscripcion] = event.registrationUrl;
     row[columns.imagen] = event.posterUrl;
@@ -2151,7 +2311,7 @@ function getEventsFromLayout_(layout) {
         fechaTexto,
         lugar: cellText_(values, layout.columns.lugar),
         categorias,
-        imagen: normalizeDriveImageUrl_(imagen || DEFAULT_EVENT_IMAGE),
+        imagen: normalizeDriveImageUrl_(imagen),
         descripcion: cellText_(values, layout.columns.descripcion),
         fotos: cellText_(values, layout.columns.fotos),
         carpetaDrive: cellText_(values, layout.columns.carpetaDrive),

@@ -1140,10 +1140,6 @@
   margin-bottom: 1.5rem;
 }
 
-#charlas-title {
-  font-size: clamp(1.6rem, 3vw, 2.15rem);
-}
-
 #youtubeLead {
   font-size: 0.9rem;
 }
@@ -1408,6 +1404,19 @@
   line-height: 1.45;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+}
+
+#youtubeGrid.is-thumbnail-view .video-card__title,
+#youtubeGrid.is-thumbnail-view .video-card__description {
+  display: none;
+}
+
+#youtubeGrid.is-thumbnail-view .video-card__body {
+  padding: 0.55rem 0.7rem;
+}
+
+#youtubeGrid.is-thumbnail-view .video-card__meta {
+  text-align: center;
 }
 
 .astrochaza {
@@ -1875,8 +1884,21 @@ body.cart-open {
 
 @media (max-width: 560px) {
   .astrochaza-toolbar {
-    flex-direction: column;
-    align-items: stretch;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .astrochaza-toolbar label {
+    flex: 0 0 auto;
+    font-size: 0.74rem;
+    white-space: nowrap;
+  }
+
+  .astrochaza-toolbar .select {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    font-size: 0.78rem;
   }
 
   .astrochaza-grid {
@@ -2482,7 +2504,7 @@ body.view-inicio .footer-partners {
   }
 
   .hero__actions .btn {
-    flex: 1 1 0;
+    flex: 0 1 auto;
     min-width: 0;
     width: auto;
     padding: 0.65rem 0.35rem;
@@ -2574,7 +2596,7 @@ body.view-inicio .footer-partners {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 0.75rem;
-  width: min(760px, calc(100% - 108px));
+  width: min(760px, 100%);
   margin: 0 auto;
 }
 
@@ -2607,7 +2629,6 @@ body.view-inicio .footer-partners {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.75rem;
   width: 100%;
   min-width: 0;
   margin: 0 auto;
@@ -2657,37 +2678,6 @@ body.view-inicio .footer-partners {
   0% { transform: rotateY(0deg); opacity: 1; }
   50% { transform: rotateY(90deg) translateX(6px); opacity: 0.45; }
   100% { transform: rotateY(0deg); opacity: 1; }
-}
-
-.book__nav {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  padding: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: 50%;
-  background: rgba(5, 7, 18, 0.65);
-  color: #fff;
-  backdrop-filter: blur(6px);
-  transition: background var(--transition), border-color var(--transition), color var(--transition), opacity var(--transition);
-}
-
-.book__nav:hover:not(:disabled) {
-  background: var(--brand);
-  border-color: rgba(165, 180, 252, 0.6);
-  color: #fff;
-}
-
-.book__nav:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-
-.book__nav svg {
-  width: 22px;
-  height: 22px;
 }
 
 .book__page {

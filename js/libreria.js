@@ -8,8 +8,6 @@
   const canvas = document.getElementById("bookCanvas");
   const stage = document.getElementById("bookStage");
   const viewportEl = document.getElementById("bookViewport");
-  const prevButton = document.getElementById("bookPrev");
-  const nextButton = document.getElementById("bookNext");
   const pageLabel = document.getElementById("bookPage");
   const bookFooter = document.getElementById("bookFooter");
   const section = document.getElementById("libreria-virtual");
@@ -29,17 +27,13 @@
   const updateControls = () => {
     if (!pdf) return;
     if (pageLabel) pageLabel.textContent = `${currentPage} / ${pdf.numPages}`;
-    if (prevButton) prevButton.disabled = currentPage <= 1;
-    if (nextButton) nextButton.disabled = currentPage >= pdf.numPages;
   };
 
   const computeDisplaySize = () => {
-    const arrowWidth = (prevButton ? prevButton.offsetWidth : 42) + (nextButton ? nextButton.offsetWidth : 42);
-    const arrowSpace = arrowWidth + 24;
     const measuredWidth = stage.clientWidth;
     const stageWidth = measuredWidth > 0
-      ? Math.max(160, measuredWidth - arrowSpace)
-      : Math.max(200, window.innerWidth - 40 - arrowSpace);
+      ? Math.max(160, measuredWidth)
+      : Math.max(200, window.innerWidth - 40);
     const aspect = baseViewport.width / baseViewport.height;
 
     const header = document.querySelector(".site-header");
@@ -123,9 +117,6 @@
 
   const nextPage = () => goToPage(currentPage + 1, 1);
   const prevPage = () => goToPage(currentPage - 1, -1);
-
-  if (prevButton) prevButton.addEventListener("click", prevPage);
-  if (nextButton) nextButton.addEventListener("click", nextPage);
 
   let pointerId = null;
   let startX = 0;

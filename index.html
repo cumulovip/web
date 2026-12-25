@@ -124,7 +124,7 @@
         <div class="profile-menu__dropdown" id="profileMenuDropdown" hidden>
           <a class="profile-menu__item" id="profilePassportLink" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1" title="Configura la URL del pasaporte en js/main.js">
             <span class="profile-menu__item-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.8-1.6 1.8-2.4 3-2.4s2.2.8 3 2.4M15 9h3M15 13h3"/></svg></span>
-            <span>Revisa tu pasaporte virtual</span>
+            <span>Pasaporte virtual</span>
           </a>
         </div>
       </div>
@@ -145,7 +145,6 @@
             <div class="hero__intro">
               <p>Cúmulo Bogotá es un grupo de apasionados por la astronomía, cuyo objetivo es la divulgación de la astronomía. Somos el semillero estudiantil más grande de Colombia, con más de 500 integrantes. Cada semana realizamos diversas actividades como charlas, capacitaciones, talleres, visitas a colegios y mucho más.</p>
               <div class="hero__actions">
-                <a class="btn btn--primary" href="https://forms.gle/e2Yremz1zDkMmZvq9" target="_blank" rel="noopener noreferrer">Registra tu asistencia</a>
                 <a class="btn btn--brand" href="https://tiny.cc/cumulobogota" target="_blank" rel="noopener noreferrer">Únete al semillero</a>
               </div>
             </div>
@@ -168,7 +167,7 @@
       </div>
     </section>
 
-    <section class="section section--tight view" id="portafolio" data-view data-title="Portafolio de servicios" data-default-image="assets/img/actividades/charlas-astronomia.webp" aria-labelledby="portafolio-title" hidden>
+    <section class="section section--tight view" id="portafolio" data-view data-title="Portafolio de servicios" aria-labelledby="portafolio-title" hidden>
       <div class="container">
         <div class="section-head" data-reveal>
           <h2 class="section-title" id="portafolio-title">Portafolio de <span>servicios</span></h2>
@@ -187,7 +186,7 @@
           <h2 class="section-title" id="cv-title">Hoja de vida de <span>eventos</span></h2>
           <p class="section-lead" id="cvLead">Eventos y actividades de Cúmulo Bogotá registrados en la hoja de vida. Cada tarjeta abre una página de detalle con la información completa y una galería de imágenes.</p>
           <div class="section-actions admin-create-actions" hidden>
-            <button class="btn btn--ghost admin-create-button" id="createEventButton" type="button" hidden>Agregar nuevo evento</button>
+            <button class="btn btn--ghost admin-create-button" id="createEventButton" type="button" hidden>Agregar una actividad</button>
           </div>
         </div>
         <div class="cv-filters" id="cvFilters" data-reveal>
@@ -236,6 +235,9 @@
       <div class="container">
         <div class="section-head" data-reveal>
           <h2 class="section-title" id="calendario-title">Próximos <span>eventos</span></h2>
+          <div class="section-actions admin-create-actions" hidden>
+            <button class="btn btn--ghost admin-create-button" id="createCalendarEventButton" type="button" hidden>Agregar nuevo evento</button>
+          </div>
         </div>
         <div class="upcoming-events-toolbar">
           <p class="section-lead">Consulta nuestra programación</p>
@@ -280,7 +282,7 @@
       </div>
     </section>
 
-    <section class="section astrochaza view" id="astrochaza" data-view data-title="Productos" data-default-image="assets/img/astrochaza/astronauta-3d-normal.webp" data-whatsapp-number="573332503218" aria-labelledby="astrochaza-title" hidden>
+    <section class="section astrochaza view" id="astrochaza" data-view data-title="Productos" data-whatsapp-number="573332503218" aria-labelledby="astrochaza-title" hidden>
       <div class="container">
         <div class="section-head" data-reveal>
           <h2 class="section-title" id="astrochaza-title">Productos</h2>
@@ -294,8 +296,8 @@
           <select class="select" id="astrochazaSort">
             <option value="name-asc" selected>Nombre: A-Z</option>
             <option value="name-desc">Nombre: Z-A</option>
-            <option value="price-asc">Precio: menor a mayor</option>
-            <option value="price-desc">Precio: mayor a menor</option>
+            <option value="price-asc">Precio menor a mayor</option>
+            <option value="price-desc">Precio mayor a menor</option>
           </select>
         </div>
         <p class="astrochaza-admin-status" id="astrochazaAdminStatus" role="status" hidden></p>
@@ -316,8 +318,11 @@
       </div>
     </section>
 
-    <section class="section view" id="libreria-virtual" data-view data-title="Librería virtual" hidden>
+    <section class="section view" id="libreria-virtual" data-view data-title="Librería virtual" aria-labelledby="library-title" hidden>
       <div class="container">
+        <div class="section-head" data-reveal>
+          <h2 class="section-title" id="library-title">Librería virtual</h2>
+        </div>
         <div class="libreria-grid" id="libreriaGrid" aria-live="polite">
           <div class="book-reader" data-reveal>
             <div class="book" id="bookReader">
@@ -325,15 +330,9 @@
                 <h3 class="book__title">Astronomía al viento</h3>
               </div>
               <div class="book__stage" id="bookStage">
-                <button class="book__nav book__nav--prev" id="bookPrev" type="button" aria-label="Página anterior">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
-                </button>
                 <div class="book__viewport" id="bookViewport">
                   <canvas id="bookCanvas" aria-label="Página del libro Astronomía al viento"></canvas>
                 </div>
-                <button class="book__nav book__nav--next" id="bookNext" type="button" aria-label="Página siguiente">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
-                </button>
               </div>
               <div class="book__footer" id="bookFooter">
                 <p class="book__page" id="bookPage" aria-live="polite">1 / 1</p>

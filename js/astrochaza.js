@@ -18,7 +18,7 @@
       product.nombre &&
       product.descripcion &&
       typeof product.precio === "number" &&
-      /^(?:assets\/img\/astrochaza\/[^/]+\.webp|https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com)\/\S+)$/i.test(product.imagen || "")
+      (!product.imagen || /^(?:assets\/img\/astrochaza\/[^/]+\.webp|https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com)\/\S+)$/i.test(product.imagen))
     ))
   );
 
@@ -44,11 +44,14 @@
     card.dataset.reveal = "";
     card.style.transitionDelay = `${Math.min(index, 5) * 60}ms`;
     const price = formatPrice(product.precio, "COP");
-    const image = product.imagen || document.getElementById("astrochaza").dataset.defaultImage;
+    const image = product.imagen || "";
+    const imageMarkup = image
+      ? `<img src="${escapeHTML(image)}" alt="${escapeHTML(product.nombre)}" loading="lazy" width="1200" height="1200">`
+      : "";
     const visibilityLabel = isVisible ? "Ocultar" : "Mostrar";
     card.innerHTML = `
       <div class="product-card__media">
-        <img src="${escapeHTML(image)}" alt="${escapeHTML(product.nombre)}" loading="lazy" width="1200" height="1200">
+        ${imageMarkup}
         ${isVisible ? `<button class="product-card__cart" type="button" data-add-to-cart="${escapeHTML(product.id)}" aria-label="Agregar ${escapeHTML(product.nombre)} al carrito">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1"/><circle cx="17" cy="20" r="1"/><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 8H6"/></svg>
           <span class="cart-qty" data-product-qty="${escapeHTML(product.id)}" hidden>0</span>
@@ -189,7 +192,7 @@
         const subtotal = formatPrice(product.precio * quantity, product.moneda);
         return `
           <div class="cart-item" data-cart-id="${escapeHTML(product.id)}">
-            <img class="cart-item__image" src="${escapeHTML(product.imagen)}" alt="" width="64" height="64" loading="lazy">
+            ${product.imagen ? `<img class="cart-item__image" src="${escapeHTML(product.imagen)}" alt="" width="64" height="64" loading="lazy">` : ""}
             <div class="cart-item__info">
               <p class="cart-item__name">${escapeHTML(product.nombre)}</p>
               <p class="cart-item__price">${escapeHTML(unitPrice)} c/u</p>

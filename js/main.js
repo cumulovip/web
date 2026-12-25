@@ -248,14 +248,97 @@
     });
   };
 
-  const uploadContentImage = async ({ sheet, row, identity = "", eventId = "", file, token }) => {
-    if (!(file instanceof File)) throw new Error("Selecciona una imagen WebP.");
-    if (!/\.webp$/i.test(file.name) || file.type !== "image/webp") {
-      throw new Error("La imagen debe ser un archivo WebP.");
+  const createCalendarEvent = async ({ values, token }) => {
+    if (!values || typeof values !== "object" || Array.isArray(values)) {
+      throw new Error("No se recibieron datos válidos para crear el evento.");
+    }
+    return postAppsScript({
+      ...values,
+      action: "createCalendarEvent",
+      token,
+      operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
+    });
+  };
+
+  const updateCalendarEvent = async ({ eventId, values, token }) => {
+    if (!eventId || !values || typeof values !== "object" || Array.isArray(values)) {
+      throw new Error("No se recibieron datos válidos para editar el evento.");
+    }
+    return postAppsScript({
+      ...values,
+      action: "updateCalendarEvent",
+      eventId,
+      token,
+      operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
+    });
+  };
+
+  const convertImageToWebP = async (file) => {
+    if (!(file instanceof File) || !file.type.startsWith("image/")) {
+      throw new Error("Selecciona un archivo de imagen válido.");
     }
     if (!file.size || file.size > 10 * 1024 * 1024) {
       throw new Error("La imagen debe pesar menos de 10 MB.");
     }
+    if (file.type === "image/webp" && /\.webp$/i.test(file.name)) return file;
+
+    let image;
+    if (typeof window.createImageBitmap === "function") {
+      image = await window.createImageBitmap(file);
+    } else {
+      image = await new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const element = new Image();
+        element.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          resolve(element);
+        };
+        element.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error("No se pudo abrir la imagen seleccionada."));
+        };
+        element.src = objectUrl;
+      });
+    }
+
+    const maxDimension = 2560;
+    const scale = Math.min(1, maxDimension / Math.max(image.width, image.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("No se pudo preparar la imagen para convertirla.");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    if (typeof image.close === "function") image.close();
+
+    if (typeof canvas.toBlob !== "function") {
+      throw new Error("Este navegador no permite convertir imágenes a WebP.");
+    }
+    const blob = await new Promise((resolve, reject) => {
+      canvas.toBlob((result) => {
+        if (!result) {
+          reject(new Error("No se pudo convertir la imagen a WebP."));
+          return;
+        }
+        resolve(result);
+      }, "image/webp", 0.9);
+    });
+    if (blob.type !== "image/webp") {
+      throw new Error("Este navegador no pudo generar una imagen WebP.");
+    }
+    if (!blob.size || blob.size > 10 * 1024 * 1024) {
+      throw new Error("La imagen WebP debe pesar menos de 10 MB.");
+    }
+    const baseName = file.name.replace(/\.[^.]+$/, "") || "imagen";
+    return new File([blob], `${baseName}.webp`, {
+      type: "image/webp",
+      lastModified: Date.now()
+    });
+  };
+
+  const uploadContentImage = async ({ sheet, row, identity = "", eventId = "", file, token }) => {
+    if (!(file instanceof File)) throw new Error("Selecciona un archivo de imagen.");
+    const webpFile = await convertImageToWebP(file);
     const imageBase64 = await new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => {
@@ -268,7 +351,7 @@
         resolve(result.slice(separator + 1));
       };
       reader.onerror = () => reject(new Error("No se pudo leer el archivo de imagen."));
-      reader.readAsDataURL(file);
+      reader.readAsDataURL(webpFile);
     });
     return postAppsScript({
       action: "uploadContentImage",
@@ -276,7 +359,7 @@
       row,
       identity,
       eventId,
-      mimeType: file.type,
+      mimeType: webpFile.type,
       imageBase64,
       token,
       operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
@@ -690,6 +773,8 @@
     verifyAdminCode,
     updateContent,
     createContent,
+    createCalendarEvent,
+    updateCalendarEvent,
     uploadContentImage,
     escapeHTML,
     advanceImageVariant,

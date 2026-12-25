@@ -212,12 +212,15 @@
     const place = event.lugar || "";
     const tags = Array.isArray(event.categorias) ? event.categorias.filter(Boolean) : [];
     const isSemillero = isSemilleroEvent(event);
+    const imageMarkup = event.imagen
+      ? `<img src="${escapeHTML(event.imagen)}" alt="${isSemillero ? "Afiche de " : ""}${escapeHTML(title)}" width="${isSemillero ? "800" : "1400"}" height="${isSemillero ? "1200" : "900"}" onerror="this.onerror=null;this.src='${FALLBACK_EVENT_IMAGE}';">`
+      : "";
     document.title = `${title} | Cúmulo Bogotá`;
     if (isSemillero) {
       container.innerHTML = `
         <article class="event-detail__card event-detail__card--semillero">
           <div class="event-detail__media">
-            <img src="${escapeHTML(event.imagen || FALLBACK_EVENT_IMAGE)}" alt="Afiche de ${escapeHTML(title)}" width="800" height="1200" onerror="this.onerror=null;this.src='${FALLBACK_EVENT_IMAGE}';">
+            ${imageMarkup}
           </div>
           <div class="event-detail__body">
             <div class="event-detail__meta"><span>${escapeHTML(dateText)}</span></div>
@@ -233,7 +236,7 @@
     container.innerHTML = `
       <article class="event-detail__card">
         <div class="event-detail__media">
-          <img src="${escapeHTML(event.imagen || FALLBACK_EVENT_IMAGE)}" alt="${escapeHTML(title)}" width="1400" height="900" onerror="this.onerror=null;this.src='${FALLBACK_EVENT_IMAGE}';">
+          ${imageMarkup}
         </div>
         <div class="event-detail__body">
           <div class="event-detail__meta">

@@ -26,17 +26,25 @@
     eventos: [
       { name: "nombre", label: "Título", required: true },
       { name: "fecha", label: "Fecha", type: "date", required: true },
-      { name: "categorias", label: "Categorías (separadas por coma)", type: "textarea", required: true },
+      { name: "categorias", label: "Categorías", type: "checkboxes", options: window.Cumulo.CONFIG.eventCategories.map((category) => category.label), required: true },
       { name: "lugar", label: "Lugar", required: true },
       { name: "descripcion", label: "Descripción", type: "textarea" }
     ],
-    calendario: []
+    calendario: [
+      { name: "title", label: "Título", required: true },
+      { name: "date", label: "Fecha", type: "date", required: true },
+      { name: "startTime", label: "Hora de inicio", type: "time" },
+      { name: "endTime", label: "Hora de finalización", type: "time" },
+      { name: "location", label: "Lugar" },
+      { name: "categories", label: "Categorías", type: "checkboxes", options: window.Cumulo.CONFIG.eventCategories.map((category) => category.label), required: true }
+    ]
   };
   const imageUploadSheets = new Set(["actividades", "astrochaza", "eventos", "calendario"]);
 
   const getFieldValue = (record, field) => {
-    if (field.name === "fecha" && record.fechaTexto !== undefined) {
-      const text = String(record.fechaTexto || "").trim();
+    if ((field.name === "fecha" || field.name === "date") &&
+        (record.fechaTexto !== undefined || record.eventDate !== undefined)) {
+      const text = String(record.fechaTexto || record.eventDate || "").trim();
       if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
       const yearFirst = /^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/.exec(text);
       if (yearFirst) {
@@ -50,13 +58,42 @@
       }
       return "";
     }
+    if (["startTime", "endTime"].includes(field.name)) {
+      const value = record[field.name];
+      if (!value) return "";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value);
+      return new Intl.DateTimeFormat("en-GB", {
+        timeZone: "America/Bogota",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23"
+      }).format(date);
+    }
     const value = record[field.name];
+    if (field.type === "checkboxes") {
+      return Array.isArray(value)
+        ? value.map((item) => String(item || "").trim()).filter(Boolean)
+        : String(value || "").split(/[,;\n]+/).map((item) => item.trim()).filter(Boolean);
+    }
     return Array.isArray(value) ? value.join(field.name === "etiquetas" ? "; " : ", ") : String(value == null ? "" : value);
   };
 
   const renderField = (record, field) => {
     const value = getFieldValue(record, field);
     const required = field.required ? " required" : "";
+    if (field.type === "checkboxes") {
+      const selected = new Set(Array.isArray(value) ? value : []);
+      return `<fieldset class="profile-form__field profile-form__categories">
+        <legend>${escapeHTML(field.label)}</legend>
+        <div class="profile-form__checks">${field.options.map((option) => `
+          <label class="profile-check">
+            <input type="checkbox" name="${escapeHTML(field.name)}" value="${escapeHTML(option)}"${selected.has(option) ? " checked" : ""}>
+            <span>${escapeHTML(option)}</span>
+          </label>
+        `).join("")}</div>
+      </fieldset>`;
+    }
     if (field.type === "textarea") {
       return `<label class="profile-form__field">${escapeHTML(field.label)}<textarea name="${field.name}"${required}>${escapeHTML(value)}</textarea></label>`;
     }
@@ -71,21 +108,22 @@
   const renderImageUpload = (record) => {
     if (!imageUploadSheets.has(record.sheet)) return "";
     const values = record.values || {};
-    const defaultImages = {
-      actividades: "assets/img/actividades/charlas-astronomia.webp",
-      astrochaza: "assets/img/astrochaza/astronauta-3d-normal.webp",
-      eventos: "assets/img/eventos/charla.webp",
-      calendario: "assets/img/eventos/charla.webp"
-    };
-    const imageUrl = values.imagen || values.posterUrl || defaultImages[record.sheet];
+    const imageUrl = values.imagen || values.posterUrl || "";
     const imageAlt = values.nombre || values.titulo || values.title || "la ficha";
+    const imagePreview = imageUrl
+      ? `<img data-content-editor-image src="${escapeHTML(imageUrl)}" alt="Imagen de ${escapeHTML(imageAlt)}">`
+      : "";
+    const label = record.create ? "Subir imagen" : "Subir o cambiar imagen";
+    const help = record.create
+      ? ""
+      : "<small>WebP hasta 10 MB. El archivo se convierte automáticamente y se guarda en Drive.</small>";
     return `<div class="content-editor__thumbnail content-editor__image-upload">
-      <span>Imagen WebP</span>
-      <img data-content-editor-image src="${escapeHTML(imageUrl)}" alt="Imagen de ${escapeHTML(imageAlt)}">
-      <label class="profile-form__field">Subir o cambiar imagen
-        <input name="contentImage" type="file" accept="image/webp,.webp">
+      ${record.create ? "" : "<span>Imagen</span>"}
+      ${imagePreview}
+      <label class="profile-form__field">${label}
+        <input name="contentImage" type="file" accept="image/*">
       </label>
-      <small>WebP hasta 10 MB. El nombre se asigna automáticamente; el archivo se guarda en Drive y el enlace se actualiza en la hoja.</small>
+      ${help}
     </div>`;
   };
 
@@ -189,8 +227,10 @@
     title.textContent = record.sheet === "youtube"
       ? "Editar grabación"
       : record.sheet === "calendario"
-        ? "Cambiar afiche del próximo evento"
-        : "Editar ficha";
+        ? "Editar próximo evento"
+        : record.sheet === "eventos"
+          ? "Editar evento"
+          : "Editar ficha";
     note.hidden = true;
     const thumbnail = record.sheet === "youtube"
       ? `<div class="content-editor__thumbnail">
@@ -225,8 +265,8 @@
       fields: fieldsBySheet[sheet]
     };
     title.textContent = sheet === "actividades" ? "Agregar nuevo servicio" : "Agregar nuevo producto";
-    note.textContent = "Puedes seleccionar una imagen WebP; se subirá a la carpeta de Drive y quedará vinculada en la hoja.";
-    note.hidden = false;
+    note.textContent = "";
+    note.hidden = true;
     editorFields.innerHTML = renderImageUpload(activeRecord) + activeRecord.fields.map((field) => renderField(activeRecord.values, field)).join("");
     bindImagePreview();
     submitButton.textContent = "Crear ficha";
@@ -254,14 +294,31 @@
     setStatus("");
     const updates = {};
     const fields = fieldsBySheet[activeRecord.sheet] || [];
-    new FormData(form).forEach((value, key) => {
-      if (key === "contentImage") return;
-      const nextValue = key === "precio" ? Number(value) : String(value).trim();
-      const field = fields.find((item) => item.name === key);
-      const currentValue = activeRecord.create || !field
-        ? ""
-        : getFieldValue(activeRecord.values, field);
-      if (activeRecord.create || String(nextValue) !== String(currentValue)) updates[key] = nextValue;
+    const formData = new FormData(form);
+    const categoryField = activeRecord.sheet === "calendario" ? "categories" : "categorias";
+    if (["eventos", "calendario"].includes(activeRecord.sheet) && !formData.getAll(categoryField).length) {
+      submitButton.disabled = false;
+      submitButton.textContent = originalLabel;
+      setStatus("Selecciona al menos una categoría.");
+      return;
+    }
+    if (activeRecord.sheet === "calendario" &&
+        Boolean(formData.get("startTime")) !== Boolean(formData.get("endTime"))) {
+      submitButton.disabled = false;
+      submitButton.textContent = originalLabel;
+      setStatus("Completa ambas horas o déjalas vacías para un evento de todo el día.");
+      return;
+    }
+    fields.forEach((field) => {
+      const nextValue = field.type === "checkboxes"
+        ? formData.getAll(field.name).map((value) => String(value).trim())
+        : field.name === "precio"
+          ? Number(formData.get(field.name))
+          : String(formData.get(field.name) || "").trim();
+      const currentValue = activeRecord.create ? "" : getFieldValue(activeRecord.values, field);
+      const comparableNext = Array.isArray(nextValue) ? nextValue.slice().sort().join(", ") : String(nextValue);
+      const comparableCurrent = Array.isArray(currentValue) ? currentValue.slice().sort().join(", ") : String(currentValue);
+      if (activeRecord.create || comparableNext !== comparableCurrent) updates[field.name] = nextValue;
     });
     const imageInput = form.querySelector('[name="contentImage"]');
     const imageFile = imageInput && imageInput.files ? imageInput.files[0] : null;
@@ -285,6 +342,15 @@
           row: result.row,
           values: { ...activeRecord.values, ...updates }
         };
+        changesSaved = true;
+      } else if (activeRecord.sheet === "calendario" && Object.keys(updates).length) {
+        const result = await window.Cumulo.updateCalendarEvent({
+          eventId: activeRecord.eventId,
+          values: updates,
+          token
+        });
+        if (!result || result.ok !== true) throw new Error("Apps Script no confirmó los cambios del evento.");
+        activeRecord.values = { ...activeRecord.values, ...updates };
         changesSaved = true;
       } else if (Object.keys(updates).length) {
         const result = await updateContent({

@@ -8,6 +8,7 @@
   const dropdown = document.getElementById("profileMenuDropdown");
   const passportLink = document.getElementById("profilePassportLink");
   const createEventButton = document.getElementById("createEventButton");
+  const createCalendarEventButton = document.getElementById("createCalendarEventButton");
   const createActivityButton = document.getElementById("createActivityButton");
   const createProductButton = document.getElementById("createProductButton");
 
@@ -70,11 +71,10 @@
       <header class="profile-dialog__header">
         <div>
           <p class="profile-dialog__eyebrow">Cúmulo Bogotá</p>
-          <h2 class="profile-dialog__title" id="eventDialogTitle">Agregar evento</h2>
+          <h2 class="profile-dialog__title" id="eventDialogTitle">Agregar una actividad</h2>
         </div>
         <button class="profile-dialog__close" type="button" aria-label="Cerrar" data-event-action="close">×</button>
       </header>
-      <p class="profile-dialog__intro">El evento se guardará en la pestaña eventos de Google Sheets y aparecerá en la hoja de vida. Por ahora se usará una imagen genérica.</p>
       <form class="profile-form" data-event-form>
         <label class="profile-form__field">Fecha
           <input name="fecha" type="date" required>
@@ -92,8 +92,11 @@
         <label class="profile-form__field">Descripción
           <textarea name="descripcion" maxlength="2000" required></textarea>
         </label>
+        <label class="profile-form__field">Subir imagen
+          <input name="contentImage" type="file" accept="image/*">
+        </label>
         <p class="profile-dialog__status" id="eventActionStatus" data-type="error" role="status" hidden></p>
-        <button class="btn btn--primary btn--block" type="submit">Guardar evento</button>
+        <button class="btn btn--primary btn--block" type="submit">Agregar actividad</button>
       </form>
     </div>
   `;
@@ -134,7 +137,7 @@
   const updateAdminControls = () => {
     const isAdmin = Boolean(currentProfile && adminEmails.has(normalizeEmail(currentProfile.email)));
     adminModeButton.hidden = !isAdmin;
-    [createEventButton, createActivityButton, createProductButton].forEach((button) => {
+    [createEventButton, createCalendarEventButton, createActivityButton, createProductButton].forEach((button) => {
       if (!button) return;
       const hidden = !isAdmin || !isEditingMode();
       button.hidden = hidden;
@@ -351,7 +354,7 @@
     const submitButton = eventForm.querySelector('[type="submit"]');
     if (submitButton) {
       submitButton.disabled = false;
-      submitButton.textContent = "Guardar evento";
+      submitButton.textContent = "Agregar actividad";
     }
     if (!eventDialog.open) eventDialog.showModal();
     const dateInput = eventForm.querySelector('[name="fecha"]');
@@ -594,6 +597,8 @@
       lugar: String(formData.get("lugar") || "").trim(),
       descripcion: String(formData.get("descripcion") || "").trim()
     };
+    const imageFileValue = formData.get("contentImage");
+    const imageFile = imageFileValue instanceof File && imageFileValue.name ? imageFileValue : null;
     if (!values.fecha || !values.nombre || !values.lugar || !values.descripcion) {
       setEventStatus("Completa todos los campos para guardar el evento.", "error");
       return;
@@ -613,13 +618,29 @@
     submitButton.disabled = true;
     submitButton.textContent = "Guardando…";
     setEventStatus("", "error");
+    let activityCreated = false;
     try {
-      await requestAddEvent(values);
+      const saved = await requestAddEvent(values);
+      activityCreated = true;
+      if (imageFile) {
+        await window.Cumulo.uploadContentImage({
+          sheet: "eventos",
+          row: saved._row,
+          identity: saved.nombre,
+          file: imageFile,
+          token: getAdminSessionToken()
+        });
+      }
       eventDialog.close();
       window.dispatchEvent(new CustomEvent("cumulo:events-updated"));
     } catch (error) {
-      setEventStatus(error.message || "No se pudo guardar el evento.", "error");
-      if (submitButton.isConnected) {
+      if (activityCreated) {
+        setEventStatus(`La actividad se creó, pero no se pudo subir la imagen: ${error.message || "error desconocido"}`, "error");
+        window.dispatchEvent(new CustomEvent("cumulo:events-updated"));
+      } else {
+        setEventStatus(error.message || "No se pudo guardar la actividad.", "error");
+      }
+      if (submitButton.isConnected && !activityCreated) {
         submitButton.disabled = false;
         submitButton.textContent = originalLabel;
       }
