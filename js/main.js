@@ -601,7 +601,6 @@
     });
 
     let swipe = null;
-    let tabScrub = null;
     let suppressClickUntil = 0;
     const currentView = () => views.find((view) => view.id === currentId) || null;
     const clearViewDrag = (view, animateBack = false) => {
@@ -630,41 +629,12 @@
       window.setTimeout(finish, 350);
     };
     const shouldIgnoreSwipe = (target) => Boolean(
-      target && target.closest("select, input, textarea, [contenteditable='true'], [role='slider'], .nav-menu, .hero__visual, .book__viewport, .event-carousel")
+      target && target.closest("select, input, textarea, [contenteditable='true'], [role='slider'], .site-header, .hero__visual, .book__viewport, .event-carousel")
     );
-    const getNavLinkAtPoint = (x, y) => {
-      const element = document.elementFromPoint(x, y);
-      const direct = element && element.closest ? element.closest(".nav-link") : null;
-      if (direct && menu && menu.contains(direct)) return direct;
-      const padding = 12;
-      for (let index = 0; index < navLinks.length; index += 1) {
-        const link = navLinks[index];
-        if (!menu || !menu.contains(link)) continue;
-        const rect = link.getBoundingClientRect();
-        if (x >= rect.left && x <= rect.right && y >= rect.top - padding && y <= rect.bottom + padding) {
-          return link;
-        }
-      }
-      return null;
-    };
-    const getNavViewIdAtPoint = (x, y) => {
-      const link = getNavLinkAtPoint(x, y);
-      if (!link) return null;
-      const href = link.getAttribute("href") || "";
-      if (!href.startsWith("#")) return null;
-      const id = href.slice(1);
-      return views.some((view) => view.id === id) ? id : null;
-    };
 
     document.addEventListener("pointerdown", (event) => {
       if (!isMobileDevice() || (event.pointerType !== "touch" && event.pointerType !== "pen") || !event.isPrimary) {
         swipe = null;
-        return;
-      }
-      const navLink = event.target && event.target.closest ? event.target.closest(".nav-menu .nav-link") : null;
-      if (navLink) {
-        if (event.cancelable) event.preventDefault();
-        tabScrub = { pointerId: event.pointerId };
         return;
       }
       if ((header && header.classList.contains("is-open")) || shouldIgnoreSwipe(event.target)) {
@@ -682,10 +652,6 @@
     });
 
     document.addEventListener("pointermove", (event) => {
-      if (tabScrub && event.pointerId === tabScrub.pointerId) {
-        if (event.cancelable) event.preventDefault();
-        return;
-      }
       if (!swipe || event.pointerId !== swipe.pointerId) return;
       const deltaX = event.clientX - swipe.startX;
       const deltaY = event.clientY - swipe.startY;
@@ -709,9 +675,7 @@
       effectiveDelta = Math.max(-maxDrag, Math.min(maxDrag, effectiveDelta));
       swipe.deltaX = effectiveDelta;
       if (swipe.view) {
-        const progress = Math.min(1, Math.abs(effectiveDelta) / Math.max(1, window.innerWidth));
         swipe.view.style.transform = `translate3d(${effectiveDelta}px, 0, 0)`;
-        swipe.view.style.opacity = String(1 - progress * 0.45);
       }
     });
 
@@ -739,26 +703,10 @@
     };
 
     document.addEventListener("pointerup", (event) => {
-      if (tabScrub && event.pointerId === tabScrub.pointerId) {
-        tabScrub = null;
-        const targetId = getNavViewIdAtPoint(event.clientX, event.clientY);
-        if (targetId && targetId !== currentId) {
-          suppressClickUntil = Date.now() + 350;
-          showView(targetId, {
-            updateHash: true,
-            scroll: false
-          });
-        }
-        return;
-      }
       finishSwipe(event);
     });
 
     document.addEventListener("pointercancel", (event) => {
-      if (tabScrub && event.pointerId === tabScrub.pointerId) {
-        tabScrub = null;
-        return;
-      }
       if (!swipe || event.pointerId !== swipe.pointerId) return;
       const state = swipe;
       swipe = null;

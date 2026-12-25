@@ -669,7 +669,7 @@ function updateContent_(payload) {
   }
   const editableFields = {
     actividades: { titulo: "titulo", descripcion: "descripcion", duracion: "duracion" },
-    youtube: { titulo: "titulo", descripcion: "descripcion", fecha: "fecha", categoria: "categoria", tipo: "tipo" },
+    youtube: { titulo: "titulo", descripcion: "descripcion", fecha: "fecha", categoria: "categoria", tipo: "tipo", miniatura: "miniatura" },
     astrochaza: { nombre: "nombre", precio: "precio", descripcion: "descripcion", visible: "visible" },
     eventos: { nombre: "nombre", fecha: "fecha", categorias: "categoria", lugar: "lugar", descripcion: "descripcion" }
   };
@@ -818,7 +818,7 @@ function validateContentField_(sheetName, field, value) {
   }
   const limits = {
     titulo: 180, categoria: 100, descripcion: 4000, idealPara: 300, duracion: 120,
-    fecha: 80, tipo: 30, nombre: 180, lugar: 200
+    fecha: 80, tipo: 30, nombre: 180, lugar: 200, miniatura: 2000
   };
   const text = String(value == null ? "" : value).trim();
   if (sheetName === "youtube" && field === "titulo" && text.length > 100) {
@@ -862,7 +862,7 @@ function parseVisibleValue_(value) {
 function appendVideoFromFeed_(rawId, updates) {
   const id = String(rawId || "").trim();
   if (!/^[\w-]{11}$/.test(id)) throw new Error("La grabación no tiene un identificador de YouTube válido.");
-  const allowed = ["titulo", "descripcion", "fecha", "categoria", "tipo"];
+  const allowed = ["titulo", "descripcion", "fecha", "categoria", "tipo", "miniatura"];
   if (Object.keys(updates).some((field) => allowed.indexOf(field) < 0)) throw new Error("Se intentó editar un campo no permitido.");
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -876,15 +876,14 @@ function appendVideoFromFeed_(rawId, updates) {
       descripcion: validateContentField_("youtube", "descripcion", values.descripcion || ""),
       fecha: String(values.fecha || "").trim(),
       categoria: validateContentField_("youtube", "categoria", values.categoria),
-      tipo: validateContentField_("youtube", "tipo", values.tipo)
+      tipo: validateContentField_("youtube", "tipo", values.tipo),
+      miniatura: validateContentField_("youtube", "miniatura", String(values.miniatura || "").trim() || youtubeThumbnailUrl_(id))
     };
     Object.keys(normalized).forEach((key) => {
       const column = table.headers.indexOf(key);
       if (column < 0) throw new Error(`Falta la columna ${key} en la hoja youtube.`);
       row[column] = normalized[key];
     });
-    const thumbnailColumn = table.headers.indexOf("miniatura");
-    if (thumbnailColumn >= 0) row[thumbnailColumn] = youtubeThumbnailUrl_(id);
     const rowNumber = Math.max(table.sheet.getLastRow() + 1, 2);
     const range = table.sheet.getRange(rowNumber, 1, 1, row.length);
     range.setNumberFormat("@");
@@ -936,7 +935,7 @@ function sincronizarYouTube() {
         fecha,
         categoria: resolveYouTubeCategory_(existing.categoria, item),
         tipo: item.tipo || existing.tipo || "Video",
-        miniatura: youtubeThumbnailUrl_(id)
+        miniatura: String(existing.miniatura || "").trim() || youtubeThumbnailUrl_(id)
       };
     });
 

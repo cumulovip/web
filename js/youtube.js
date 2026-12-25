@@ -249,6 +249,7 @@
           <span class="video-card__body">
             <span class="video-card__title">${escapeHTML(video.titulo)}</span>
             ${meta ? `<span class="video-card__meta">${escapeHTML(meta)}</span>` : ""}
+            ${video.descripcion ? `<span class="video-card__description">${escapeHTML(video.descripcion)}</span>` : ""}
           </span>
         `;
         card.addEventListener("click", () => selectVideo(video, true, true));

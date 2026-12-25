@@ -17,7 +17,8 @@
       { name: "descripcion", label: "Descripción del video", type: "textarea" },
       { name: "fecha", label: "Fecha", required: true },
       { name: "categoria", label: "Categoría", type: "select", options: ["Conferencias", "Astrolecturas", "Divulgación"], required: true },
-      { name: "tipo", label: "Formato", type: "select", options: ["Video", "Short"], required: true }
+      { name: "tipo", label: "Formato", type: "select", options: ["Video", "Short"], required: true },
+      { name: "miniatura", label: "URL de la miniatura" }
     ],
     astrochaza: [
       { name: "nombre", label: "Nombre", required: true },
@@ -152,7 +153,21 @@
     activeRecord = record;
     title.textContent = record.sheet === "youtube" ? "Editar grabación" : "Editar ficha";
     note.hidden = true;
-    editorFields.innerHTML = record.fields.map((field) => renderField(record.values, field)).join("");
+    const thumbnail = record.sheet === "youtube"
+      ? `<div class="content-editor__thumbnail">
+          <span>Miniatura</span>
+          <img data-content-editor-thumbnail src="${escapeHTML(record.values.miniatura || (record.values.id ? `https://i.ytimg.com/vi/${encodeURIComponent(record.values.id)}/hqdefault.jpg` : ""))}" alt="Miniatura de ${escapeHTML(record.values.titulo || "la grabación")}">
+        </div>`
+      : "";
+    editorFields.innerHTML = thumbnail + record.fields.map((field) => renderField(record.values, field)).join("");
+    const thumbnailInput = form.querySelector('[name="miniatura"]');
+    const thumbnailPreview = form.querySelector("[data-content-editor-thumbnail]");
+    if (thumbnailInput && thumbnailPreview) {
+      thumbnailInput.addEventListener("input", () => {
+        const nextThumbnail = thumbnailInput.value.trim();
+        thumbnailPreview.src = nextThumbnail || (record.values.id ? `https://i.ytimg.com/vi/${encodeURIComponent(record.values.id)}/hqdefault.jpg` : "");
+      });
+    }
     submitButton.textContent = "Guardar cambios";
     setStatus("");
     if (!dialog.open) dialog.showModal();
