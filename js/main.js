@@ -390,21 +390,6 @@
       /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))
   );
 
-  const requestMobileFullscreen = () => {
-    if (!isMobileDevice()) return;
-    const root = document.documentElement;
-    const active = document.fullscreenElement || document.webkitFullscreenElement;
-    if (active) return;
-    const request = root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen;
-    if (!request) return;
-    try {
-      const result = request.call(root);
-      if (result && typeof result.catch === "function") result.catch(() => {});
-    } catch (error) {
-      void error;
-    }
-  };
-
   const renderSocialLinks = () => {
     document.querySelectorAll("[data-social-links]").forEach((container) => {
       const variant = container.dataset.socialLinks || "contact";
@@ -509,13 +494,6 @@
       }
     };
 
-    const getDirectionBetween = (fromId, toId) => {
-      const fromIndex = views.findIndex((view) => view.id === fromId);
-      const toIndex = views.findIndex((view) => view.id === toId);
-      if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return "";
-      return toIndex > fromIndex ? "next" : "prev";
-    };
-
     const animateViewEntry = (target, direction) => {
       if (!target || !direction) return;
       target.classList.remove("view-enter-next", "view-enter-prev");
@@ -531,7 +509,6 @@
       if (!target) return;
       const previousScrollY = window.scrollY;
       currentId = target.id;
-      if (target.id === "inicio") requestMobileFullscreen();
       views.forEach((view) => {
         const active = view === target;
         if (!active) {
@@ -603,7 +580,7 @@
     const handleLocation = () => {
       const id = getHashId();
       if (views.some((view) => view.id === id)) {
-        showView(id, { updateHash: false, scroll: true });
+        showView(id, { updateHash: false, scroll: false });
       } else if (id && document.getElementById(id)) {
         document.getElementById(id).scrollIntoView({ behavior: "auto", block: "start" });
       }
@@ -616,8 +593,7 @@
         event.preventDefault();
         const id = href.slice(1);
         if (views.some((view) => view.id === id)) {
-          const direction = getDirectionBetween(currentId, id);
-          showView(id, { updateHash: id !== currentId, scroll: true, direction });
+          showView(id, { updateHash: id !== currentId, scroll: false });
         } else {
           scrollToHashTarget(id);
         }
@@ -688,7 +664,7 @@
       const navLink = event.target && event.target.closest ? event.target.closest(".nav-menu .nav-link") : null;
       if (navLink) {
         if (event.cancelable) event.preventDefault();
-        tabScrub = { pointerId: event.pointerId, startId: currentId };
+        tabScrub = { pointerId: event.pointerId };
         return;
       }
       if ((header && header.classList.contains("is-open")) || shouldIgnoreSwipe(event.target)) {
@@ -764,15 +740,13 @@
 
     document.addEventListener("pointerup", (event) => {
       if (tabScrub && event.pointerId === tabScrub.pointerId) {
-        const state = tabScrub;
         tabScrub = null;
         const targetId = getNavViewIdAtPoint(event.clientX, event.clientY);
         if (targetId && targetId !== currentId) {
           suppressClickUntil = Date.now() + 350;
           showView(targetId, {
             updateHash: true,
-            scroll: false,
-            direction: getDirectionBetween(state.startId, targetId)
+            scroll: false
           });
         }
         return;
@@ -808,8 +782,7 @@
         if (!href.startsWith("#")) return;
         event.preventDefault();
         const id = href.slice(1);
-        const direction = getDirectionBetween(currentId, id);
-        showView(id, { updateHash: id !== currentId, scroll: true, direction });
+        showView(id, { updateHash: id !== currentId, scroll: false });
       });
     }
 
