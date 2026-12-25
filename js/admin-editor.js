@@ -36,6 +36,10 @@
     if (field.name === "fecha" && record.fechaTexto !== undefined) {
       const text = String(record.fechaTexto || "").trim();
       if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+      const yearFirst = /^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/.exec(text);
+      if (yearFirst) {
+        return `${yearFirst[1]}-${String(yearFirst[2]).padStart(2, "0")}-${String(yearFirst[3]).padStart(2, "0")}`;
+      }
       const spanishDate = /^(\d{1,2})\s+de\s+([a-záéíóúü]+)\s+de\s+(\d{4})$/i.exec(text);
       if (spanishDate) {
         const monthNames = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];

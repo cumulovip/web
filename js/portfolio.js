@@ -29,6 +29,43 @@
     enero: 0, febrero: 1, marzo: 2, abril: 3, mayo: 4, junio: 5,
     julio: 6, agosto: 7, septiembre: 8, setiembre: 8, octubre: 9, noviembre: 10, diciembre: 11
   };
+  const EVENT_MONTH_NAMES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+  const formatEventDate = (value) => {
+    const text = String(value || "").trim();
+    if (!text) return "";
+    const ymd = /^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[T\s].*)?$/.exec(text);
+    if (ymd) {
+      const year = Number(ymd[1]);
+      const month = Number(ymd[2]);
+      const day = Number(ymd[3]);
+      const date = new Date(year, month - 1, day);
+      if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) {
+        return `${day} de ${EVENT_MONTH_NAMES[month - 1]} de ${year}`;
+      }
+    }
+    const dmy = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/.exec(text);
+    if (dmy) {
+      let day = Number(dmy[1]);
+      let month = Number(dmy[2]);
+      const year = Number(dmy[3]);
+      if (month > 12 && day <= 12) {
+        const swap = day;
+        day = month;
+        month = swap;
+      }
+      const date = new Date(year, month - 1, day);
+      if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) {
+        return `${day} de ${EVENT_MONTH_NAMES[month - 1]} de ${year}`;
+      }
+    }
+    const spanishDate = /^(\d{1,2})\s+de\s+([a-záéíóúü]+)\s+de\s+(\d{4})$/i.exec(text);
+    if (spanishDate) {
+      const month = EVENT_MONTHS[spanishDate[2].toLowerCase()];
+      if (month !== undefined) return `${Number(spanishDate[1])} de ${EVENT_MONTH_NAMES[month]} de ${spanishDate[3]}`;
+    }
+    return text;
+  };
 
   const getEventTimestamp = (event) => {
     const text = String(event.fechaTexto || "").trim();
@@ -39,7 +76,7 @@
         return Date.UTC(Number(spanishDate[3]), month, Number(spanishDate[1]));
       }
     }
-    const isoDate = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text);
+    const isoDate = /^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/.exec(text);
     if (isoDate) {
       return Date.UTC(Number(isoDate[1]), Number(isoDate[2]) - 1, Number(isoDate[3]));
     }
@@ -144,7 +181,7 @@
     const title = getEventTitle(event);
     const detailUrl = `evento.html?id=${encodeURIComponent(title)}`;
     const description = event.descripcion || "";
-    const dateText = event.fechaTexto || "";
+    const dateText = formatEventDate(event.fechaTexto || "");
     const cityLabel = getCityLabel(event);
     const isSemillero = Array.isArray(event.categorias) && event.categorias.some(
       (category) => normalizeCategory(category) === normalizeCategory("Actividades del semillero")
@@ -158,8 +195,8 @@
         <div class="event-card__body">
           <h3 class="event-card__title">${escapeHTML(title)}</h3>
           ${dateText || cityLabel ? `<div class="event-card__when">
-            ${dateText ? `<p class="event-card__date">${escapeHTML(dateText)}</p>` : ""}
             ${cityLabel ? `<p class="event-card__city">${escapeHTML(cityLabel)}</p>` : ""}
+            ${dateText ? `<p class="event-card__date">${escapeHTML(dateText)}</p>` : ""}
           </div>` : ""}
           ${description ? `<p class="event-card__desc">${escapeHTML(description)}</p>` : ""}
         </div>

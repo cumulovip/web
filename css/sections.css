@@ -914,7 +914,8 @@
   line-height: 1.35;
 }
 
-.event-card__city {
+.event-card__city,
+.event-card__date {
   color: var(--muted);
   font-size: 0.8rem;
 }
@@ -1245,8 +1246,8 @@
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
   background: rgba(99, 102, 241, 0.88);
@@ -1261,9 +1262,9 @@
 }
 
 .video-card__play svg {
-  width: 18px;
-  height: 18px;
-  margin-left: 2px;
+  width: 30px;
+  height: 30px;
+  margin-left: 3px;
 }
 
 .video-card__media .badge {
