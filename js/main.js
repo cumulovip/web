@@ -384,7 +384,7 @@
   };
 
   const isMobileDevice = () => (
-    window.matchMedia("(max-width: 820px)").matches &&
+    window.matchMedia("(max-width: 980px)").matches &&
     (navigator.maxTouchPoints > 0 ||
       window.matchMedia("(pointer: coarse)").matches ||
       /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent))
@@ -509,16 +509,40 @@
       }
     };
 
-    const showView = (id, { updateHash = false, scroll = true } = {}) => {
+    const getDirectionBetween = (fromId, toId) => {
+      const fromIndex = views.findIndex((view) => view.id === fromId);
+      const toIndex = views.findIndex((view) => view.id === toId);
+      if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return "";
+      return toIndex > fromIndex ? "next" : "prev";
+    };
+
+    const animateViewEntry = (target, direction) => {
+      if (!target || !direction) return;
+      target.classList.remove("view-enter-next", "view-enter-prev");
+      void target.offsetWidth;
+      target.classList.add(direction === "prev" ? "view-enter-prev" : "view-enter-next");
+      const clear = () => target.classList.remove("view-enter-next", "view-enter-prev");
+      target.addEventListener("animationend", clear, { once: true });
+      window.setTimeout(clear, 500);
+    };
+
+    const showView = (id, { updateHash = false, scroll = true, direction = "" } = {}) => {
       const target = views.find((view) => view.id === id) || defaultView;
       if (!target) return;
       currentId = target.id;
       if (target.id === "inicio") requestMobileFullscreen();
       views.forEach((view) => {
         const active = view === target;
+        if (!active) {
+          view.classList.remove("is-view-dragging", "view-enter-next", "view-enter-prev");
+          view.style.transition = "";
+          view.style.transform = "";
+          view.style.opacity = "";
+        }
         view.hidden = !active;
         view.classList.toggle("is-active", active);
       });
+      animateViewEntry(target, direction);
       document.body.classList.toggle("view-productos", target.id === "astrochaza");
       document.body.classList.toggle("view-inicio", target.id === "inicio");
       if (target.id !== "astrochaza") {
@@ -588,42 +612,190 @@
         event.preventDefault();
         const id = href.slice(1);
         if (views.some((view) => view.id === id)) {
-          showView(id, { updateHash: id !== currentId, scroll: true });
+          const direction = getDirectionBetween(currentId, id);
+          showView(id, { updateHash: id !== currentId, scroll: true, direction });
         } else {
           scrollToHashTarget(id);
         }
       });
     });
 
-    let swipeStart = null;
+    let swipe = null;
+    let tabScrub = null;
+    let suppressClickUntil = 0;
+    const currentView = () => views.find((view) => view.id === currentId) || null;
+    const clearViewDrag = (view, animateBack = false) => {
+      if (!view) return;
+      if (!animateBack) {
+        view.classList.remove("is-view-dragging");
+        view.style.transition = "";
+        view.style.transform = "";
+        view.style.opacity = "";
+        return;
+      }
+      if (!view.classList.contains("is-view-dragging")) return;
+      view.classList.remove("is-view-dragging");
+      view.style.transition = "transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease";
+      view.style.transform = "translate3d(0px, 0, 0)";
+      view.style.opacity = "1";
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        view.style.transition = "";
+        view.style.transform = "";
+        view.style.opacity = "";
+      };
+      view.addEventListener("transitionend", finish, { once: true });
+      window.setTimeout(finish, 350);
+    };
     const shouldIgnoreSwipe = (target) => Boolean(
-      target && target.closest("a, button, input, select, textarea, iframe, video, audio, label, [contenteditable='true'], [role='slider'], .event-carousel, .book__viewport")
+      target && target.closest("select, input, textarea, [contenteditable='true'], [role='slider'], .nav-menu, .hero__visual, .book__viewport, .event-carousel")
     );
+    const getNavLinkAtPoint = (x, y) => {
+      const element = document.elementFromPoint(x, y);
+      const direct = element && element.closest ? element.closest(".nav-link") : null;
+      if (direct && menu && menu.contains(direct)) return direct;
+      const padding = 12;
+      for (let index = 0; index < navLinks.length; index += 1) {
+        const link = navLinks[index];
+        if (!menu || !menu.contains(link)) continue;
+        const rect = link.getBoundingClientRect();
+        if (x >= rect.left && x <= rect.right && y >= rect.top - padding && y <= rect.bottom + padding) {
+          return link;
+        }
+      }
+      return null;
+    };
+    const activateNavLinkAtPoint = (x, y, { force = false } = {}) => {
+      const link = getNavLinkAtPoint(x, y);
+      if (!link) return null;
+      const href = link.getAttribute("href") || "";
+      if (!href.startsWith("#")) return null;
+      const id = href.slice(1);
+      if (!views.some((view) => view.id === id)) return null;
+      if (force || id !== currentId) {
+        showView(id, { updateHash: false, scroll: true });
+      }
+      return id;
+    };
+
     document.addEventListener("pointerdown", (event) => {
-      if (!isMobileDevice() || event.pointerType !== "touch" || !event.isPrimary) {
-        swipeStart = null;
+      if (!isMobileDevice() || (event.pointerType !== "touch" && event.pointerType !== "pen") || !event.isPrimary) {
+        swipe = null;
+        return;
+      }
+      const navLink = event.target && event.target.closest ? event.target.closest(".nav-menu .nav-link") : null;
+      if (navLink) {
+        if (event.cancelable) event.preventDefault();
+        tabScrub = { pointerId: event.pointerId, startId: currentId };
+        activateNavLinkAtPoint(event.clientX, event.clientY, { force: true });
         return;
       }
       if ((header && header.classList.contains("is-open")) || shouldIgnoreSwipe(event.target)) {
-        swipeStart = null;
+        swipe = null;
         return;
       }
-      swipeStart = { x: event.clientX, y: event.clientY };
+      swipe = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        deltaX: 0,
+        dragging: false,
+        view: null
+      };
     });
-    document.addEventListener("pointerup", (event) => {
-      if (!swipeStart) return;
-      const deltaX = event.clientX - swipeStart.x;
-      const deltaY = event.clientY - swipeStart.y;
-      swipeStart = null;
-      if (Math.abs(deltaX) < 64 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return;
+
+    document.addEventListener("pointermove", (event) => {
+      if (tabScrub && event.pointerId === tabScrub.pointerId) {
+        if (event.cancelable) event.preventDefault();
+        activateNavLinkAtPoint(event.clientX, event.clientY);
+        return;
+      }
+      if (!swipe || event.pointerId !== swipe.pointerId) return;
+      const deltaX = event.clientX - swipe.startX;
+      const deltaY = event.clientY - swipe.startY;
+      if (!swipe.dragging) {
+        if (Math.abs(deltaX) < 8 && Math.abs(deltaY) < 8) return;
+        if (Math.abs(deltaY) >= Math.abs(deltaX)) {
+          swipe = null;
+          return;
+        }
+        swipe.dragging = true;
+        swipe.view = currentView();
+        if (swipe.view) swipe.view.classList.add("is-view-dragging");
+      }
+      if (event.cancelable) event.preventDefault();
       const currentIndex = views.findIndex((view) => view.id === currentId);
-      const nextIndex = currentIndex + (deltaX < 0 ? 1 : -1);
-      if (nextIndex < 0 || nextIndex >= views.length) return;
-      showView(views[nextIndex].id, { updateHash: true, scroll: true });
+      let effectiveDelta = deltaX;
+      const hasPrev = currentIndex > 0;
+      const hasNext = currentIndex < views.length - 1;
+      if ((effectiveDelta > 0 && !hasPrev) || (effectiveDelta < 0 && !hasNext)) effectiveDelta *= 0.22;
+      const maxDrag = window.innerWidth * 0.72;
+      effectiveDelta = Math.max(-maxDrag, Math.min(maxDrag, effectiveDelta));
+      swipe.deltaX = effectiveDelta;
+      if (swipe.view) {
+        const progress = Math.min(1, Math.abs(effectiveDelta) / Math.max(1, window.innerWidth));
+        swipe.view.style.transform = `translate3d(${effectiveDelta}px, 0, 0)`;
+        swipe.view.style.opacity = String(1 - progress * 0.45);
+      }
     });
-    document.addEventListener("pointercancel", () => {
-      swipeStart = null;
+
+    const finishSwipe = (event) => {
+      if (!swipe || event.pointerId !== swipe.pointerId) return;
+      const state = swipe;
+      swipe = null;
+      if (!state.dragging) return;
+      suppressClickUntil = Date.now() + 350;
+      const currentIndex = views.findIndex((view) => view.id === currentId);
+      const threshold = Math.min(110, Math.max(56, window.innerWidth * 0.16));
+      const goNext = state.deltaX < -threshold;
+      const goPrev = state.deltaX > threshold;
+      const nextIndex = currentIndex + (goNext ? 1 : goPrev ? -1 : 0);
+      if ((goNext || goPrev) && nextIndex >= 0 && nextIndex < views.length) {
+        clearViewDrag(state.view, false);
+        showView(views[nextIndex].id, {
+          updateHash: true,
+          scroll: true,
+          direction: goNext ? "next" : "prev"
+        });
+      } else {
+        clearViewDrag(state.view, true);
+      }
+    };
+
+    document.addEventListener("pointerup", (event) => {
+      if (tabScrub && event.pointerId === tabScrub.pointerId) {
+        const startId = tabScrub.startId;
+        tabScrub = null;
+        if (currentId !== startId) {
+          showView(currentId, { updateHash: true, scroll: false });
+        }
+        return;
+      }
+      finishSwipe(event);
     });
+
+    document.addEventListener("pointercancel", (event) => {
+      if (tabScrub && event.pointerId === tabScrub.pointerId) {
+        tabScrub = null;
+        return;
+      }
+      if (!swipe || event.pointerId !== swipe.pointerId) return;
+      const state = swipe;
+      swipe = null;
+      if (state.dragging) {
+        suppressClickUntil = Date.now() + 350;
+        clearViewDrag(state.view, true);
+      }
+    });
+
+    document.addEventListener("click", (event) => {
+      if (Date.now() >= suppressClickUntil) return;
+      suppressClickUntil = 0;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
 
     const brandLink = header ? header.querySelector(".brand") : null;
     if (brandLink) {
@@ -632,7 +804,8 @@
         if (!href.startsWith("#")) return;
         event.preventDefault();
         const id = href.slice(1);
-        showView(id, { updateHash: id !== currentId, scroll: true });
+        const direction = getDirectionBetween(currentId, id);
+        showView(id, { updateHash: id !== currentId, scroll: true, direction });
       });
     }
 

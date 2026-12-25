@@ -10,6 +10,57 @@
   padding-top: calc(var(--header-h) + clamp(4rem, 6vw, 5rem));
 }
 
+.view.is-view-dragging {
+  transition: none !important;
+  will-change: transform, opacity;
+}
+
+@keyframes view-enter-next {
+  from {
+    opacity: 0.4;
+    transform: translate3d(46px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes view-enter-prev {
+  from {
+    opacity: 0.4;
+    transform: translate3d(-46px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.view.view-enter-next {
+  animation: view-enter-next 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.view.view-enter-prev {
+  animation: view-enter-prev 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (max-width: 980px) {
+  html,
+  body {
+    overscroll-behavior-x: none;
+  }
+
+  body {
+    touch-action: pan-y pinch-zoom;
+  }
+
+  .nav-menu,
+  .nav-links {
+    touch-action: none;
+  }
+}
+
 .hero__inner {
   position: relative;
   z-index: 1;
@@ -780,7 +831,7 @@
 
 .cv-filters {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: center;
   gap: 0.6rem 0.75rem;
   margin-bottom: 1.2rem;
@@ -1124,6 +1175,29 @@
   margin-left: 4px;
 }
 
+.youtube-note {
+  display: none;
+  margin: 0.35rem 0 0;
+  color: var(--yellow);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+body.admin-editing .youtube-note {
+  display: block;
+}
+
+.youtube-note a {
+  color: var(--brand);
+  font-weight: 700;
+  text-decoration: none;
+  transition: filter var(--transition);
+}
+
+.youtube-note a:hover {
+  filter: brightness(1.35);
+}
+
 .youtube-info {
   display: flex;
   flex-direction: column;
@@ -1356,6 +1430,38 @@
   gap: 1.35rem;
 }
 
+.astrochaza-admin-status {
+  margin: 0 0 1rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text-soft);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.astrochaza-admin-status[hidden] {
+  display: none;
+}
+
+.astrochaza-admin-status[data-type="success"] {
+  color: #bbf7d0;
+  border-color: rgba(74, 222, 128, 0.3);
+  background: rgba(20, 83, 45, 0.18);
+}
+
+.astrochaza-admin-status[data-type="error"] {
+  color: #fecaca;
+  border-color: rgba(248, 113, 113, 0.3);
+  background: rgba(127, 29, 29, 0.18);
+}
+
+.astrochaza-admin-status[data-type="info"] {
+  color: #bfdbfe;
+  border-color: rgba(96, 165, 250, 0.3);
+  background: rgba(30, 58, 138, 0.18);
+}
+
 .product-card {
   position: relative;
   cursor: pointer;
@@ -1373,6 +1479,73 @@
   transform: translateY(-5px);
   border-color: rgba(250, 204, 21, 0.4);
   box-shadow: var(--shadow-md);
+}
+
+.product-card--hidden {
+  border-style: dashed;
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.product-card--hidden .product-card__media img {
+  opacity: 0.45;
+  filter: grayscale(0.4);
+}
+
+.product-card__status {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 3;
+  padding: 0.28rem 0.55rem;
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  border-radius: var(--radius-pill);
+  background: rgba(5, 6, 15, 0.9);
+  color: #fecaca;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.product-card__visibility {
+  position: absolute;
+  top: 0.65rem;
+  left: 3.35rem;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 2.45rem;
+  height: 2.45rem;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  background: rgba(5, 6, 15, 0.88);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  transition: background var(--transition), border-color var(--transition), transform var(--transition), opacity var(--transition);
+}
+
+.product-card__visibility:hover,
+.product-card__visibility:focus-visible {
+  transform: scale(1.06);
+  border-color: var(--yellow);
+  background: rgba(5, 6, 15, 0.98);
+}
+
+.product-card__visibility:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.product-card__visibility svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.product-card--hidden .product-card__visibility {
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fecaca;
 }
 
 .product-card__media {
@@ -2195,7 +2368,7 @@ body.view-inicio .footer-partners {
   }
 
   .cv-filters {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .filters {

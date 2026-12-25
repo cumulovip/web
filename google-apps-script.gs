@@ -495,6 +495,7 @@ function getContentSheetData_(sheetName) {
         precio: parsePrice_(row.precio),
         imagen: String(row.imagen || ""),
         descripcion: String(row.descripcion || ""),
+        visible: parseVisibleValue_(row.visible),
         _row: row._row
       }));
     return { Astrochaza };
@@ -607,7 +608,7 @@ function updateContent_(payload) {
   const editableFields = {
     actividades: { titulo: "titulo", descripcion: "descripcion", duracion: "duracion" },
     youtube: { titulo: "titulo", fecha: "fecha", categoria: "categoria", tipo: "tipo" },
-    astrochaza: { nombre: "nombre", precio: "precio", descripcion: "descripcion" },
+    astrochaza: { nombre: "nombre", precio: "precio", descripcion: "descripcion", visible: "visible" },
     eventos: { nombre: "nombre", fecha: "fecha", categorias: "categoria", lugar: "lugar", descripcion: "descripcion" }
   };
   const fields = editableFields[sheetName];
@@ -624,6 +625,7 @@ function updateContent_(payload) {
     let sheet;
     let columns;
     let lastRow;
+    let columnsLength = 0;
     if (sheetName === "eventos") {
       const layout = getEventLayout_(getEventSheet_());
       sheet = layout.sheet;
@@ -633,9 +635,15 @@ function updateContent_(payload) {
       const table = getContentTable_(sheetName);
       sheet = table.sheet;
       columns = Object.fromEntries(table.headers.map((header, index) => [header, index]));
+      columnsLength = table.headers.length;
       lastRow = sheet.getLastRow();
     }
     if (rowNumber > lastRow) throw new Error("La ficha ya no existe en la hoja.");
+    if (sheetName === "astrochaza" && requestedFields.indexOf("visible") >= 0 && columns.visible === undefined) {
+      sheet.getRange(1, columnsLength + 1).setValue("visible");
+      columns.visible = columnsLength;
+      columnsLength += 1;
+    }
     requestedFields.forEach((field) => {
       const column = columns[fields[field]];
       if (column === undefined || column < 0) throw new Error(`Falta la columna ${fields[field]} en la hoja ${sheetName}.`);
@@ -691,6 +699,8 @@ function createContent_(payload) {
       row[column] = validateContentField_(sheetName, field, values[field]);
     });
     row[table.headers.indexOf("imagen")] = schema.image;
+    const visibleColumn = table.headers.indexOf("visible");
+    if (sheetName === "astrochaza" && visibleColumn >= 0) row[visibleColumn] = "Sí";
     const rowNumber = Math.max(table.sheet.getLastRow() + 1, 2);
     const range = table.sheet.getRange(rowNumber, 1, 1, row.length);
     range.setNumberFormat("@");
@@ -715,6 +725,12 @@ function validateContentField_(sheetName, field, value) {
     const price = parsePrice_(value);
     if (!Number.isFinite(price) || price < 0) throw new Error("Ingresa un precio válido.");
     return price;
+  }
+  if (sheetName === "astrochaza" && field === "visible") {
+    const key = normalizeKey_(value);
+    if (["si", "true", "1", "visible", "mostrar", "yes"].indexOf(key) >= 0) return "Sí";
+    if (["no", "false", "0", "oculto", "ocultar", "hidden"].indexOf(key) >= 0) return "No";
+    throw new Error("El valor de visibilidad del producto no es válido.");
   }
   if (sheetName === "eventos" && field === "categorias") {
     const categories = parseEventCategories_(value);
@@ -752,6 +768,11 @@ function validateContentField_(sheetName, field, value) {
 function parsePrice_(value) {
   const normalized = String(value == null ? "" : value).replace(/[^\d-]/g, "");
   return normalized ? Number(normalized) : NaN;
+}
+
+function parseVisibleValue_(value) {
+  const key = normalizeKey_(value);
+  return ["no", "false", "0", "oculto", "ocultar", "hidden"].indexOf(key) < 0;
 }
 
 function appendVideoFromFeed_(rawId, updates) {

@@ -1,7 +1,13 @@
 (() => {
   "use strict";
 
-  const { CONFIG, fetchSheet, escapeHTML, advanceImageVariant, renderState, renderSkeletons, observeReveals } = window.Cumulo;
+  const { CONFIG, fetchSheet, escapeHTML, advanceImageVariant, renderState, renderSkeletons, observeReveals, updateContent } = window.Cumulo;
+
+  const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.7 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2"/><path d="M6.6 6.6A17.5 17.5 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M2 2l20 20"/></svg>';
+
+  const isProductVisible = (product) => !product || product.visible !== false;
+  const isEditingMode = () => Boolean(window.CumuloAdmin && window.CumuloAdmin.enabled);
 
   const isAstrochazaData = (data) => Boolean(
     data && Array.isArray(data.Astrochaza) && data.Astrochaza.length > 0 &&
@@ -29,24 +35,28 @@
 
   const createProductCard = (product, index) => {
     const card = document.createElement("article");
-    card.className = "product-card";
+    const isVisible = isProductVisible(product);
+    const editing = isEditingMode();
+    card.className = `product-card${isVisible ? "" : " product-card--hidden"}`;
     card.dataset.reveal = "";
     card.style.transitionDelay = `${Math.min(index, 5) * 60}ms`;
     const price = formatPrice(product.precio, "COP");
     const image = product.imagen || document.getElementById("astrochaza").dataset.defaultImage;
+    const visibilityLabel = isVisible ? "Ocultar" : "Mostrar";
     card.innerHTML = `
       <div class="product-card__media">
         <img src="${escapeHTML(image)}" alt="${escapeHTML(product.nombre)}" loading="lazy" width="1200" height="1200">
-        <button class="product-card__cart" type="button" data-add-to-cart="${escapeHTML(product.id)}" aria-label="Agregar ${escapeHTML(product.nombre)} al carrito">
+        ${isVisible ? `<button class="product-card__cart" type="button" data-add-to-cart="${escapeHTML(product.id)}" aria-label="Agregar ${escapeHTML(product.nombre)} al carrito">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1"/><circle cx="17" cy="20" r="1"/><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 8H6"/></svg>
           <span class="cart-qty" data-product-qty="${escapeHTML(product.id)}" hidden>0</span>
-        </button>
+        </button>` : '<span class="product-card__status">Oculto</span>'}
       </div>
       <div class="product-card__body">
         <h3 class="product-card__title">${escapeHTML(product.nombre)}</h3>
         <p class="product-card__price">${escapeHTML(price)}</p>
         <p class="product-card__desc">${escapeHTML(product.descripcion)}</p>
       </div>
+      ${editing ? `<button class="product-card__visibility" type="button" data-toggle-product-visibility="${escapeHTML(product.id)}" aria-label="${visibilityLabel} ${escapeHTML(product.nombre)}" title="${visibilityLabel} producto">${isVisible ? ICON_EYE_OFF : ICON_EYE}</button>` : ""}
     `;
     window.CumuloAdmin.registerCard(card, {
       sheet: "astrochaza",
@@ -71,19 +81,27 @@
     const cartTotal = document.getElementById("astrochazaCartTotal");
     const buyButton = document.getElementById("astrochazaCartBuy");
     const cartToggle = document.querySelector(".floating-cart");
+    const adminStatus = document.getElementById("astrochazaAdminStatus");
     const cart = new Map();
     let products = [];
     const whatsappNumber = section.dataset.whatsappNumber;
     let lastFocused = null;
 
+    const setAdminStatus = (message, type = "error") => {
+      if (!adminStatus) return;
+      adminStatus.textContent = message;
+      adminStatus.dataset.type = type;
+      adminStatus.hidden = !message;
+    };
     const getProduct = (id) => products.find((product) => product.id == id);
     const getCartItems = () => [...cart.entries()]
       .map(([id, quantity]) => ({ product: getProduct(id), quantity }))
-      .filter((item) => item.product && item.quantity > 0);
+      .filter((item) => item.product && item.quantity > 0 && isProductVisible(item.product));
     const getCartCount = () => getCartItems().reduce((total, item) => total + item.quantity, 0);
     const getCartTotal = () => getCartItems().reduce((total, item) => total + (item.product.precio * item.quantity), 0);
     const renderProducts = () => {
-      const sortedProducts = [...products];
+      const visibleProducts = isEditingMode() ? products : products.filter(isProductVisible);
+      const sortedProducts = [...visibleProducts];
       const compareNames = (a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" });
       const sortValue = sortSelect ? sortSelect.value : "name-asc";
       if (sortValue === "price-asc") {
@@ -187,9 +205,49 @@
     };
 
     const addToCart = (id) => {
-      if (!getProduct(id)) return;
+      const product = getProduct(id);
+      if (!product || !isProductVisible(product)) return;
       cart.set(id, (cart.get(id) || 0) + 1);
       renderCart();
+    };
+    const toggleProductVisibility = async (id) => {
+      const product = getProduct(id);
+      if (!product || !isEditingMode()) return;
+      const nextVisible = !isProductVisible(product);
+      const button = Array.from(grid.querySelectorAll("[data-toggle-product-visibility]"))
+        .find((item) => item.dataset.toggleProductVisibility == id) || null;
+      if (button) {
+        button.disabled = true;
+        button.setAttribute("aria-busy", "true");
+      }
+      setAdminStatus("Actualizando visibilidad…", "info");
+      try {
+        const token = sessionStorage.getItem("cumulo-admin-token") || "";
+        const result = await updateContent({
+          sheet: "astrochaza",
+          row: product._row,
+          identity: product.id,
+          updates: { visible: nextVisible },
+          token
+        });
+        if (!result || result.ok !== true) {
+          throw new Error(result && result.error ? result.error : "Apps Script no confirmó los cambios.");
+        }
+        product.visible = nextVisible;
+        if (!nextVisible) cart.delete(id);
+        renderProducts();
+        renderCart();
+        setAdminStatus(
+          nextVisible ? "El producto vuelve a ser visible para los visitantes." : "El producto quedó oculto para los visitantes.",
+          "success"
+        );
+      } catch (error) {
+        if (button && button.isConnected) {
+          button.disabled = false;
+          button.removeAttribute("aria-busy");
+        }
+        setAdminStatus(error && error.message ? error.message : "No se pudo actualizar la visibilidad del producto.", "error");
+      }
     };
 
     const changeCartItem = (id, action) => {
@@ -206,6 +264,13 @@
     };
 
     grid.addEventListener("click", (event) => {
+      const visibilityButton = event.target.closest("[data-toggle-product-visibility]");
+      if (visibilityButton && grid.contains(visibilityButton)) {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleProductVisibility(visibilityButton.dataset.toggleProductVisibility);
+        return;
+      }
       const button = event.target.closest("[data-add-to-cart]");
       if (button && grid.contains(button)) {
         addToCart(button.dataset.addToCart);
@@ -252,7 +317,10 @@
       renderSkeletons(grid, 3);
       try {
         const data = await fetchSheet("astrochaza", isAstrochazaData);
-        products = data.Astrochaza;
+        products = data.Astrochaza.map((product) => ({
+          ...product,
+          visible: product.visible !== false
+        }));
         renderProducts();
         grid.setAttribute("aria-busy", "false");
         renderCart();
@@ -270,6 +338,11 @@
 
     window.addEventListener("cumulo:content-updated", (event) => {
       if (event.detail && event.detail.sheet === "astrochaza") load();
+    });
+    window.addEventListener("cumulo:admin-mode-changed", () => {
+      if (!isEditingMode()) setAdminStatus("");
+      renderProducts();
+      renderCart();
     });
 
     renderCart();
