@@ -3,7 +3,11 @@ const PROFILE_HEADERS = ["nombre", "correo"];
 const EVENT_SHEET_NAME = "eventos";
 const EVENT_HEADERS = ["nombre", "fecha", "lugar", "descripcion", "categorias", "imagen", "fotos", "carpetaDrive"];
 const UPCOMING_EVENT_SHEET_NAME = "calendario";
-const UPCOMING_EVENT_HEADERS = ["idEvento", "titulo", "fecha", "hora", "horaFin", "lugar", "categorias", "descripcion", "inscripcion", "imagen"];
+const UPCOMING_EVENT_HEADERS = ["idEvento", "titulo", "fecha", "hora", "horaFin", "lugar", "categorias", "descripcion", "cupos", "imagen"];
+const INSCRIPTION_SHEET_NAME = "inscripciones";
+const INSCRIPTION_HEADERS = ["nombre", "correo", "telefono", "actividad", "fecha", "terminos"];
+const ATTENDANCE_SHEET_NAME = "asistencias";
+const ATTENDANCE_HEADERS = ["correo", "fecha", "actividad", "palabraClave"];
 const GOOGLE_CALENDAR_ID = "f4e0d91fbde37ba431e1047bd5c11622d14f30bf63445a940e85b68e19a44e4c@group.calendar.google.com";
 const DRIVE_IMAGE_FOLDERS = {
   calendario: "1ax6xarVC9Idry1KmhEOBxK1sDcgXnars",
@@ -18,7 +22,7 @@ const CONTENT_SHEETS = {
   admins: "admins"
 };
 const YOUTUBE_SHEET_NAME = "youtube";
-const YOUTUBE_HEADERS = ["id", "titulo", "descripcion", "fecha", "categoria", "tipo", "miniatura", "enlace"];
+const YOUTUBE_HEADERS = ["id", "titulo", "descripcion", "fecha", "categoria", "visualizaciones", "miniatura", "enlace", "duracion"];
 const YOUTUBE_CATEGORIES = ["Conferencias", "Astrolecturas", "Divulgación"];
 const YOUTUBE_PLAYLISTS = [
   { categoria: "Conferencias", id: "PLZjIIckpV_cr1EC7rW2wH-6rA80LyMjA9" },
@@ -94,66 +98,66 @@ const YOUTUBE_KNOWN_DATES = {
   "3U8CDk0tfe0": "2026-12-24"
 };
 const YOUTUBE_SEED_VIDEOS = [
-  {"id":"gwqUk_32Enw","titulo":"Presentación Taller   Señales de vida en otros mundos","tipo":"Video"},
-  {"id":"-K4zdki3yOE","titulo":"Volcanes","tipo":"Video"},
-  {"id":"--TC8eDnbZo","titulo":"Buscando nuestra herencia química - Mariana Echeverri, ingeniera química AUDIO CON PROBLEMAS","tipo":"Video"},
-  {"id":"_QMi_RZEZ14","titulo":"Charla Andrés Molina","tipo":"Video"},
-  {"id":"Xy7cPDudtnc","titulo":"La Física del Universo - Juan Camilo Buitrago","tipo":"Video"},
-  {"id":"c7Rp7iK-ALU","titulo":"Telescopios espaciales y terrestres","tipo":"Video"},
-  {"id":"xRskDrTZ5gU","titulo":"Eclipses Segunda Parte","tipo":"Video"},
-  {"id":"3U8CDk0tfe0","titulo":"¿Conoces todos los festivales de astronomía en Colombia?","tipo":"Video"},
-  {"id":"DcIXneID4xg","titulo":"Un viaje por el Sistema Solar ☀️ #sistemasolar  #astronomia #mercurio","tipo":"Short"},
-  {"id":"1LyWoWdTNGQ","titulo":"Ultimo dia de astrolecturas","tipo":"Video"},
-  {"id":"Z96cStQn5ho","titulo":"Rocas errantes, una amenaza?","tipo":"Video"},
-  {"id":"kY2u9rqpS7M","titulo":"Los NEO y el cintur[on de asteroides","tipo":"Video"},
-  {"id":"1EBC7_RVq0c","titulo":"charla","tipo":"Video"},
-  {"id":"Z21Emmu4KZo","titulo":"Astrolecturas Jueves 28 de mayo de 2026","tipo":"Video"},
-  {"id":"BTxR2z_pYL8","titulo":"Fabricando radiotelescopios para estudiar en universo - Laura Palacino","tipo":"Video"},
-  {"id":"e47HuqYNE5w","titulo":"Observa Marte en el firmamento","tipo":"Video"},
-  {"id":"yyjWxnq33K8","titulo":"¿Cómo le enseñamos a las maquinas a entender el universo? - Dra. Ingrid Vanessa Daza Perilla","tipo":"Video"},
-  {"id":"E1ojxambsco","titulo":"💥 Parte 2: ¿Cómo se forma una supernova? El destino final de una estrella masiva puede ser extremo🚀✨","tipo":"Short"},
-  {"id":"36KzbUQkxiE","titulo":"Marte y su órbita","tipo":"Video"},
-  {"id":"dvTEa78_C8I","titulo":"Nuevo domo planetario OAN","tipo":"Video"},
-  {"id":"QKeNscBYRrE","titulo":"Viajando por el mundo con Javi","tipo":"Video"},
-  {"id":"AO4Whg-nC9M","titulo":"Conjunciones","tipo":"Video"},
-  {"id":"y82ZwcWblwk","titulo":"¿Qué es la mecánica celeste?","tipo":"Video"},
-  {"id":"IyWK7R4GtdU","titulo":"Diferenciación de la tierra a través de la planetología comparada","tipo":"Video"},
-  {"id":"AsnFKU56E_w","titulo":"🚀 #artemisii ¿Cómo está construido el cohete que llevó a los astronautas alrededor de la Luna?","tipo":"Short"},
-  {"id":"rw_wx1B6XR8","titulo":"Descubre losmisterios de Marte","tipo":"Video"},
-  {"id":"iD5y3UM__MI","titulo":"Explorando Venus y Marte","tipo":"Video"},
-  {"id":"98l8q6juONw","titulo":"El sistema solar interior","tipo":"Video"},
-  {"id":"RxNiGBoCOZ4","titulo":"El origen de la luna","tipo":"Video"},
-  {"id":"BHQJ__HygMc","titulo":"Transmisión Eclipse Total de Luna","tipo":"Video"},
-  {"id":"5NXXSiINcSw","titulo":"✨¿Cómo se forma una super Nova?✨@astronomiaOAN  #astronomia #supernova","tipo":"Short"},
-  {"id":"dXkuXPUi1W4","titulo":"Sistema Solar - Un viaje con copérnico, Kepler y Galileo - Juan Pablo  Garavito","tipo":"Video"},
-  {"id":"Juu7TBFpvCo","titulo":"¿De qué esta compuesta la luna?","tipo":"Video"},
-  {"id":"P-19WQ8fotk","titulo":"¿De qué esta compuesta la luna?","tipo":"Video"},
-  {"id":"p1y_kdusBgM","titulo":"El universo: Todo lo que debes saber - Juan Diego Rodriguez","tipo":"Video"},
-  {"id":"zu3oiposF8E","titulo":"¿Por qué siempre vemos la misma cara de la Luna?","tipo":"Video"},
-  {"id":"VzLI5fVFsyE","titulo":"Catástrofes cósmicas","tipo":"Video"},
-  {"id":"BYLy8XRbLYw","titulo":"Newton y la gravedad","tipo":"Video"},
-  {"id":"D2Eura4uS_4","titulo":"Óptica activa y adaptativa en la astronomía","tipo":"Video"},
-  {"id":"00xxTUNRtrg","titulo":"LA ESTRELLA","tipo":"Video"},
-  {"id":"AmJqhpHVy40","titulo":"Astrofotografía Urbana en Bogotá","tipo":"Video"},
-  {"id":"TJ6N5yNpsDU","titulo":"LLEGÓ LA ASTRONAVIDAD!!!","tipo":"Video"},
-  {"id":"cFPWaHuqGu0","titulo":"Caracterización de las galaxias","tipo":"Video"},
-  {"id":"biA960THHdI","titulo":"¡¡¿QUÉ ES UN SOLSTICIO Y UN EQUINOCCIO?!!","tipo":"Video"},
-  {"id":"hgG7rc2_E9w","titulo":"A que no sabías esto del PLANETA TIERRA","tipo":"Video"},
-  {"id":"oygoQJII3Vo","titulo":"Charla Entre Estrellas y Planetas, la pieza faltante","tipo":"Video"},
-  {"id":"EMEHAdiJqzQ","titulo":"¿QUÉ PASARÍA SI LA TIERRA Y LA LUNA SE SEPARARÁN?","tipo":"Video"},
-  {"id":"HGFgXq9SEeg","titulo":"🌎El equinoccio nos recuerda el equilibrio perfecto entre el día y la noche🌞🌛 #astronomía #equinoccio","tipo":"Short"},
-  {"id":"E7ErQH8ZllE","titulo":"El 22 de septiembre ocurre un equilibrio perfecto entre el día y la noche durante el equinoccio 🤗✨","tipo":"Short"},
-  {"id":"IlEn6XO8PnM","titulo":"Un día como hoy nació una mujer que no solo miró las estrellas, las entendió. ✨🔭#astronomía #ciencia","tipo":"Short"},
-  {"id":"LRO3vsx3YVU","titulo":"✨️Descubrió los primeros púlsares, pero su humildad brilló más que el premio✨️ #astronomía #ciencia","tipo":"Short"},
-  {"id":"LxMU7R2TgJA","titulo":"astronomia","tipo":"Video"},
-  {"id":"qfikCYvgTzM","titulo":"Astrolecturas - La Estrella y Polaris","tipo":"Video"},
-  {"id":"gWMlDHTgsmw","titulo":"Ray Bradbury - Los desterrados, La ciudad - Club de astrolectura","tipo":"Video"},
-  {"id":"tHkfnXbLfUw","titulo":"Astronomía al viento - Cúmulo","tipo":"Video"},
-  {"id":"-Nk-2AtHE7k","titulo":"El hombre ilustrado - Ray Bradbury - Cuentos de terror y astronomía","tipo":"Video"},
-  {"id":"IAwl5sPSLF4","titulo":"El hombre ilustrado - Ray Bradbury - Cuentos de terror y astronomía","tipo":"Video"},
-  {"id":"qFNDRCTRfd0","titulo":"¿Qué es una galaxia activa? ¿Vivimos en una? | Sebastián Rueda Blanco | 26 de septiembre del 2025","tipo":"Video"},
-  {"id":"A92kIqVXlx0","titulo":"El color que cayó del cielo -  H.P Lovecraft","tipo":"Video"},
-  {"id":"WGwD4E967DY","titulo":"Matemáticas y astronomía | Camilo Arana | 19 de septiembre","tipo":"Video"}
+  {"id":"gwqUk_32Enw","titulo":"Presentación Taller   Señales de vida en otros mundos"},
+  {"id":"-K4zdki3yOE","titulo":"Volcanes"},
+  {"id":"--TC8eDnbZo","titulo":"Buscando nuestra herencia química - Mariana Echeverri, ingeniera química AUDIO CON PROBLEMAS"},
+  {"id":"_QMi_RZEZ14","titulo":"Charla Andrés Molina"},
+  {"id":"Xy7cPDudtnc","titulo":"La Física del Universo - Juan Camilo Buitrago"},
+  {"id":"c7Rp7iK-ALU","titulo":"Telescopios espaciales y terrestres"},
+  {"id":"xRskDrTZ5gU","titulo":"Eclipses Segunda Parte"},
+  {"id":"3U8CDk0tfe0","titulo":"¿Conoces todos los festivales de astronomía en Colombia?"},
+  {"id":"DcIXneID4xg","titulo":"Un viaje por el Sistema Solar ☀️ #sistemasolar  #astronomia #mercurio"},
+  {"id":"1LyWoWdTNGQ","titulo":"Ultimo dia de astrolecturas"},
+  {"id":"Z96cStQn5ho","titulo":"Rocas errantes, una amenaza?"},
+  {"id":"kY2u9rqpS7M","titulo":"Los NEO y el cintur[on de asteroides"},
+  {"id":"1EBC7_RVq0c","titulo":"charla"},
+  {"id":"Z21Emmu4KZo","titulo":"Astrolecturas Jueves 28 de mayo de 2026"},
+  {"id":"BTxR2z_pYL8","titulo":"Fabricando radiotelescopios para estudiar en universo - Laura Palacino"},
+  {"id":"e47HuqYNE5w","titulo":"Observa Marte en el firmamento"},
+  {"id":"yyjWxnq33K8","titulo":"¿Cómo le enseñamos a las maquinas a entender el universo? - Dra. Ingrid Vanessa Daza Perilla"},
+  {"id":"E1ojxambsco","titulo":"💥 Parte 2: ¿Cómo se forma una supernova? El destino final de una estrella masiva puede ser extremo🚀✨"},
+  {"id":"36KzbUQkxiE","titulo":"Marte y su órbita"},
+  {"id":"dvTEa78_C8I","titulo":"Nuevo domo planetario OAN"},
+  {"id":"QKeNscBYRrE","titulo":"Viajando por el mundo con Javi"},
+  {"id":"AO4Whg-nC9M","titulo":"Conjunciones"},
+  {"id":"y82ZwcWblwk","titulo":"¿Qué es la mecánica celeste?"},
+  {"id":"IyWK7R4GtdU","titulo":"Diferenciación de la tierra a través de la planetología comparada"},
+  {"id":"AsnFKU56E_w","titulo":"🚀 #artemisii ¿Cómo está construido el cohete que llevó a los astronautas alrededor de la Luna?"},
+  {"id":"rw_wx1B6XR8","titulo":"Descubre losmisterios de Marte"},
+  {"id":"iD5y3UM__MI","titulo":"Explorando Venus y Marte"},
+  {"id":"98l8q6juONw","titulo":"El sistema solar interior"},
+  {"id":"RxNiGBoCOZ4","titulo":"El origen de la luna"},
+  {"id":"BHQJ__HygMc","titulo":"Transmisión Eclipse Total de Luna"},
+  {"id":"5NXXSiINcSw","titulo":"✨¿Cómo se forma una super Nova?✨@astronomiaOAN  #astronomia #supernova"},
+  {"id":"dXkuXPUi1W4","titulo":"Sistema Solar - Un viaje con copérnico, Kepler y Galileo - Juan Pablo  Garavito"},
+  {"id":"Juu7TBFpvCo","titulo":"¿De qué esta compuesta la luna?"},
+  {"id":"P-19WQ8fotk","titulo":"¿De qué esta compuesta la luna?"},
+  {"id":"p1y_kdusBgM","titulo":"El universo: Todo lo que debes saber - Juan Diego Rodriguez"},
+  {"id":"zu3oiposF8E","titulo":"¿Por qué siempre vemos la misma cara de la Luna?"},
+  {"id":"VzLI5fVFsyE","titulo":"Catástrofes cósmicas"},
+  {"id":"BYLy8XRbLYw","titulo":"Newton y la gravedad"},
+  {"id":"D2Eura4uS_4","titulo":"Óptica activa y adaptativa en la astronomía"},
+  {"id":"00xxTUNRtrg","titulo":"LA ESTRELLA"},
+  {"id":"AmJqhpHVy40","titulo":"Astrofotografía Urbana en Bogotá"},
+  {"id":"TJ6N5yNpsDU","titulo":"LLEGÓ LA ASTRONAVIDAD!!!"},
+  {"id":"cFPWaHuqGu0","titulo":"Caracterización de las galaxias"},
+  {"id":"biA960THHdI","titulo":"¡¡¿QUÉ ES UN SOLSTICIO Y UN EQUINOCCIO?!!"},
+  {"id":"hgG7rc2_E9w","titulo":"A que no sabías esto del PLANETA TIERRA"},
+  {"id":"oygoQJII3Vo","titulo":"Charla Entre Estrellas y Planetas, la pieza faltante"},
+  {"id":"EMEHAdiJqzQ","titulo":"¿QUÉ PASARÍA SI LA TIERRA Y LA LUNA SE SEPARARÁN?"},
+  {"id":"HGFgXq9SEeg","titulo":"🌎El equinoccio nos recuerda el equilibrio perfecto entre el día y la noche🌞🌛 #astronomía #equinoccio"},
+  {"id":"E7ErQH8ZllE","titulo":"El 22 de septiembre ocurre un equilibrio perfecto entre el día y la noche durante el equinoccio 🤗✨"},
+  {"id":"IlEn6XO8PnM","titulo":"Un día como hoy nació una mujer que no solo miró las estrellas, las entendió. ✨🔭#astronomía #ciencia"},
+  {"id":"LRO3vsx3YVU","titulo":"✨️Descubrió los primeros púlsares, pero su humildad brilló más que el premio✨️ #astronomía #ciencia"},
+  {"id":"LxMU7R2TgJA","titulo":"astronomia"},
+  {"id":"qfikCYvgTzM","titulo":"Astrolecturas - La Estrella y Polaris"},
+  {"id":"gWMlDHTgsmw","titulo":"Ray Bradbury - Los desterrados, La ciudad - Club de astrolectura"},
+  {"id":"tHkfnXbLfUw","titulo":"Astronomía al viento - Cúmulo"},
+  {"id":"-Nk-2AtHE7k","titulo":"El hombre ilustrado - Ray Bradbury - Cuentos de terror y astronomía"},
+  {"id":"IAwl5sPSLF4","titulo":"El hombre ilustrado - Ray Bradbury - Cuentos de terror y astronomía"},
+  {"id":"qFNDRCTRfd0","titulo":"¿Qué es una galaxia activa? ¿Vivimos en una? | Sebastián Rueda Blanco | 26 de septiembre del 2025"},
+  {"id":"A92kIqVXlx0","titulo":"El color que cayó del cielo -  H.P Lovecraft"},
+  {"id":"WGwD4E967DY","titulo":"Matemáticas y astronomía | Camilo Arana | 19 de septiembre"}
 ];
 const YOUTUBE_SEED_CATEGORIES = {
   "gwqUk_32Enw": "Divulgación",
@@ -402,6 +406,16 @@ function doPost(e) {
     payload = JSON.parse(e && e.postData && e.postData.contents || "{}");
     const action = String(payload.action || "").trim().toLowerCase();
     if (action === "upsert") return jsonOutput_(upsertProfile_(payload, lock));
+    if (action === "submitregistration") {
+      const result = submitRegistration_(payload);
+      storeOperationStatus_(payload.operationId, result);
+      return jsonOutput_(result);
+    }
+    if (action === "submitattendance") {
+      const result = submitAttendance_(payload);
+      storeOperationStatus_(payload.operationId, result);
+      return jsonOutput_(result);
+    }
     if (action === "addevent" || action === "add_event") return jsonOutput_(addEvent_(payload, lock));
     if (action === "createcalendarevent") {
       const result = createCalendarEvent_(payload, lock);
@@ -425,6 +439,11 @@ function doPost(e) {
     }
     if (action === "uploadcontentimage") {
       const result = uploadContentImage_(payload);
+      storeOperationStatus_(payload.operationId, result);
+      return jsonOutput_(result);
+    }
+    if (action === "uploadyoutubethumbnail") {
+      const result = uploadYouTubeThumbnail_(payload);
       storeOperationStatus_(payload.operationId, result);
       return jsonOutput_(result);
     }
@@ -478,6 +497,180 @@ function upsertProfile_(payload, lock) {
       nombre: username,
       correo: email
     }
+  };
+}
+
+function submitRegistration_(payload) {
+  const nombre = normalizeText_(payload.nombre, 120, "nombre");
+  const email = normalizeEmail_(payload.correo);
+  if (!email || email.length > 254 || !isValidEmail_(email)) {
+    throw new Error("Ingresa un correo válido.");
+  }
+  const telefono = normalizePhone_(payload.telefono);
+  if (!isAcceptedTerms_(payload.terminos)) {
+    throw new Error("Debes aceptar los términos y condiciones.");
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const linkedEvent = getLinkedCalendarEvent_(payload);
+    const { actividad, fecha } = assertLinkedEventFields_(payload, linkedEvent);
+    const inscriptionCounts = getInscriptionCountsByEvent_();
+    const capacity = parseCalendarEventDescription_(linkedEvent.event.getDescription()).cupos;
+    const availableSpots = getAvailableEventSpots_(linkedEvent.event, capacity, inscriptionCounts);
+    if (availableSpots === 0) {
+      throw new Error("No quedan cupos disponibles para este evento.");
+    }
+    const row = appendFormRow_(INSCRIPTION_SHEET_NAME, INSCRIPTION_HEADERS, {
+      nombre,
+      correo: email,
+      telefono,
+      actividad,
+      fecha,
+      terminos: "Sí"
+    });
+    return {
+      ok: true,
+      message: "Inscripción registrada.",
+      row,
+      cuposDisponibles: availableSpots == null ? null : availableSpots - 1
+    };
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+}
+
+function submitAttendance_(payload) {
+  const linkedEvent = getLinkedCalendarEvent_(payload);
+  const { actividad, fecha } = assertLinkedEventFields_(payload, linkedEvent);
+  assertAttendanceOpen_(linkedEvent);
+
+  const email = normalizeEmail_(payload.correo);
+  if (!email || email.length > 254 || !isValidEmail_(email)) {
+    throw new Error("Ingresa un correo válido.");
+  }
+  const palabraClave = normalizeText_(payload.palabraClave, 120, "palabra clave");
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const row = appendFormRow_(ATTENDANCE_SHEET_NAME, ATTENDANCE_HEADERS, {
+      correo: email,
+      fecha,
+      actividad,
+      palabraClave
+    });
+    return { ok: true, message: "Asistencia registrada.", row };
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+}
+
+function assertAttendanceOpen_(linkedEvent) {
+  const now = Date.now();
+  if (now < linkedEvent.startAt) {
+    throw new Error("El evento aún no ha comenzado. El formulario de asistencia solo está disponible mientras el evento está en curso.");
+  }
+  if (now > linkedEvent.endAt) {
+    throw new Error("El evento ya pasó. El formulario de asistencia ya no está disponible.");
+  }
+}
+
+function getLinkedCalendarEvent_(payload) {
+  const eventId = String(payload.eventId == null ? "" : payload.eventId).trim();
+  if (!eventId) throw new Error("Falta el identificador del evento.");
+  if (eventId.length > 500) throw new Error("El identificador del evento no es válido.");
+  const calendar = CalendarApp.getCalendarById(GOOGLE_CALENDAR_ID);
+  if (!calendar) throw new Error("No se pudo acceder al calendario de Cúmulo Bogotá.");
+  let event = null;
+  try {
+    event = calendar.getEventById(eventId);
+  } catch (error) {
+    event = null;
+  }
+  if (!event) throw new Error("El evento ya no está disponible.");
+  const startTime = event.getStartTime();
+  const endTime = event.getEndTime();
+  return {
+    event,
+    title: String(event.getTitle() || "").trim(),
+    eventDate: Utilities.formatDate(startTime, Session.getScriptTimeZone(), "yyyy-MM-dd"),
+    startAt: startTime.getTime(),
+    endAt: endTime.getTime()
+  };
+}
+
+function assertLinkedEventFields_(payload, linkedEvent) {
+  const actividad = normalizeText_(payload.actividad, 180, "actividad");
+  const fecha = String(payload.fecha == null ? "" : payload.fecha).trim();
+  if (!linkedEvent.title || normalizeKey_(actividad) !== normalizeKey_(linkedEvent.title)) {
+    throw new Error("La actividad no coincide con la ficha del evento.");
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || fecha !== linkedEvent.eventDate) {
+    throw new Error("La fecha no coincide con la ficha del evento.");
+  }
+  return {
+    actividad: linkedEvent.title,
+    fecha: linkedEvent.eventDate
+  };
+}
+
+function normalizePhone_(value) {
+  const text = normalizeText_(value, 30, "teléfono");
+  const digits = text.replace(/\D/g, "");
+  if (!/^[+\d\s().-]+$/.test(text) || digits.length < 7 || digits.length > 15) {
+    throw new Error("Ingresa un teléfono válido.");
+  }
+  return text;
+}
+
+function isAcceptedTerms_(value) {
+  if (value === true) return true;
+  if (value === false || value == null) return false;
+  return ["true", "on", "1", "si", "acepto", "yes"].indexOf(normalizeKey_(value)) >= 0;
+}
+
+function appendFormRow_(sheetName, requiredHeaders, values) {
+  const layout = getFormLayout_(sheetName, requiredHeaders);
+  const row = new Array(layout.headers.length).fill("");
+  Object.keys(values).forEach((field) => {
+    const column = layout.columns[normalizeHeader_(field)];
+    if (column === undefined) throw new Error(`Falta la columna ${field} en la hoja ${sheetName}.`);
+    row[column] = values[field];
+  });
+  const rowNumber = Math.max(layout.sheet.getLastRow() + 1, 2);
+  const range = layout.sheet.getRange(rowNumber, 1, 1, row.length);
+  range.setNumberFormat("@");
+  range.setValues([row]);
+  return rowNumber;
+}
+
+function getFormLayout_(sheetName, requiredHeaders) {
+  const spreadsheet = getSpreadsheet_();
+  let sheet = spreadsheet.getSheetByName(sheetName);
+  if (!sheet) {
+    const key = normalizeHeader_(sheetName);
+    sheet = spreadsheet.getSheets().find((candidate) => normalizeHeader_(candidate.getName()) === key);
+  }
+  if (!sheet) sheet = spreadsheet.insertSheet(sheetName);
+  const lastColumn = sheet.getLastColumn();
+  const hasHeaderRow = sheet.getLastRow() > 0 && lastColumn > 0;
+  let headers = hasHeaderRow
+    ? sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0].map(normalizeHeader_)
+    : [];
+  if (headers.length === 1 && !headers[0]) headers = [];
+  requiredHeaders.forEach((header) => {
+    const key = normalizeHeader_(header);
+    if (headers.indexOf(key) >= 0) return;
+    const column = headers.length + 1;
+    sheet.getRange(1, column).setNumberFormat("@").setValue(header);
+    headers.push(key);
+  });
+  return {
+    sheet,
+    headers,
+    columns: Object.fromEntries(headers.map((header, index) => [header, index]))
   };
 }
 
@@ -559,9 +752,10 @@ function getContentSheetData_(sheetName) {
         descripcion: String(row.descripcion || ""),
         fecha: String(row.fecha || ""),
         categoria: String(row.categoria || "Divulgación"),
-        tipo: String(row.tipo || "Video"),
+        visualizaciones: String(row.visualizaciones || ""),
         miniatura: String(row.miniatura || ""),
         enlace: String(row.enlace || youtubeVideoUrl_(row.id)),
+        duracion: String(row.duracion || ""),
         _row: row._row
       }));
     return { videos };
@@ -859,6 +1053,59 @@ function uploadContentImage_(payload) {
       file.setTrashed(true);
       throw error;
     }
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+}
+
+function uploadYouTubeThumbnail_(payload) {
+  requireAdminSession_(payload.token);
+  const id = String(payload.id || payload.videoId || "").trim();
+  if (!/^[\w-]{11}$/.test(id)) throw new Error("La grabación no tiene un identificador de YouTube válido.");
+  const mimeType = String(payload.mimeType || "").trim().toLowerCase().split(";")[0];
+  if (mimeType !== "image/jpeg" && mimeType !== "image/png") {
+    throw new Error("La miniatura debe ser una imagen JPEG o PNG.");
+  }
+  const encoded = String(payload.imageBase64 || "");
+  if (!encoded || encoded.length > 4 * 1024 * 1024) {
+    throw new Error("La miniatura está vacía o supera el límite de 2 MB.");
+  }
+  const bytes = Utilities.base64Decode(encoded);
+  if (bytes.length < 4 || bytes.length > 2 * 1024 * 1024) {
+    throw new Error("La miniatura debe pesar entre 4 bytes y 2 MB.");
+  }
+  const header = bytes.slice(0, 4).map((byte) => (byte + 256) % 256);
+  const isJpeg = mimeType === "image/jpeg" && header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
+  const isPng = mimeType === "image/png" && header[0] === 0x89 && header[1] === 0x50 && header[2] === 0x4e && header[3] === 0x47;
+  if (!isJpeg && !isPng) throw new Error("El archivo no contiene una imagen JPEG o PNG válida.");
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const response = UrlFetchApp.fetch(
+      `https://youtube.googleapis.com/upload/youtube/v3/thumbnails/set?uploadType=media&videoId=${encodeURIComponent(id)}`,
+      {
+        method: "post",
+        contentType: mimeType,
+        muteHttpExceptions: true,
+        headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` },
+        payload: bytes
+      }
+    );
+    const result = parseYouTubeApiResponse_(response, "No se pudo actualizar la miniatura en YouTube.");
+    if (!result.items || !result.items.length) throw new Error("YouTube no confirmó el cambio de miniatura.");
+    const details = result.items[0] || {};
+    const thumbnail = details.maxres || details.standard || details.high || details.medium || details.default || {};
+    const miniatura = String(thumbnail.url || "").trim() || `${youtubeThumbnailUrl_(id)}?v=${Date.now()}`;
+
+    const table = getContentTable_("youtube");
+    const miniaturaColumn = table.headers.indexOf("miniatura");
+    if (miniaturaColumn < 0) throw new Error("Falta la columna miniatura en la hoja youtube.");
+    const row = table.rows.find((item) => String(item.id || "").trim() === id);
+    if (row) {
+      table.sheet.getRange(row._row, miniaturaColumn + 1).setNumberFormat("@").setValue(miniatura);
+    }
+    return { ok: true, miniatura };
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
@@ -1218,7 +1465,7 @@ function validateContentField_(sheetName, field, value) {
   }
   const limits = {
     titulo: 180, categoria: 100, descripcion: 4000, idealPara: 300, duracion: 120,
-    fecha: 80, tipo: 30, nombre: 180, lugar: 200, miniatura: 2000
+    fecha: 80, nombre: 180, lugar: 200, miniatura: 2000
   };
   const text = String(value == null ? "" : value).trim();
   if (sheetName === "youtube" && field === "titulo" && text.length > 100) {
@@ -1231,7 +1478,7 @@ function validateContentField_(sheetName, field, value) {
     throw new Error("La miniatura debe tener un enlace público HTTPS directo a una imagen.");
   }
   const label = field === "idealPara" ? "Ideal para" : field;
-  const requiredTextFields = ["titulo", "nombre", "fecha", "categoria", "tipo", "lugar"];
+  const requiredTextFields = ["titulo", "nombre", "fecha", "categoria", "lugar"];
   if ((sheetName === "actividades" || sheetName === "astrochaza") && field === "descripcion") {
     requiredTextFields.push("descripcion");
   }
@@ -1242,9 +1489,6 @@ function validateContentField_(sheetName, field, value) {
   if (text.length > maxLength) throw new Error(`El campo ${label} supera el máximo de ${maxLength} caracteres.`);
   if (sheetName === "youtube" && field === "categoria" && ["Conferencias", "Astrolecturas", "Divulgación"].indexOf(text) < 0) {
     throw new Error("La categoría de grabación no es válida.");
-  }
-  if (sheetName === "youtube" && field === "tipo" && ["Video", "Short"].indexOf(text) < 0) {
-    throw new Error("El tipo de grabación no es válido.");
   }
   if (sheetName === "eventos" && field === "fecha" && /^\d{4}-\d{2}-\d{2}$/.test(text)) {
     return formatEventDate_(text);
@@ -1276,7 +1520,7 @@ function appendVideoFromFeed_(rawId, updates, preservedValues) {
     const table = getContentTable_("youtube");
     const row = new Array(table.headers.length).fill("");
     const preserved = {};
-    ["titulo", "descripcion", "fecha", "categoria", "tipo", "miniatura"].forEach((field) => {
+    ["titulo", "descripcion", "fecha", "categoria", "visualizaciones", "miniatura", "duracion"].forEach((field) => {
       if (preservedValues && Object.prototype.hasOwnProperty.call(preservedValues, field)) {
         preserved[field] = preservedValues[field];
       }
@@ -1286,8 +1530,9 @@ function appendVideoFromFeed_(rawId, updates, preservedValues) {
       descripcion: "",
       fecha: "",
       categoria: "Divulgación",
-      tipo: "Video",
-      miniatura: youtubeThumbnailUrl_(id)
+      visualizaciones: "",
+      miniatura: youtubeThumbnailUrl_(id),
+      duracion: ""
     }, preserved, updates);
     const normalized = {
       id,
@@ -1295,10 +1540,17 @@ function appendVideoFromFeed_(rawId, updates, preservedValues) {
       descripcion: validateContentField_("youtube", "descripcion", values.descripcion || ""),
       fecha: String(values.fecha || "").trim(),
       categoria: validateContentField_("youtube", "categoria", values.categoria),
-      tipo: validateContentField_("youtube", "tipo", values.tipo),
       miniatura: validateContentField_("youtube", "miniatura", String(values.miniatura || "").trim() || youtubeThumbnailUrl_(id)),
       enlace: youtubeVideoUrl_(id)
     };
+    let youtubeDetails = {};
+    try {
+      youtubeDetails = fetchYouTubeVideoDetails_([id])[id] || {};
+    } catch (error) {
+      Logger.log(`No se pudieron leer las visualizaciones y la duración de ${id}: ${error.message || error}`);
+    }
+    normalized.visualizaciones = normalizeYouTubeViewCount_(youtubeDetails.viewCount || values.visualizaciones);
+    normalized.duracion = formatYouTubeDuration_(youtubeDetails.duration) || formatYouTubeDuration_(values.duracion);
     Object.keys(normalized).forEach((key) => {
       const column = table.headers.indexOf(key);
       if (column < 0) throw new Error(`Falta la columna ${key} en la hoja youtube.`);
@@ -1344,27 +1596,28 @@ function sincronizarYouTube() {
 
     const channelItems = fetchYouTubeChannelItems_();
     if (!channelItems.length) throw new Error("No se pudieron obtener los videos del canal de YouTube.");
-    const youtubeSnippets = fetchYouTubeVideoSnippets_(channelItems.map((item) => item.id));
+    const youtubeDetails = fetchYouTubeVideoDetails_(channelItems.map((item) => item.id));
     const merged = {};
 
     channelItems.forEach((item) => {
       const id = item.id;
       if (!id || !/^[\w-]{11}$/.test(id) || merged[id]) return;
       const existing = existingById[id] || {};
-      const snippet = youtubeSnippets[id] || {};
+      const details = youtubeDetails[id] || {};
       const existingDate = String(existing.fecha || "").trim();
       const fecha = item.fecha || YOUTUBE_KNOWN_DATES[id] || (/^\d{4}-\d{2}-\d{2}$/.test(existingDate) ? existingDate : "");
       merged[id] = {
         id,
-        titulo: String(snippet.title || item.titulo || existing.titulo || "Video de Cúmulo").trim(),
-        descripcion: Object.prototype.hasOwnProperty.call(snippet, "description")
-          ? String(snippet.description || "")
+        titulo: String(details.title || item.titulo || existing.titulo || "Video de Cúmulo").trim(),
+        descripcion: Object.prototype.hasOwnProperty.call(details, "description")
+          ? String(details.description || "")
           : String(existing.descripcion || ""),
         fecha,
         categoria: resolveYouTubeCategory_(existing.categoria, item),
-        tipo: item.tipo || existing.tipo || "Video",
+        visualizaciones: normalizeYouTubeViewCount_(details.viewCount || existing.visualizaciones),
         miniatura: String(existing.miniatura || "").trim() || youtubeThumbnailUrl_(id),
-        enlace: youtubeVideoUrl_(id)
+        enlace: youtubeVideoUrl_(id),
+        duracion: formatYouTubeDuration_(details.duration) || formatYouTubeDuration_(existing.duracion)
       };
     });
 
@@ -1424,6 +1677,11 @@ function getYouTubeLayout_(sheet) {
     ? sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0].map(normalizeHeader_)
     : [];
   if (headers.length === 1 && !headers[0]) headers = [];
+  const legacyTypeColumn = headers.indexOf("tipo");
+  if (legacyTypeColumn >= 0 && headers.indexOf("visualizaciones") < 0) {
+    headers[legacyTypeColumn] = "visualizaciones";
+    sheet.getRange(1, legacyTypeColumn + 1).setNumberFormat("@").setValue("visualizaciones");
+  }
   const needsLinkColumn = headers.indexOf("enlace") < 0;
   YOUTUBE_HEADERS.forEach((header) => {
     if (headers.indexOf(header) < 0) {
@@ -1442,7 +1700,7 @@ function getYouTubeLayout_(sheet) {
 function updateYouTubeVideoMetadata_(rawId, updates) {
   const id = String(rawId || "").trim();
   if (!/^[\w-]{11}$/.test(id)) throw new Error("La grabación no tiene un identificador de YouTube válido.");
-  const current = fetchYouTubeVideoSnippets_([id])[id];
+  const current = fetchYouTubeVideoDetails_([id])[id];
   if (!current) throw new Error(`No se encontró el video ${id} en el canal de YouTube.`);
 
   const snippet = {
@@ -1512,22 +1770,44 @@ function authorizeYouTubeApi_() {
   parseYouTubeApiResponse_(response, "No se pudo autorizar el acceso a YouTube.");
 }
 
-function fetchYouTubeVideoSnippets_(rawIds) {
+function normalizeYouTubeViewCount_(value) {
+  const digits = String(value == null ? "" : value).replace(/\D/g, "");
+  return digits ? String(Number(digits)) : "";
+}
+
+function formatYouTubeDuration_(rawDuration) {
+  const text = String(rawDuration || "").trim();
+  if (/^\d+:\d{2}(?::\d{2})?$/.test(text)) return text;
+  const match = text.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
+  if (!match) return "";
+  const hours = Number(match[1] || 0);
+  const minutes = Number(match[2] || 0);
+  const seconds = Number(match[3] || 0);
+  if (!hours && !minutes && !seconds) return "";
+  if (hours) return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+function fetchYouTubeVideoDetails_(rawIds) {
   const ids = Array.from(new Set(rawIds.map((id) => String(id || "").trim()).filter((id) => /^[\w-]{11}$/.test(id))));
-  const snippets = {};
+  const details = {};
   for (let start = 0; start < ids.length; start += 50) {
     const batch = ids.slice(start, start + 50);
-    const url = `https://youtube.googleapis.com/youtube/v3/videos?part=snippet&id=${encodeURIComponent(batch.join(","))}`;
+    const url = `https://youtube.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics&id=${encodeURIComponent(batch.join(","))}`;
     const response = UrlFetchApp.fetch(url, {
       muteHttpExceptions: true,
       headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` }
     });
     const result = parseYouTubeApiResponse_(response, "No se pudieron leer los datos de los videos en YouTube.");
     (result.items || []).forEach((item) => {
-      if (item.id && item.snippet) snippets[item.id] = item.snippet;
+      if (!item.id) return;
+      details[item.id] = Object.assign({}, item.snippet || {}, {
+        duration: item.contentDetails && item.contentDetails.duration || "",
+        viewCount: item.statistics && item.statistics.viewCount || ""
+      });
     });
   }
-  return snippets;
+  return details;
 }
 
 function parseYouTubeApiResponse_(response, fallbackMessage) {
@@ -1575,7 +1855,7 @@ function resolveYouTubeCategory_(existing, item) {
   if (YOUTUBE_CATEGORIES.indexOf(fromSeed) >= 0) return fromSeed;
   const current = String(existing || "").trim();
   if (YOUTUBE_CATEGORIES.indexOf(current) >= 0) return current;
-  if (item.tipo === "Short") return "Divulgación";
+  if (item.isShort) return "Divulgación";
   const title = normalizeKey_(item.titulo || "");
   if (/(astrolectura|club de astro|la estrella y polaris|ray bradbury|hombre ilustrado|color que cayo)/.test(title)) {
     return "Astrolecturas";
@@ -1597,22 +1877,23 @@ function fetchYouTubeChannelItems_() {
     if (current) {
       if (overwrite) {
         if (item.titulo) current.titulo = String(item.titulo).trim();
-        if (item.tipo) current.tipo = item.tipo;
+        if (item.isShort) current.isShort = true;
         if (item.fecha) current.fecha = item.fecha;
         if (item.categoria) current.categoria = item.categoria;
       } else {
         if (!current.titulo && item.titulo) current.titulo = String(item.titulo).trim();
         if (!current.fecha && item.fecha) current.fecha = item.fecha;
         if (!current.categoria && item.categoria) current.categoria = item.categoria;
+        if (item.isShort) current.isShort = true;
       }
       return 0;
     }
     const record = {
       id,
       titulo: String(item.titulo || "").trim(),
-      tipo: item.tipo || "Video",
       fecha: String(item.fecha || "").trim(),
-      categoria: String(item.categoria || "").trim()
+      categoria: String(item.categoria || "").trim(),
+      isShort: Boolean(item.isShort)
     };
     byId[id] = record;
     items.push(record);
@@ -1623,7 +1904,6 @@ function fetchYouTubeChannelItems_() {
     addItem({
       id: seed.id,
       titulo: seed.titulo,
-      tipo: seed.tipo,
       fecha: YOUTUBE_KNOWN_DATES[seed.id] || "",
       categoria: YOUTUBE_SEED_CATEGORIES[seed.id] || ""
     }, false);
@@ -1632,9 +1912,9 @@ function fetchYouTubeChannelItems_() {
   fetchYouTubeRssItems_().forEach((item) => addItem(item, false));
 
   const tabs = [
-    { path: "videos", tipo: "Video" },
-    { path: "shorts", tipo: "Short" },
-    { path: "streams", tipo: "Video" }
+    { path: "videos", isShort: false },
+    { path: "shorts", isShort: true },
+    { path: "streams", isShort: false }
   ];
   tabs.forEach((tab) => {
     const urls = [
@@ -1665,7 +1945,7 @@ function fetchYouTubeChannelItems_() {
     } catch (error) {
       return;
     }
-    const page = extractYouTubePage_(root, tab.tipo);
+    const page = extractYouTubePage_(root, tab.isShort);
     page.items.forEach((item) => addItem(item, true));
     let token = page.tokens[0] || "";
     let requests = 0;
@@ -1673,7 +1953,7 @@ function fetchYouTubeChannelItems_() {
       requests += 1;
       const data = fetchYouTubeContinuation_(html, token);
       if (!data) break;
-      const extra = extractYouTubePage_(data, tab.tipo);
+      const extra = extractYouTubePage_(data, tab.isShort);
       let added = 0;
       extra.items.forEach((item) => {
         added += addItem(item, true);
@@ -1739,7 +2019,7 @@ function fetchYouTubePlaylistVideoIds_(playlistId) {
     });
     return added;
   };
-  const page = extractYouTubePage_(root, "Video");
+  const page = extractYouTubePage_(root, false);
   addItems(page.items);
   let token = page.tokens[0] || "";
   let requests = 0;
@@ -1747,14 +2027,14 @@ function fetchYouTubePlaylistVideoIds_(playlistId) {
     requests += 1;
     const data = fetchYouTubeContinuation_(html, token);
     if (!data) break;
-    const extra = extractYouTubePage_(data, "Video");
+    const extra = extractYouTubePage_(data, false);
     if (!addItems(extra.items)) break;
     token = extra.tokens[0] || "";
   }
   return ids;
 }
 
-function extractYouTubePage_(root, tipo) {
+function extractYouTubePage_(root, isShort) {
   const items = [];
   const tokens = [];
   const seen = {};
@@ -1767,7 +2047,7 @@ function extractYouTubePage_(root, tipo) {
         seen[id] = true;
         const meta = lockup.metadata && lockup.metadata.lockupMetadataViewModel || {};
         const titulo = meta.title && meta.title.content || "";
-        items.push({ id, titulo: String(titulo).trim(), tipo });
+        items.push({ id, titulo: String(titulo).trim(), isShort: Boolean(isShort) });
       }
     }
     if (node.shortsLockupViewModel) {
@@ -1785,7 +2065,7 @@ function extractYouTubePage_(root, tipo) {
       if (id && !seen[id]) {
         seen[id] = true;
         const titulo = shorts.overlayMetadata && shorts.overlayMetadata.primaryText && shorts.overlayMetadata.primaryText.content || "";
-        items.push({ id, titulo: String(titulo).trim(), tipo: "Short" });
+        items.push({ id, titulo: String(titulo).trim(), isShort: true });
       }
     }
     if (node.continuationCommand && node.continuationCommand.token) {
@@ -1879,7 +2159,7 @@ function fetchYouTubeRssItems_() {
       id: idMatch[1].trim(),
       titulo: titulo.trim(),
       fecha: dateMatch ? dateMatch[1] : "",
-      tipo: /\/shorts\//.test(link) ? "Short" : "Video"
+      isShort: /\/shorts\//.test(link)
     });
   });
   return items;
@@ -2003,18 +2283,17 @@ function createCalendarEvent_(payload, lock) {
     throw new Error("La hora de finalización no es válida.");
   }
 
-  const description = String(payload.description || "").trim();
-  if (description.length > 2000) {
-    throw new Error("La descripción supera el máximo de 2000 caracteres.");
-  }
-  const registrationUrl = String(payload.registrationUrl || "").trim();
-  if (registrationUrl && !/^https?:\/\/[^\s]+$/i.test(registrationUrl)) {
-    throw new Error("El enlace de inscripción debe ser una URL HTTP o HTTPS válida.");
-  }
+  const description = normalizeText_(payload.description, 2000, "descripción");
+  const cupos = parseEventCapacity_(payload.cupos);
+  const categories = parseEventCategories_(payload.categories);
+  if (!categories.length) throw new Error("Selecciona al menos una categoría.");
+  const invalidCategories = categories.filter((category) => EVENT_CATEGORIES.indexOf(category) < 0);
+  if (invalidCategories.length) throw new Error("Selecciona únicamente categorías válidas para el evento.");
   const calendarDescription = [
-    registrationUrl ? `Inscripción: ${registrationUrl}` : "",
+    `Categorías: ${categories.join(", ")}`,
+    `Cupos: ${cupos}`,
     description
-  ].filter(Boolean).join("\n\n");
+  ].join("\n\n");
   const timeZone = Session.getScriptTimeZone();
   const calendar = CalendarApp.getCalendarById(GOOGLE_CALENDAR_ID);
   if (!calendar) throw new Error("No se pudo acceder al calendario de Cúmulo Bogotá.");
@@ -2056,11 +2335,29 @@ function updateCalendarEvent_(payload, lock) {
   requireAdminSession_(payload.token);
   const eventId = String(payload.eventId || "").trim();
   if (!eventId) throw new Error("Falta el identificador del evento de Calendar.");
-  const title = normalizeText_(payload.title, 180, "título");
-  const eventDate = String(payload.date || "").trim();
+  const hasField = (name) => Object.prototype.hasOwnProperty.call(payload, name);
+
+  const timeZone = Session.getScriptTimeZone();
+  const calendar = CalendarApp.getCalendarById(GOOGLE_CALENDAR_ID);
+  if (!calendar) throw new Error("No se pudo acceder al calendario de Cúmulo Bogotá.");
+  const event = calendar.getEventById(eventId);
+  if (!event || event.getEndTime().getTime() < Date.now()) {
+    throw new Error("El evento ya no existe o dejó de ser un próximo evento.");
+  }
+
+  const current = parseCalendarEventDescription_(event.getDescription());
+  const allDay = event.isAllDayEvent();
+  const currentDate = Utilities.formatDate(event.getStartTime(), timeZone, "yyyy-MM-dd");
+  const currentStartText = allDay ? "" : Utilities.formatDate(event.getStartTime(), timeZone, "HH:mm");
+  const currentEndText = allDay ? "" : Utilities.formatDate(event.getEndTime(), timeZone, "HH:mm");
+
+  const title = hasField("title")
+    ? normalizeText_(payload.title, 180, "título")
+    : normalizeText_(event.getTitle(), 180, "título");
+  const eventDate = hasField("date") ? String(payload.date || "").trim() : currentDate;
   formatEventDate_(eventDate);
-  const startText = String(payload.startTime || "").trim();
-  const endText = String(payload.endTime || "").trim();
+  const startText = hasField("startTime") ? String(payload.startTime || "").trim() : currentStartText;
+  const endText = hasField("endTime") ? String(payload.endTime || "").trim() : currentEndText;
   if (Boolean(startText) !== Boolean(endText)) {
     throw new Error("Indica ambas horas o déjalas vacías para un evento de todo el día.");
   }
@@ -2070,52 +2367,67 @@ function updateCalendarEvent_(payload, lock) {
   if (endText && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(endText)) {
     throw new Error("La hora de finalización no es válida.");
   }
-  const categories = parseEventCategories_(payload.categories);
+  const categories = parseEventCategories_(hasField("categories") ? payload.categories : current.categories);
   if (!categories.length) throw new Error("Selecciona al menos una categoría.");
   const invalidCategories = categories.filter((category) => EVENT_CATEGORIES.indexOf(category) < 0);
   if (invalidCategories.length) throw new Error("Selecciona únicamente categorías válidas para el evento.");
-  const location = String(payload.location || "").trim();
+  const location = hasField("location")
+    ? String(payload.location || "").trim()
+    : String(event.getLocation() || "").trim();
   if (location.length > 200) throw new Error("El lugar supera el máximo de 200 caracteres.");
+  const description = hasField("description")
+    ? normalizeText_(payload.description, 2000, "descripción")
+    : normalizeText_(current.description, 2000, "descripción");
+  const cupos = hasField("cupos")
+    ? parseEventCapacity_(payload.cupos)
+    : parseEventCapacity_(current.cupos);
 
-  const timeZone = Session.getScriptTimeZone();
-  const today = Utilities.formatDate(new Date(), timeZone, "yyyy-MM-dd");
-  if (eventDate < today) throw new Error("La fecha del evento debe ser hoy o posterior.");
-  const calendar = CalendarApp.getCalendarById(GOOGLE_CALENDAR_ID);
-  if (!calendar) throw new Error("No se pudo acceder al calendario de Cúmulo Bogotá.");
-  const event = calendar.getEventById(eventId);
-  if (!event || event.getEndTime().getTime() < Date.now()) {
-    throw new Error("El evento ya no existe o dejó de ser un próximo evento.");
+  const timeChanged = eventDate !== currentDate || startText !== currentStartText || endText !== currentEndText;
+  if (timeChanged && eventDate < Utilities.formatDate(new Date(), timeZone, "yyyy-MM-dd")) {
+    throw new Error("La fecha del evento debe ser hoy o posterior.");
+  }
+  let startAt = null;
+  let endAt = null;
+  if (startText) {
+    startAt = Utilities.parseDate(`${eventDate} ${startText}`, timeZone, "yyyy-MM-dd HH:mm");
+    endAt = Utilities.parseDate(`${eventDate} ${endText}`, timeZone, "yyyy-MM-dd HH:mm");
+    if (endAt.getTime() <= startAt.getTime()) {
+      throw new Error("La hora de finalización debe ser posterior a la de inicio.");
+    }
+    if (timeChanged && startAt.getTime() <= Date.now() && startAt.getTime() !== event.getStartTime().getTime()) {
+      throw new Error("La hora de inicio debe ser futura.");
+    }
   }
 
   lock.waitLock(10000);
   try {
-    const current = parseCalendarEventDescription_(event.getDescription());
-    const calendarDescription = [
-      `Categorías: ${categories.join(", ")}`,
-      current.registrationUrl ? `Inscripción: ${current.registrationUrl}` : "",
-      current.posterUrl ? `Afiche: ${current.posterUrl}` : "",
-      current.description
-    ].filter(Boolean).join("\n\n");
-    if (startText) {
-      const startAt = Utilities.parseDate(`${eventDate} ${startText}`, timeZone, "yyyy-MM-dd HH:mm");
-      const endAt = Utilities.parseDate(`${eventDate} ${endText}`, timeZone, "yyyy-MM-dd HH:mm");
-      if (endAt.getTime() <= startAt.getTime()) {
-        throw new Error("La hora de finalización debe ser posterior a la de inicio.");
+    if (timeChanged) {
+      if (startText) {
+        event.setTime(startAt, endAt);
+      } else {
+        event.setAllDayDate(Utilities.parseDate(eventDate, timeZone, "yyyy-MM-dd"));
       }
-      if (startAt.getTime() <= Date.now() && startAt.getTime() !== event.getStartTime().getTime()) {
-        throw new Error("La hora de inicio debe ser futura.");
-      }
-      event.setTime(startAt, endAt);
-    } else {
-      event.setAllDayDate(Utilities.parseDate(eventDate, timeZone, "yyyy-MM-dd"));
     }
     event.setTitle(title);
     event.setLocation(location);
+    const calendarDescription = [
+      `Categorías: ${categories.join(", ")}`,
+      `Cupos: ${cupos}`,
+      current.posterUrl ? `Afiche: ${current.posterUrl}` : "",
+      description
+    ].filter(Boolean).join("\n\n");
     event.setDescription(calendarDescription);
     return { ok: true, eventId, title };
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
+}
+
+function getAvailableEventSpots_(event, capacity, inscriptionCounts) {
+  if (capacity == null) return null;
+  const eventDate = Utilities.formatDate(event.getStartTime(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const key = calendarInscriptionKey_(event.getTitle(), eventDate);
+  return Math.max(0, capacity - (inscriptionCounts.get(key) || 0));
 }
 
 function parseCalendarEventDescription_(rawDescription) {
@@ -2136,21 +2448,30 @@ function parseCalendarEventDescription_(rawDescription) {
   const posterUrl = findLabeledUrl(/(?:afiche|poster|flyer|imagen)\s*[:\-]?/i) ||
     urls.map(cleanUrl).find((url) => /\.(?:png|jpe?g|gif|webp)(?:[?#]|$)/i.test(url)) ||
     "";
-  const registrationUrl = findLabeledUrl(/(?:inscripci[oó]n|inscr[ií]bete|registro|reg[ií]strate)\s*[:\-]?/i) ||
-    urls.map(cleanUrl).find((url) => url !== posterUrl) ||
-    "";
   const categoryMatch = lines.find((line) => /^\s*categor[ií]as?\s*[:\-]/i.test(line));
   const categories = categoryMatch
     ? parseEventCategories_(categoryMatch.replace(/^\s*categor[ií]as?\s*[:\-]\s*/i, ""))
     : [];
+  const capacityMatch = lines
+    .map((line) => /^\s*cupos(?:\s+disponibles)?\s*[:\-]\s*(.+?)\s*$/i.exec(line))
+    .find(Boolean);
+  let cupos = null;
+  if (capacityMatch) {
+    const rawCupos = String(capacityMatch[1] || "").trim();
+    if (/^\d+$/.test(rawCupos)) {
+      const parsedCupos = Number(rawCupos);
+      if (Number.isSafeInteger(parsedCupos) && parsedCupos > 0) cupos = parsedCupos;
+    }
+  }
   const description = text
     .replace(/https?:\/\/[^\s<>"']+/gi, "")
     .replace(/^\s*(?:afiche|poster|flyer|imagen|inscripci[oó]n|inscr[ií]bete|registro|reg[ií]strate)\s*[:\-]?\s*$/gim, "")
     .replace(/^\s*categor[ií]as?\s*[:\-].*$/gim, "")
+    .replace(/^\s*cupos(?:\s+disponibles)?\s*[:\-].*$/gim, "")
     .replace(/<[^>]*>/g, " ")
     .replace(/[ \t]+\n/g, "\n")
     .trim();
-  return { categories, description, posterUrl, registrationUrl };
+  return { categories, description, posterUrl, cupos };
 }
 
 function getUpcomingCalendarEvents_() {
@@ -2161,24 +2482,65 @@ function getUpcomingCalendarEvents_() {
   const through = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
   const events = calendar.getEvents(now, through);
   const savedPosters = getUpcomingEventPosterMap_();
+  const inscriptionCounts = getInscriptionCountsByEvent_();
   const upcomingEvents = events.map((event) => {
     const metadata = parseCalendarEventDescription_(event.getDescription());
+    const title = String(event.getTitle() || "").trim();
+    const eventDate = Utilities.formatDate(event.getStartTime(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+    const inscriptionCount = inscriptionCounts.get(calendarInscriptionKey_(title, eventDate)) || 0;
     return {
       eventId: event.getId(),
-      title: String(event.getTitle() || "").trim(),
+      title,
       startTime: event.getStartTime().toISOString(),
       endTime: event.getEndTime().toISOString(),
-      eventDate: Utilities.formatDate(event.getStartTime(), Session.getScriptTimeZone(), "yyyy-MM-dd"),
+      eventDate,
       allDay: event.isAllDayEvent(),
       location: String(event.getLocation() || "").trim(),
       categories: metadata.categories,
       description: metadata.description,
       posterUrl: normalizeDriveImageUrl_(savedPosters[event.getId()] || metadata.posterUrl),
-      registrationUrl: metadata.registrationUrl
+      cupos: metadata.cupos,
+      inscripciones: inscriptionCount,
+      cuposDisponibles: getAvailableEventSpots_(event, metadata.cupos, inscriptionCounts)
     };
   }).filter((event) => event.title).sort((a, b) => a.startTime.localeCompare(b.startTime));
   syncUpcomingCalendarSheet_(upcomingEvents);
   return upcomingEvents;
+}
+
+function getInscriptionCountsByEvent_() {
+  const counts = new Map();
+  const spreadsheet = getSpreadsheet_();
+  let sheet = spreadsheet.getSheetByName(INSCRIPTION_SHEET_NAME);
+  if (!sheet) {
+    const key = normalizeHeader_(INSCRIPTION_SHEET_NAME);
+    sheet = spreadsheet.getSheets().find((candidate) => normalizeHeader_(candidate.getName()) === key);
+  }
+  if (!sheet || sheet.getLastRow() < 2 || sheet.getLastColumn() < 1) return counts;
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(normalizeHeader_);
+  const activityColumn = headers.indexOf("actividad");
+  const dateColumn = headers.indexOf("fecha");
+  if (activityColumn < 0 || dateColumn < 0) return counts;
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues();
+  rows.forEach((row) => {
+    const key = calendarInscriptionKey_(row[activityColumn], row[dateColumn]);
+    if (!key) return;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  });
+  return counts;
+}
+
+function calendarInscriptionKey_(activity, dateValue) {
+  const activityKey = normalizeKey_(activity);
+  if (!activityKey) return "";
+  let dateKey = "";
+  if (dateValue instanceof Date && !Number.isNaN(dateValue.getTime())) {
+    dateKey = Utilities.formatDate(dateValue, Session.getScriptTimeZone(), "yyyy-MM-dd");
+  } else {
+    const text = String(dateValue == null ? "" : dateValue).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) dateKey = text;
+  }
+  return dateKey ? `${dateKey}\n${activityKey}` : "";
 }
 
 function sincronizarEventosCalendario() {
@@ -2273,7 +2635,7 @@ function syncUpcomingCalendarSheet_(events) {
     row[columns.lugar] = event.location;
     row[columns.categorias] = event.categories.join(", ");
     row[columns.descripcion] = event.description;
-    row[columns.inscripcion] = event.registrationUrl;
+    row[columns.cupos] = event.cupos == null ? "" : event.cupos;
     row[columns.imagen] = event.posterUrl;
     return row;
   });
@@ -2488,6 +2850,17 @@ function parseEventCategories_(value) {
     });
   });
   return categories;
+}
+
+function parseEventCapacity_(value) {
+  const raw = String(value == null ? "" : value).trim();
+  if (!raw) throw new Error("Indica el número de cupos disponibles.");
+  if (!/^\d+$/.test(raw)) throw new Error("El número de cupos disponibles debe ser un entero mayor que cero.");
+  const cupos = Number(raw);
+  if (!Number.isSafeInteger(cupos) || cupos < 1) {
+    throw new Error("El número de cupos disponibles debe ser un entero mayor que cero.");
+  }
+  return cupos;
 }
 
 function normalizeText_(value, maxLength, label) {

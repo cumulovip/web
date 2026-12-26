@@ -92,8 +92,9 @@
         <label class="profile-form__field">Descripción
           <textarea name="descripcion" maxlength="2000" required></textarea>
         </label>
-        <label class="profile-form__field">Subir imagen
+        <label class="btn btn--ghost btn--sm file-upload">
           <input name="contentImage" type="file" accept="image/*">
+          <span data-file-upload-label data-default-label="Subir imagen">Subir imagen</span>
         </label>
         <p class="profile-dialog__status" id="eventActionStatus" data-type="error" role="status" hidden></p>
         <button class="btn btn--primary btn--block" type="submit">Agregar actividad</button>

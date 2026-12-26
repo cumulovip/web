@@ -8,11 +8,6 @@
   const normalizeCategory = (category) => (
     TARGET_CATEGORIES.includes(category) ? category : "Divulgación"
   );
-  const resolveCategory = (video) => (
-    String(video.tipo || "").toLowerCase() === "short"
-      ? "Divulgación"
-      : normalizeCategory(video.categoria)
-  );
 
   const isYouTubeData = (data) => Boolean(
     data && Array.isArray(data.videos) && data.videos.length > 0 &&
@@ -25,6 +20,26 @@
     const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
     if (Number.isNaN(date.getTime())) return iso;
     return date.toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" });
+  };
+
+  const formatDuration = (raw) => {
+    const text = String(raw || "").trim();
+    if (/^\d+:\d{2}(?::\d{2})?$/.test(text)) return text;
+    const match = text.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
+    if (!match) return "";
+    const hours = Number(match[1] || 0);
+    const minutes = Number(match[2] || 0);
+    const seconds = Number(match[3] || 0);
+    if (!hours && !minutes && !seconds) return "";
+    if (hours) return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    return `${minutes}:${String(seconds).padStart(2, "0")}`;
+  };
+
+  const formatViews = (raw) => {
+    const digits = String(raw == null ? "" : raw).replace(/\D/g, "");
+    const views = digits ? Number(digits) : 0;
+    if (!Number.isFinite(views)) return "0 vistas";
+    return `${views.toLocaleString("es-CO")} ${views === 1 ? "vista" : "vistas"}`;
   };
 
   const getElementText = (parent, tagName) => {
@@ -54,8 +69,7 @@
       return {
         id,
         titulo: title,
-        fecha: date,
-        tipo: "Video"
+        fecha: date
       };
     }).filter((item) => item.id && item.titulo);
   };
@@ -77,8 +91,7 @@
         id,
         titulo: title,
         fecha: dateMatch ? dateMatch[0] : "",
-        categoria: item.categoria || "",
-        tipo: item.tipo || "Video"
+        categoria: item.categoria || ""
       };
     }).filter((item) => item.id && item.titulo);
   };
@@ -146,14 +159,52 @@
       }
     };
 
+    const isMobileLayout = () => (
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(max-width: 760px)").matches
+    );
+    let inlinePlayer = null;
+    const restoreInlinePlayer = () => {
+      if (!inlinePlayer) return;
+      const { shell, card, player: playingCard } = inlinePlayer;
+      if (playingCard.parentNode === shell) shell.replaceChild(card, playingCard);
+      else if (playingCard.parentNode) playingCard.parentNode.removeChild(playingCard);
+      inlinePlayer = null;
+    };
+    const renderInlinePlayer = (video, shell, card) => {
+      restoreInlinePlayer();
+      featured.classList.add("is-hidden");
+      featured.classList.remove("is-visible");
+      selectedId = video.id;
+      const playingCard = document.createElement("div");
+      playingCard.className = "video-card video-card--playing";
+      playingCard.dataset.videoId = video.id;
+      const media = document.createElement("span");
+      media.className = "video-card__media";
+      const iframe = document.createElement("iframe");
+      iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.id)}?autoplay=1&rel=0&playsinline=1&enablejsapi=1`;
+      iframe.title = video.titulo;
+      iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+      iframe.allowFullscreen = true;
+      iframe.referrerPolicy = "strict-origin-when-cross-origin";
+      media.appendChild(iframe);
+      playingCard.appendChild(media);
+      const body = card.querySelector(".video-card__body");
+      if (body) playingCard.appendChild(body.cloneNode(true));
+      shell.replaceChild(playingCard, card);
+      inlinePlayer = { shell, card, player: playingCard };
+      grid.querySelectorAll(".video-card.is-active").forEach((activeCard) => activeCard.classList.remove("is-active"));
+      playingCard.classList.add("is-active");
+    };
+
     const renderPlayer = (video, autoplay = false) => {
       if (!video) return;
       selectedId = video.id;
       if (autoplay) {
         const iframe = document.createElement("iframe");
-        iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.id)}?autoplay=1&rel=0&playsinline=0&fs=1&enablejsapi=1`;
+        iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.id)}?autoplay=1&rel=0&playsinline=1&enablejsapi=1`;
         iframe.title = video.titulo;
-        iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share";
+        iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
         iframe.allowFullscreen = true;
         iframe.referrerPolicy = "strict-origin-when-cross-origin";
         const requestPlay = () => {
@@ -166,16 +217,6 @@
           window.setTimeout(requestPlay, 400);
         });
         player.replaceChildren(iframe);
-        if (typeof iframe.requestFullscreen === "function") {
-          try {
-            const fullscreenRequest = iframe.requestFullscreen();
-            if (fullscreenRequest && typeof fullscreenRequest.catch === "function") {
-              fullscreenRequest.catch(() => {});
-            }
-          } catch (error) {
-            console.warn("El navegador no permitió abrir la grabación en pantalla completa:", error.message);
-          }
-        }
         requestPlay();
       } else {
         const thumb = video.miniatura || `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/hqdefault.jpg`;
@@ -222,6 +263,7 @@
     };
 
     const renderGallery = () => {
+      inlinePlayer = null;
       const filtered = videos.filter((video) => video.categoria === activeCategory);
 
       if (count) {
@@ -249,11 +291,13 @@
         card.setAttribute("aria-pressed", String(video.id === selectedId));
         card.setAttribute("aria-label", `Reproducir: ${video.titulo}`);
         const thumb = video.miniatura || `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/hqdefault.jpg`;
-        const meta = [formatDate(video.fecha), video.tipo].filter(Boolean).join(" · ");
+        const duration = formatDuration(video.duracion);
+        const meta = [formatDate(video.fecha), formatViews(video.visualizaciones)].filter(Boolean).join(" · ");
         card.innerHTML = `
           <span class="video-card__media">
             <img src="${thumb}" alt="Miniatura de ${escapeHTML(video.titulo)}" loading="lazy" width="480" height="360" onerror="this.remove();">
             <span class="video-card__play">${PLAY_ICON}</span>
+            ${duration ? `<span class="video-card__duration">${escapeHTML(duration)}</span>` : ""}
           </span>
           <span class="video-card__body">
             <span class="video-card__title">${escapeHTML(video.titulo)}</span>
@@ -261,7 +305,10 @@
             ${video.descripcion ? `<span class="video-card__description">${escapeHTML(video.descripcion)}</span>` : ""}
           </span>
         `;
-        card.addEventListener("click", () => selectVideo(video, true, true));
+        card.addEventListener("click", () => {
+          if (isMobileLayout()) renderInlinePlayer(video, shell, card);
+          else selectVideo(video, true, true);
+        });
         shell.appendChild(card);
         window.CumuloAdmin.registerCard(shell, {
           sheet: "youtube",
@@ -298,8 +345,7 @@
           id: item.id,
           titulo: item.titulo || "Video de Cúmulo",
           fecha: item.fecha || "",
-          categoria: resolveCategory({ tipo: item.tipo, categoria: item.categoria || defaultCategory }),
-          tipo: item.tipo || "Video",
+          categoria: normalizeCategory(item.categoria || defaultCategory),
           _row: 0
         };
         videos.push(video);
@@ -349,7 +395,7 @@
         const data = await fetchSheet("youtube", isYouTubeData);
         videos = data.videos.map((video) => ({
           ...video,
-          categoria: resolveCategory(video)
+          categoria: normalizeCategory(video.categoria)
         }));
         categories = [...TARGET_CATEGORIES];
         activeCategory = "Conferencias";

@@ -273,6 +273,62 @@
     });
   };
 
+  const submitRegistration = async ({ values }) => {
+    if (!values || typeof values !== "object" || Array.isArray(values)) {
+      throw new Error("No se recibieron datos válidos para la inscripción.");
+    }
+    return postAppsScript({
+      ...values,
+      action: "submitRegistration",
+      operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
+    });
+  };
+
+  const submitAttendance = async ({ values }) => {
+    if (!values || typeof values !== "object" || Array.isArray(values)) {
+      throw new Error("No se recibieron datos válidos para la asistencia.");
+    }
+    return postAppsScript({
+      ...values,
+      action: "submitAttendance",
+      operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
+    });
+  };
+
+  const loadImageSource = async (file) => {
+    if (typeof window.createImageBitmap === "function") {
+      return window.createImageBitmap(file);
+    }
+    return new Promise((resolve, reject) => {
+      const objectUrl = URL.createObjectURL(file);
+      const element = new Image();
+      element.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(element);
+      };
+      element.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error("No se pudo abrir la imagen seleccionada."));
+      };
+      element.src = objectUrl;
+    });
+  };
+
+  const readFileBase64 = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      const separator = result.indexOf(",");
+      if (separator < 0) {
+        reject(new Error("No se pudo leer el archivo de imagen."));
+        return;
+      }
+      resolve(result.slice(separator + 1));
+    };
+    reader.onerror = () => reject(new Error("No se pudo leer el archivo de imagen."));
+    reader.readAsDataURL(file);
+  });
+
   const convertImageToWebP = async (file) => {
     if (!(file instanceof File) || !file.type.startsWith("image/")) {
       throw new Error("Selecciona un archivo de imagen válido.");
@@ -282,24 +338,7 @@
     }
     if (file.type === "image/webp" && /\.webp$/i.test(file.name)) return file;
 
-    let image;
-    if (typeof window.createImageBitmap === "function") {
-      image = await window.createImageBitmap(file);
-    } else {
-      image = await new Promise((resolve, reject) => {
-        const objectUrl = URL.createObjectURL(file);
-        const element = new Image();
-        element.onload = () => {
-          URL.revokeObjectURL(objectUrl);
-          resolve(element);
-        };
-        element.onerror = () => {
-          URL.revokeObjectURL(objectUrl);
-          reject(new Error("No se pudo abrir la imagen seleccionada."));
-        };
-        element.src = objectUrl;
-      });
-    }
+    const image = await loadImageSource(file);
 
     const maxDimension = 2560;
     const scale = Math.min(1, maxDimension / Math.max(image.width, image.height));
@@ -336,23 +375,66 @@
     });
   };
 
+  const convertImageToYouTubeThumbnail = async (file) => {
+    if (!(file instanceof File) || !file.type.startsWith("image/")) {
+      throw new Error("Selecciona un archivo de imagen válido.");
+    }
+    if (!file.size || file.size > 10 * 1024 * 1024) {
+      throw new Error("La imagen debe pesar menos de 10 MB.");
+    }
+    const maxBytes = 2 * 1024 * 1024;
+    if ((file.type === "image/jpeg" || file.type === "image/png") && file.size <= maxBytes) {
+      return file;
+    }
+
+    const image = await loadImageSource(file);
+    const maxDimension = 1280;
+    const scale = Math.min(1, maxDimension / Math.max(image.width, image.height));
+    let width = Math.max(1, Math.round(image.width * scale));
+    let height = Math.max(1, Math.round(image.height * scale));
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    if (!context || typeof canvas.toBlob !== "function") {
+      if (typeof image.close === "function") image.close();
+      throw new Error("Este navegador no permite preparar la miniatura.");
+    }
+    let blob = null;
+    try {
+      for (let resizeAttempt = 0; resizeAttempt < 5 && !blob; resizeAttempt += 1) {
+        canvas.width = width;
+        canvas.height = height;
+        context.fillStyle = "#000";
+        context.fillRect(0, 0, width, height);
+        context.drawImage(image, 0, 0, width, height);
+        for (let quality = 0.92; quality >= 0.5; quality -= 0.08) {
+          const candidate = await new Promise((resolve) => {
+            canvas.toBlob((result) => resolve(result), "image/jpeg", quality);
+          });
+          if (candidate && candidate.size <= maxBytes) {
+            blob = candidate;
+            break;
+          }
+        }
+        width = Math.max(1, Math.round(width * 0.75));
+        height = Math.max(1, Math.round(height * 0.75));
+      }
+    } finally {
+      if (typeof image.close === "function") image.close();
+    }
+    if (!blob) {
+      throw new Error("La miniatura supera el límite de 2 MB. Selecciona una imagen más liviana.");
+    }
+    const baseName = file.name.replace(/\.[^.]+$/, "") || "miniatura";
+    return new File([blob], `${baseName}.jpg`, {
+      type: "image/jpeg",
+      lastModified: Date.now()
+    });
+  };
+
   const uploadContentImage = async ({ sheet, row, identity = "", eventId = "", file, token }) => {
     if (!(file instanceof File)) throw new Error("Selecciona un archivo de imagen.");
     const webpFile = await convertImageToWebP(file);
-    const imageBase64 = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = String(reader.result || "");
-        const separator = result.indexOf(",");
-        if (separator < 0) {
-          reject(new Error("No se pudo leer el archivo de imagen."));
-          return;
-        }
-        resolve(result.slice(separator + 1));
-      };
-      reader.onerror = () => reject(new Error("No se pudo leer el archivo de imagen."));
-      reader.readAsDataURL(webpFile);
-    });
+    const imageBase64 = await readFileBase64(webpFile);
     return postAppsScript({
       action: "uploadContentImage",
       sheet,
@@ -360,6 +442,23 @@
       identity,
       eventId,
       mimeType: webpFile.type,
+      imageBase64,
+      token,
+      operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
+    });
+  };
+
+  const uploadYouTubeThumbnail = async ({ id, file, token }) => {
+    const videoId = String(id || "").trim();
+    if (!/^[\w-]{11}$/.test(videoId)) {
+      throw new Error("La grabación no tiene un identificador de YouTube válido.");
+    }
+    const thumbnailFile = await convertImageToYouTubeThumbnail(file);
+    const imageBase64 = await readFileBase64(thumbnailFile);
+    return postAppsScript({
+      action: "uploadYouTubeThumbnail",
+      id: videoId,
+      mimeType: thumbnailFile.type,
       imageBase64,
       token,
       operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
@@ -738,6 +837,165 @@
     }
   };
 
+  const initFileUploadLabels = () => {
+    document.addEventListener("change", (event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement) || input.type !== "file") return;
+      const upload = input.closest(".file-upload");
+      if (!upload) return;
+      const label = upload.querySelector("[data-file-upload-label]");
+      if (!label) return;
+      const hasFile = Boolean(input.files && input.files.length);
+      label.textContent = hasFile ? "Cambiar imagen" : (label.dataset.defaultLabel || "Subir imagen");
+    });
+  };
+
+  const initContactPrompt = () => {
+    const prompt = document.createElement("div");
+    prompt.className = "contact-prompt";
+    prompt.hidden = true;
+    prompt.setAttribute("role", "dialog");
+    prompt.setAttribute("aria-modal", "false");
+    prompt.setAttribute("aria-labelledby", "contactPromptTitle");
+    prompt.setAttribute("aria-describedby", "contactPromptText");
+
+    const panel = document.createElement("div");
+    panel.className = "contact-prompt__body";
+    const icon = document.createElement("span");
+    icon.className = "contact-prompt__icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.innerHTML = icons.email;
+    const content = document.createElement("div");
+    content.className = "contact-prompt__content";
+    const title = document.createElement("p");
+    title.className = "contact-prompt__title";
+    title.id = "contactPromptTitle";
+    title.textContent = "¿Quieres saber algo de Cúmulo?";
+    const text = document.createElement("p");
+    text.className = "contact-prompt__text";
+    text.id = "contactPromptText";
+    text.appendChild(document.createTextNode("No dudes en dejarnos un mensaje en "));
+    const link = document.createElement("a");
+    link.href = CONFIG.links.email.url;
+    link.textContent = "cumulobogota@gmail.com";
+    text.appendChild(link);
+    content.append(title, text);
+    const closeButton = document.createElement("button");
+    closeButton.type = "button";
+    closeButton.className = "contact-prompt__close";
+    closeButton.setAttribute("aria-label", "Cerrar mensaje de contacto");
+    closeButton.textContent = "×";
+    panel.append(icon, content, closeButton);
+    prompt.appendChild(panel);
+    document.body.appendChild(prompt);
+
+    let hideTimer = null;
+    const clearHideTimer = () => {
+      if (hideTimer === null) return;
+      window.clearTimeout(hideTimer);
+      hideTimer = null;
+    };
+    const hidePrompt = () => {
+      clearHideTimer();
+      prompt.hidden = true;
+    };
+    const showPrompt = () => {
+      clearHideTimer();
+      prompt.hidden = false;
+      hideTimer = window.setTimeout(() => {
+        hideTimer = null;
+        prompt.hidden = true;
+      }, 9000);
+    };
+
+    closeButton.addEventListener("click", hidePrompt);
+    link.addEventListener("click", () => window.setTimeout(hidePrompt, 0));
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !prompt.hidden) hidePrompt();
+    });
+    document.addEventListener("click", (event) => {
+      if (prompt.hidden) return;
+      if (event.target instanceof Node && prompt.contains(event.target)) return;
+      hidePrompt();
+    });
+
+    const isEditableTarget = (target) => target instanceof Element && Boolean(
+      target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")
+    );
+
+    document.addEventListener("contextmenu", (event) => {
+      if (isEditableTarget(event.target)) return;
+      event.preventDefault();
+      showPrompt();
+    });
+
+    let pressTimer = null;
+    let pressOrigin = null;
+    let suppressClick = false;
+    let suppressClickTimer = null;
+    const clearPress = () => {
+      if (pressTimer !== null) {
+        window.clearTimeout(pressTimer);
+        pressTimer = null;
+      }
+      pressOrigin = null;
+    };
+    const clearSuppressClick = () => {
+      if (suppressClickTimer !== null) {
+        window.clearTimeout(suppressClickTimer);
+        suppressClickTimer = null;
+      }
+      suppressClick = false;
+    };
+    document.addEventListener("pointerdown", clearSuppressClick, true);
+
+    document.addEventListener("touchstart", (event) => {
+      clearSuppressClick();
+      clearPress();
+      if (event.touches.length !== 1 || isEditableTarget(event.target)) return;
+      const touch = event.touches[0];
+      pressOrigin = { x: touch.clientX, y: touch.clientY };
+      pressTimer = window.setTimeout(() => {
+        pressTimer = null;
+        pressOrigin = null;
+        suppressClick = true;
+        if (suppressClickTimer !== null) window.clearTimeout(suppressClickTimer);
+        suppressClickTimer = window.setTimeout(() => {
+          suppressClick = false;
+          suppressClickTimer = null;
+        }, 1200);
+        if (typeof navigator.vibrate === "function") navigator.vibrate(10);
+        showPrompt();
+      }, 600);
+    }, { passive: true });
+
+    document.addEventListener("touchmove", (event) => {
+      if (pressTimer === null || !pressOrigin || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      if (Math.hypot(touch.clientX - pressOrigin.x, touch.clientY - pressOrigin.y) > 10) clearPress();
+    }, { passive: true });
+
+    document.addEventListener("touchend", (event) => {
+      if (pressTimer !== null) {
+        clearPress();
+        return;
+      }
+      if (suppressClick && event.cancelable) event.preventDefault();
+    }, { passive: false });
+
+    document.addEventListener("touchcancel", clearPress, { passive: true });
+    document.addEventListener("click", (event) => {
+      if (!suppressClick) return;
+      if (event.target instanceof Node && prompt.contains(event.target)) {
+        clearSuppressClick();
+        return;
+      }
+      clearSuppressClick();
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
+  };
+
   const initLayoutToggles = () => {
     document.querySelectorAll("[data-layout-controls]").forEach((controls) => {
       const target = document.getElementById(controls.dataset.layoutTarget || "");
@@ -778,7 +1036,10 @@
     createContent,
     createCalendarEvent,
     updateCalendarEvent,
+    submitRegistration,
+    submitAttendance,
     uploadContentImage,
+    uploadYouTubeThumbnail,
     escapeHTML,
     advanceImageVariant,
     whatsappUrl,
@@ -790,6 +1051,8 @@
 
   renderSocialLinks();
   initNavigation();
+  initFileUploadLabels();
+  initContactPrompt();
   initLayoutToggles();
   initYear();
   observeReveals();

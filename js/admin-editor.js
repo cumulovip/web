@@ -15,8 +15,7 @@
     youtube: [
       { name: "titulo", label: "Título", required: true },
       { name: "descripcion", label: "Descripción del video", type: "textarea" },
-      { name: "categoria", label: "Categoría", type: "select", options: ["Conferencias", "Astrolecturas", "Divulgación"], required: true },
-      { name: "miniatura", label: "URL de la miniatura", type: "url" }
+      { name: "categoria", label: "Categoría", type: "select", options: ["Conferencias", "Astrolecturas", "Divulgación"], required: true }
     ],
     astrochaza: [
       { name: "nombre", label: "Nombre", required: true },
@@ -36,6 +35,8 @@
       { name: "startTime", label: "Hora de inicio", type: "time" },
       { name: "endTime", label: "Hora de finalización", type: "time" },
       { name: "location", label: "Lugar" },
+      { name: "description", label: "Descripción", type: "textarea", required: true },
+      { name: "cupos", label: "Cupos disponibles", type: "number", min: 1, required: true },
       { name: "categories", label: "Categorías", type: "checkboxes", options: window.Cumulo.CONFIG.eventCategories.map((category) => category.label), required: true }
     ]
   };
@@ -113,17 +114,14 @@
     const imagePreview = imageUrl
       ? `<img data-content-editor-image src="${escapeHTML(imageUrl)}" alt="Imagen de ${escapeHTML(imageAlt)}">`
       : "";
-    const label = record.create ? "Subir imagen" : "Subir o cambiar imagen";
-    const help = record.create
-      ? ""
-      : "<small>WebP hasta 10 MB. El archivo se convierte automáticamente y se guarda en Drive.</small>";
+    const label = imageUrl ? "Cambiar imagen" : "Subir imagen";
     return `<div class="content-editor__thumbnail content-editor__image-upload">
       ${record.create ? "" : "<span>Imagen</span>"}
       ${imagePreview}
-      <label class="profile-form__field">${label}
+      <label class="btn btn--ghost btn--sm file-upload">
         <input name="contentImage" type="file" accept="image/*">
+        <span data-file-upload-label data-default-label="${escapeHTML(label)}">${escapeHTML(label)}</span>
       </label>
-      ${help}
     </div>`;
   };
 
@@ -232,20 +230,33 @@
           ? "Editar evento"
           : "Editar ficha";
     note.hidden = true;
+    const currentThumbnail = record.values.miniatura || (record.values.id ? `https://i.ytimg.com/vi/${encodeURIComponent(record.values.id)}/hqdefault.jpg` : "");
+    const thumbnailLabel = currentThumbnail ? "Cambiar imagen" : "Subir imagen";
     const thumbnail = record.sheet === "youtube"
-      ? `<div class="content-editor__thumbnail">
+      ? `<div class="content-editor__thumbnail content-editor__image-upload">
           <span>Miniatura</span>
-          <img data-content-editor-thumbnail src="${escapeHTML(record.values.miniatura || (record.values.id ? `https://i.ytimg.com/vi/${encodeURIComponent(record.values.id)}/hqdefault.jpg` : ""))}" alt="Miniatura de ${escapeHTML(record.values.titulo || "la grabación")}">
-          <small>Enlace público directo a una imagen JPG o PNG (máximo 2 MB).</small>
+          <img data-content-editor-thumbnail data-original-src="${escapeHTML(currentThumbnail)}" src="${escapeHTML(currentThumbnail)}" alt="Miniatura de ${escapeHTML(record.values.titulo || "la grabación")}">
+          <label class="btn btn--ghost btn--sm file-upload">
+            <input name="youtubeThumbnail" type="file" accept="image/*">
+            <span data-file-upload-label data-default-label="${escapeHTML(thumbnailLabel)}">${escapeHTML(thumbnailLabel)}</span>
+          </label>
+          <small>JPG o PNG, máximo 2 MB.</small>
         </div>`
       : "";
     editorFields.innerHTML = thumbnail + renderImageUpload(record) + record.fields.map((field) => renderField(record.values, field)).join("");
-    const thumbnailInput = form.querySelector('[name="miniatura"]');
+    const thumbnailInput = form.querySelector('[name="youtubeThumbnail"]');
     const thumbnailPreview = form.querySelector("[data-content-editor-thumbnail]");
     if (thumbnailInput && thumbnailPreview) {
-      thumbnailInput.addEventListener("input", () => {
-        const nextThumbnail = thumbnailInput.value.trim();
-        thumbnailPreview.src = nextThumbnail || (record.values.id ? `https://i.ytimg.com/vi/${encodeURIComponent(record.values.id)}/hqdefault.jpg` : "");
+      thumbnailInput.addEventListener("change", () => {
+        if (thumbnailPreview.dataset.objectUrl) URL.revokeObjectURL(thumbnailPreview.dataset.objectUrl);
+        delete thumbnailPreview.dataset.objectUrl;
+        const file = thumbnailInput.files && thumbnailInput.files[0];
+        if (!file) {
+          thumbnailPreview.src = thumbnailPreview.dataset.originalSrc || "";
+          return;
+        }
+        thumbnailPreview.dataset.objectUrl = URL.createObjectURL(file);
+        thumbnailPreview.src = thumbnailPreview.dataset.objectUrl;
       });
     }
     bindImagePreview();
@@ -312,7 +323,7 @@
     fields.forEach((field) => {
       const nextValue = field.type === "checkboxes"
         ? formData.getAll(field.name).map((value) => String(value).trim())
-        : field.name === "precio"
+        : ["precio", "cupos"].includes(field.name)
           ? Number(formData.get(field.name))
           : String(formData.get(field.name) || "").trim();
       const currentValue = activeRecord.create ? "" : getFieldValue(activeRecord.values, field);
@@ -322,7 +333,11 @@
     });
     const imageInput = form.querySelector('[name="contentImage"]');
     const imageFile = imageInput && imageInput.files ? imageInput.files[0] : null;
-    if (!activeRecord.create && !Object.keys(updates).length && !imageFile) {
+    const youtubeThumbnailInput = form.querySelector('[name="youtubeThumbnail"]');
+    const youtubeThumbnailFile = activeRecord.sheet === "youtube" && youtubeThumbnailInput && youtubeThumbnailInput.files
+      ? youtubeThumbnailInput.files[0]
+      : null;
+    if (!activeRecord.create && !Object.keys(updates).length && !imageFile && !youtubeThumbnailFile) {
       submitButton.disabled = false;
       submitButton.textContent = originalLabel;
       setStatus("No hay cambios para guardar.", "success");
@@ -381,6 +396,20 @@
         });
         changesSaved = true;
       }
+      if (youtubeThumbnailFile) {
+        const result = await window.Cumulo.uploadYouTubeThumbnail({
+          id: activeRecord.values.id,
+          file: youtubeThumbnailFile,
+          token
+        });
+        if (!result || result.ok !== true) {
+          throw new Error(result && result.error ? result.error : "Apps Script no confirmó la miniatura de YouTube.");
+        }
+        if (result.miniatura) {
+          activeRecord.values.miniatura = result.miniatura;
+        }
+        changesSaved = true;
+      }
       dialog.close();
       if (activeRecord.sheet === "eventos") {
         window.dispatchEvent(new CustomEvent("cumulo:events-updated"));
@@ -411,8 +440,9 @@
   });
 
   dialog.addEventListener("close", () => {
-    const imagePreview = form.querySelector("[data-content-editor-image]");
-    if (imagePreview && imagePreview.dataset.objectUrl) URL.revokeObjectURL(imagePreview.dataset.objectUrl);
+    form.querySelectorAll("[data-content-editor-image], [data-content-editor-thumbnail]").forEach((preview) => {
+      if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+    });
     activeRecord = null;
   });
 
