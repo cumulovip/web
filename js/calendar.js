@@ -9,7 +9,8 @@
     submitAttendance,
     renderState,
     observeReveals,
-    escapeHTML
+    escapeHTML,
+    getCurrentProfile
   } = window.Cumulo;
   const grid = document.getElementById("upcomingEventsGrid");
   const createEventButton = document.getElementById("createCalendarEventButton");
@@ -99,6 +100,8 @@
   const attendanceForm = signupDialog.querySelector("[data-upcoming-event-attendance-form]");
   const registrationStatus = signupDialog.querySelector("[data-upcoming-event-registration-status]");
   const attendanceStatus = signupDialog.querySelector("[data-upcoming-event-attendance-status]");
+  const registrationEmailInput = registrationForm.querySelector('[name="correo"]');
+  const registrationEmailField = registrationEmailInput.closest("label");
   const registrationSubmit = registrationForm.querySelector('[type="submit"]');
   const attendanceSubmit = attendanceForm.querySelector('[type="submit"]');
 
@@ -258,10 +261,20 @@
   const formatEventDate = (event) => {
     const date = new Date(event.startTime);
     if (Number.isNaN(date.getTime())) return "";
-    const options = event.allDay
-      ? { day: "numeric", month: "long", year: "numeric", timeZone: "America/Bogota" }
-      : { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" };
-    return new Intl.DateTimeFormat("es-CO", options).format(date);
+    const timeZone = "America/Bogota";
+    const dateLabel = new Intl.DateTimeFormat("es-CO", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone
+    }).format(date);
+    if (event.allDay) return dateLabel;
+    const timeLabel = new Intl.DateTimeFormat("es-CO", {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone
+    }).format(date);
+    return `${dateLabel} a las ${timeLabel}`;
   };
 
   const formatEventDateOnly = (event) => {
@@ -448,6 +461,12 @@
       return;
     }
     setWarning("");
+    const profile = typeof getCurrentProfile === "function" ? getCurrentProfile() : null;
+    const email = String(profile && profile.email || "").trim();
+    registrationEmailField.hidden = Boolean(email);
+    registrationEmailInput.readOnly = Boolean(email);
+    registrationEmailInput.required = !email;
+    if (email) registrationEmailInput.value = email;
     populateEventFields(registrationForm);
     if (registrationSubmitted) {
       setFormStatus(registrationStatus, "Tu inscripción ya quedó registrada.", "success");
@@ -694,10 +713,15 @@
     image.loading = "lazy";
     image.width = 1200;
     image.height = 800;
-    image.addEventListener("error", () => media.remove(), { once: true });
+    image.addEventListener("error", () => {
+      image.remove();
+      media.classList.add("event-card__media--placeholder");
+    }, { once: true });
     if (event.posterUrl) {
       image.src = event.posterUrl;
       media.appendChild(image);
+    } else {
+      media.classList.add("event-card__media--placeholder");
     }
 
     body.className = "event-card__body";
@@ -716,7 +740,7 @@
       body.appendChild(spots);
     }
     if (description.textContent) body.appendChild(description);
-    if (event.posterUrl) link.appendChild(media);
+    link.appendChild(media);
     link.appendChild(body);
     card.appendChild(link);
     if (event.eventId) {

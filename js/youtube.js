@@ -169,32 +169,43 @@
       const { shell, card, player: playingCard } = inlinePlayer;
       if (playingCard.parentNode === shell) shell.replaceChild(card, playingCard);
       else if (playingCard.parentNode) playingCard.parentNode.removeChild(playingCard);
+      shell.classList.remove("video-card-shell--expanded");
       inlinePlayer = null;
     };
     const renderInlinePlayer = (video, shell, card) => {
       restoreInlinePlayer();
-      featured.classList.add("is-hidden");
-      featured.classList.remove("is-visible");
-      selectedId = video.id;
-      const playingCard = document.createElement("div");
-      playingCard.className = "video-card video-card--playing";
-      playingCard.dataset.videoId = video.id;
-      const media = document.createElement("span");
-      media.className = "video-card__media";
-      const iframe = document.createElement("iframe");
-      iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.id)}?autoplay=1&rel=0&playsinline=1&enablejsapi=1`;
-      iframe.title = video.titulo;
-      iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
-      iframe.allowFullscreen = true;
-      iframe.referrerPolicy = "strict-origin-when-cross-origin";
-      media.appendChild(iframe);
-      playingCard.appendChild(media);
-      const body = card.querySelector(".video-card__body");
-      if (body) playingCard.appendChild(body.cloneNode(true));
-      shell.replaceChild(playingCard, card);
-      inlinePlayer = { shell, card, player: playingCard };
-      grid.querySelectorAll(".video-card.is-active").forEach((activeCard) => activeCard.classList.remove("is-active"));
-      playingCard.classList.add("is-active");
+      const expandToFullWidth = isMobileLayout() && grid.classList.contains("is-thumbnail-view");
+      if (expandToFullWidth) shell.classList.add("video-card-shell--expanded");
+      const startPlayback = () => {
+        if (!shell.isConnected || card.parentNode !== shell) {
+          shell.classList.remove("video-card-shell--expanded");
+          return;
+        }
+        featured.classList.add("is-hidden");
+        featured.classList.remove("is-visible");
+        selectedId = video.id;
+        const playingCard = document.createElement("div");
+        playingCard.className = "video-card video-card--playing";
+        playingCard.dataset.videoId = video.id;
+        const media = document.createElement("span");
+        media.className = "video-card__media";
+        const iframe = document.createElement("iframe");
+        iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.id)}?autoplay=1&rel=0&playsinline=1&enablejsapi=1`;
+        iframe.title = video.titulo;
+        iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+        iframe.allowFullscreen = true;
+        iframe.referrerPolicy = "strict-origin-when-cross-origin";
+        media.appendChild(iframe);
+        playingCard.appendChild(media);
+        const body = card.querySelector(".video-card__body");
+        if (body) playingCard.appendChild(body.cloneNode(true));
+        shell.replaceChild(playingCard, card);
+        inlinePlayer = { shell, card, player: playingCard };
+        grid.querySelectorAll(".video-card.is-active").forEach((activeCard) => activeCard.classList.remove("is-active"));
+        playingCard.classList.add("is-active");
+      };
+      if (expandToFullWidth) window.requestAnimationFrame(startPlayback);
+      else startPlayback();
     };
 
     const renderPlayer = (video, autoplay = false) => {

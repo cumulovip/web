@@ -954,6 +954,10 @@
   background: #0a0f24;
 }
 
+.event-card__media--placeholder {
+  display: none;
+}
+
 .event-card__media img {
   width: 100%;
   height: 100%;
@@ -2469,6 +2473,43 @@ body.view-inicio .footer-partners {
     width: 100%;
   }
 
+  #calendario .events-grid.is-list-view .event-card--upcoming .event-card__media {
+    display: none;
+  }
+
+  #calendario .events-grid:not(.is-list-view) .event-card--upcoming .event-card__media {
+    width: 100%;
+    aspect-ratio: auto;
+  }
+
+  #calendario .events-grid:not(.is-list-view) .event-card--upcoming .event-card__media img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  #calendario .events-grid:not(.is-list-view) .event-card--upcoming .event-card__body {
+    display: none;
+  }
+
+  #calendario .events-grid:not(.is-list-view) .event-card--upcoming .event-card__media--placeholder {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 3;
+    background:
+      radial-gradient(circle at 50% 45%, rgba(129, 140, 248, 0.24), transparent 45%),
+      linear-gradient(145deg, #172554, #0a0f24);
+  }
+
+  #calendario .events-grid:not(.is-list-view) .event-card--upcoming .event-card__media--placeholder::before {
+    width: 2rem;
+    aspect-ratio: 1;
+    border: 2px solid rgba(199, 210, 254, 0.72);
+    border-radius: 50%;
+    box-shadow: 0 0 0 0.6rem rgba(129, 140, 248, 0.12);
+    content: "";
+  }
+
   .events-grid.is-list-view .event-card--semillero .event-card__media {
     aspect-ratio: 3 / 2;
   }
@@ -2479,6 +2520,10 @@ body.view-inicio .footer-partners {
 
   .video-grid.is-list-view {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  #youtubeGrid.is-thumbnail-view .video-card-shell--expanded {
+    grid-column: 1 / -1;
   }
 
   .youtube-category-toolbar {

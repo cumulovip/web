@@ -277,10 +277,141 @@ function onOpen() {
     .createMenu("Cúmulo")
     .addItem("Sincronizar videos de YouTube", "sincronizarYouTube")
     .addItem("Configurar actualización desde la hoja", "configurarActualizacionYouTube")
+    .addItem("Configurar sincronización de eventos", "configurarSincronizacionCalendarioHoja")
     .addSeparator()
     .addItem("Activar actualización automática de YouTube", "programarSincronizacionYouTube")
     .addItem("Desactivar actualización automática de YouTube", "detenerSincronizacionYouTube")
     .addToUi();
+}
+
+function configurarSincronizacionCalendarioHoja() {
+  const spreadsheet = getSpreadsheet_();
+  getUpcomingEventPosterSheet_();
+  authorizeCalendarAccess();
+  ScriptApp.getProjectTriggers().forEach((trigger) => {
+    if (trigger.getHandlerFunction() === "sincronizarCalendarioAlEditar") ScriptApp.deleteTrigger(trigger);
+  });
+  ScriptApp.newTrigger("sincronizarCalendarioAlEditar").forSpreadsheet(spreadsheet).onEdit().create();
+  spreadsheet.toast("Los cambios de la hoja calendario se sincronizarán con Google Calendar.", "Cúmulo", 8);
+}
+
+function sincronizarCalendarioAlEditar(event) {
+  if (!event || !event.range) return;
+  const sheet = event.range.getSheet();
+  if (normalizeHeader_(sheet.getName()) !== UPCOMING_EVENT_SHEET_NAME) return;
+
+  const layout = getUpcomingEventPosterSheet_();
+  const columnMap = [
+    ["titulo", "title"],
+    ["fecha", "date"],
+    ["hora", "startTime"],
+    ["horafin", "endTime"],
+    ["lugar", "location"],
+    ["categorias", "categories"],
+    ["descripcion", "description"],
+    ["cupos", "cupos"]
+  ];
+  const firstColumn = event.range.getColumn();
+  const lastColumn = firstColumn + event.range.getNumColumns() - 1;
+  const changedFields = columnMap.filter(([header]) => {
+    const column = layout.columns[header] + 1;
+    return column >= firstColumn && column <= lastColumn;
+  });
+  const imageColumn = layout.columns.imagen + 1;
+  const imageChanged = imageColumn >= firstColumn && imageColumn <= lastColumn;
+  const idColumn = layout.columns.idevento + 1;
+  const idChanged = idColumn >= firstColumn && idColumn <= lastColumn;
+  if (!changedFields.length && !imageChanged) {
+    if (idChanged) sheet.getParent().toast("La columna idEvento se administra automáticamente.", "Cúmulo", 6);
+    return;
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  let syncedRows = 0;
+  const failures = [];
+  try {
+    const timeZone = sheet.getParent().getSpreadsheetTimeZone();
+    const firstRow = Math.max(event.range.getRow(), 2);
+    const lastRow = event.range.getRow() + event.range.getNumRows() - 1;
+    let needsRefresh = imageChanged;
+    for (let rowNumber = firstRow; rowNumber <= lastRow; rowNumber += 1) {
+      const range = sheet.getRange(rowNumber, 1, 1, layout.headers.length);
+      const values = range.getValues()[0];
+      const displayValues = range.getDisplayValues()[0];
+      const eventId = cellText_(displayValues, layout.columns.idevento);
+      const readText = (header) => cellText_(displayValues, layout.columns[header]);
+      const title = readText("titulo");
+      const rawDate = values[layout.columns.fecha];
+      const description = readText("descripcion");
+      const categories = parseEventCategories_(readText("categorias"));
+      const capacity = readText("cupos");
+
+      try {
+        if (eventId) {
+          if (!changedFields.length) {
+            if (imageChanged) syncedRows += 1;
+            continue;
+          }
+          const payload = { eventId };
+          changedFields.forEach(([header, field]) => {
+            if (field === "date") {
+              payload[field] = normalizeCalendarSheetDate_(rawDate, readText(header), timeZone);
+            } else if (field === "startTime" || field === "endTime") {
+              payload[field] = normalizeCalendarSheetTime_(values[layout.columns[header]], timeZone);
+            } else if (field === "categories") {
+              payload[field] = readText(header);
+            } else {
+              payload[field] = readText(header);
+            }
+          });
+          updateCalendarEventInternal_(payload, lock, true, true);
+          needsRefresh = true;
+          syncedRows += 1;
+          continue;
+        }
+
+        const rowHasData = values.some((value) => String(value == null ? "" : value).trim());
+        if (!rowHasData || !title || !rawDate || !description || !capacity || !categories.length) continue;
+        const payload = {
+          title,
+          date: normalizeCalendarSheetDate_(rawDate, readText("fecha"), timeZone),
+          startTime: normalizeCalendarSheetTime_(values[layout.columns.hora], timeZone),
+          endTime: normalizeCalendarSheetTime_(values[layout.columns.horafin], timeZone),
+          location: readText("lugar"),
+          categories: readText("categorias"),
+          description,
+          cupos: capacity
+        };
+        const result = createCalendarEventInternal_(payload, lock, true);
+        sheet.getRange(rowNumber, idColumn).setNumberFormat("@").setValue(result.eventId);
+        needsRefresh = true;
+        syncedRows += 1;
+      } catch (error) {
+        const message = error.message || String(error);
+        failures.push(`Fila ${rowNumber}: ${message}`);
+        console.error(`No se pudo sincronizar la fila ${rowNumber} de calendario:`, error);
+      }
+    }
+
+    if (needsRefresh) {
+      try {
+        getUpcomingCalendarEventsInternal_();
+      } catch (error) {
+        const message = error.message || String(error);
+        failures.push(`No se pudo actualizar la hoja calendario: ${message}`);
+        console.error("No se pudo actualizar la hoja calendario después de editarla:", error);
+      }
+    }
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+
+  if (failures.length) {
+    sheet.getParent().toast(failures.slice(0, 2).join(" | "), "Error de sincronización", 10);
+  } else if (syncedRows) {
+    sheet.getParent().toast(`${syncedRows} fila(s) sincronizada(s) con Google Calendar.`, "Cúmulo", 5);
+  }
 }
 
 function configurarActualizacionYouTube() {
@@ -2267,6 +2398,10 @@ function getEvents_() {
 
 function createCalendarEvent_(payload, lock) {
   requireAdminSession_(payload.token);
+  return createCalendarEventInternal_(payload, lock, false);
+}
+
+function createCalendarEventInternal_(payload, lock, lockAlreadyHeld) {
   const title = normalizeText_(payload.title, 180, "título");
   const eventDate = String(payload.date || "").trim();
   formatEventDate_(eventDate);
@@ -2285,6 +2420,8 @@ function createCalendarEvent_(payload, lock) {
 
   const description = normalizeText_(payload.description, 2000, "descripción");
   const cupos = parseEventCapacity_(payload.cupos);
+  const location = String(payload.location || "").trim();
+  if (location.length > 200) throw new Error("El lugar supera el máximo de 200 caracteres.");
   const categories = parseEventCategories_(payload.categories);
   if (!categories.length) throw new Error("Selecciona al menos una categoría.");
   const invalidCategories = categories.filter((category) => EVENT_CATEGORIES.indexOf(category) < 0);
@@ -2298,16 +2435,16 @@ function createCalendarEvent_(payload, lock) {
   const calendar = CalendarApp.getCalendarById(GOOGLE_CALENDAR_ID);
   if (!calendar) throw new Error("No se pudo acceder al calendario de Cúmulo Bogotá.");
 
-  lock.waitLock(10000);
+  if (!lockAlreadyHeld) lock.waitLock(10000);
   try {
+    const options = { description: calendarDescription };
+    if (location) options.location = location;
     let createdEvent;
     if (!startText) {
       const today = Utilities.formatDate(new Date(), timeZone, "yyyy-MM-dd");
       if (eventDate < today) throw new Error("La fecha del evento debe ser hoy o posterior.");
       const allDayStart = Utilities.parseDate(eventDate, timeZone, "yyyy-MM-dd");
-      createdEvent = calendar.createAllDayEvent(title, allDayStart, {
-        description: calendarDescription
-      });
+      createdEvent = calendar.createAllDayEvent(title, allDayStart, options);
     } else {
       const startAt = Utilities.parseDate(`${eventDate} ${startText}`, timeZone, "yyyy-MM-dd HH:mm");
       const endAt = Utilities.parseDate(`${eventDate} ${endText}`, timeZone, "yyyy-MM-dd HH:mm");
@@ -2317,9 +2454,7 @@ function createCalendarEvent_(payload, lock) {
       if (endAt.getTime() <= startAt.getTime()) {
         throw new Error("La hora de finalización debe ser posterior a la de inicio.");
       }
-      createdEvent = calendar.createEvent(title, startAt, endAt, {
-        description: calendarDescription
-      });
+      createdEvent = calendar.createEvent(title, startAt, endAt, options);
     }
     return {
       ok: true,
@@ -2327,12 +2462,16 @@ function createCalendarEvent_(payload, lock) {
       title: createdEvent.getTitle()
     };
   } finally {
-    if (lock.hasLock()) lock.releaseLock();
+    if (!lockAlreadyHeld && lock.hasLock()) lock.releaseLock();
   }
 }
 
 function updateCalendarEvent_(payload, lock) {
   requireAdminSession_(payload.token);
+  return updateCalendarEventInternal_(payload, lock, false, false);
+}
+
+function updateCalendarEventInternal_(payload, lock, lockAlreadyHeld, allowEmptyMetadata) {
   const eventId = String(payload.eventId || "").trim();
   if (!eventId) throw new Error("Falta el identificador del evento de Calendar.");
   const hasField = (name) => Object.prototype.hasOwnProperty.call(payload, name);
@@ -2368,7 +2507,9 @@ function updateCalendarEvent_(payload, lock) {
     throw new Error("La hora de finalización no es válida.");
   }
   const categories = parseEventCategories_(hasField("categories") ? payload.categories : current.categories);
-  if (!categories.length) throw new Error("Selecciona al menos una categoría.");
+  if (!categories.length && (!allowEmptyMetadata || hasField("categories"))) {
+    throw new Error("Selecciona al menos una categoría.");
+  }
   const invalidCategories = categories.filter((category) => EVENT_CATEGORIES.indexOf(category) < 0);
   if (invalidCategories.length) throw new Error("Selecciona únicamente categorías válidas para el evento.");
   const location = hasField("location")
@@ -2377,10 +2518,10 @@ function updateCalendarEvent_(payload, lock) {
   if (location.length > 200) throw new Error("El lugar supera el máximo de 200 caracteres.");
   const description = hasField("description")
     ? normalizeText_(payload.description, 2000, "descripción")
-    : normalizeText_(current.description, 2000, "descripción");
+    : (allowEmptyMetadata ? String(current.description || "").trim() : normalizeText_(current.description, 2000, "descripción"));
   const cupos = hasField("cupos")
     ? parseEventCapacity_(payload.cupos)
-    : parseEventCapacity_(current.cupos);
+    : (allowEmptyMetadata && current.cupos == null ? null : parseEventCapacity_(current.cupos));
 
   const timeChanged = eventDate !== currentDate || startText !== currentStartText || endText !== currentEndText;
   if (timeChanged && eventDate < Utilities.formatDate(new Date(), timeZone, "yyyy-MM-dd")) {
@@ -2399,7 +2540,7 @@ function updateCalendarEvent_(payload, lock) {
     }
   }
 
-  lock.waitLock(10000);
+  if (!lockAlreadyHeld) lock.waitLock(10000);
   try {
     if (timeChanged) {
       if (startText) {
@@ -2411,15 +2552,15 @@ function updateCalendarEvent_(payload, lock) {
     event.setTitle(title);
     event.setLocation(location);
     const calendarDescription = [
-      `Categorías: ${categories.join(", ")}`,
-      `Cupos: ${cupos}`,
+      categories.length ? `Categorías: ${categories.join(", ")}` : "",
+      cupos == null ? "" : `Cupos: ${cupos}`,
       current.posterUrl ? `Afiche: ${current.posterUrl}` : "",
       description
     ].filter(Boolean).join("\n\n");
     event.setDescription(calendarDescription);
     return { ok: true, eventId, title };
   } finally {
-    if (lock.hasLock()) lock.releaseLock();
+    if (!lockAlreadyHeld && lock.hasLock()) lock.releaseLock();
   }
 }
 

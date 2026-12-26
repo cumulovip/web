@@ -121,6 +121,7 @@
       email
     };
   };
+  window.Cumulo.getCurrentProfile = () => currentProfile;
   const isAdminData = (data) => Boolean(
     data &&
     Array.isArray(data.admins) &&
