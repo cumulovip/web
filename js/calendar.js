@@ -258,23 +258,47 @@
     }
   });
 
+  const BOGOTA_TIME_ZONE = "America/Bogota";
+
   const formatEventDate = (event) => {
     const date = new Date(event.startTime);
     if (Number.isNaN(date.getTime())) return "";
-    const timeZone = "America/Bogota";
     const dateLabel = new Intl.DateTimeFormat("es-CO", {
       day: "numeric",
       month: "long",
       year: "numeric",
-      timeZone
+      timeZone: BOGOTA_TIME_ZONE
     }).format(date);
     if (event.allDay) return dateLabel;
     const timeLabel = new Intl.DateTimeFormat("es-CO", {
       hour: "numeric",
       minute: "2-digit",
-      timeZone
+      timeZone: BOGOTA_TIME_ZONE
     }).format(date);
     return `${dateLabel} a las ${timeLabel}`;
+  };
+
+  const formatEventSchedule = (event) => {
+    const date = new Date(event.startTime);
+    if (Number.isNaN(date.getTime())) return "";
+    const dateLabel = new Intl.DateTimeFormat("es-CO", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: BOGOTA_TIME_ZONE
+    }).format(date).replace(/,\s*/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+    const capitalizedDateLabel = dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1);
+    if (event.allDay) return `${capitalizedDateLabel} - Todo el día`;
+    const timeLabel = new Intl.DateTimeFormat("es-CO", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+      timeZone: BOGOTA_TIME_ZONE
+    }).format(date)
+      .replace(/\s+/g, " ")
+      .replace(/\b([ap])\.\s*m\.?/i, "$1.m.")
+      .toLowerCase();
+    return `${capitalizedDateLabel} - ${timeLabel}`;
   };
 
   const formatEventDateOnly = (event) => {
@@ -288,13 +312,11 @@
     }).format(date);
   };
 
-  const getEventDateIso = (event) => {
-    const provided = String(event.eventDate || "").trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(provided)) return provided;
-    const date = new Date(event.startTime);
+  const getBogotaDateIso = (dateValue) => {
+    const date = dateValue instanceof Date ? dateValue : new Date(dateValue);
     if (Number.isNaN(date.getTime())) return "";
     const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "America/Bogota",
+      timeZone: BOGOTA_TIME_ZONE,
       year: "numeric",
       month: "2-digit",
       day: "2-digit"
@@ -305,6 +327,18 @@
     return parts.year && parts.month && parts.day
       ? `${parts.year}-${parts.month}-${parts.day}`
       : "";
+  };
+
+  const getEventDateIso = (event) => {
+    const provided = String(event.eventDate || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(provided)) return provided;
+    return getBogotaDateIso(event.startTime);
+  };
+
+  const getEventAttendanceEndAt = (event, eventDate) => {
+    const date = eventDate || getEventDateIso(event);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return NaN;
+    return new Date(`${date}T23:59:59.999-05:00`).getTime();
   };
 
   const normalizeAvailableSpots = (value) => {
@@ -347,6 +381,9 @@
     signupDialogSpots.hidden = currentEvent.cuposDisponibles == null;
     registrationButton.disabled = isFull;
     registrationButton.textContent = isFull ? "Inscripciones cerradas" : "Inscríbete a este evento";
+    const attendanceAvailable = getAttendanceAvailability(currentEvent).allowed;
+    attendanceButton.hidden = !attendanceAvailable;
+    attendanceButton.disabled = !attendanceAvailable;
   };
 
   const showDialogView = (view) => {
@@ -393,24 +430,31 @@
 
   const getAttendanceAvailability = (event) => {
     const start = new Date(event.startTime).getTime();
-    const end = new Date(event.endTime).getTime();
-    if (Number.isNaN(start) || Number.isNaN(end)) {
+    const eventDate = getEventDateIso(event);
+    const endOfDay = getEventAttendanceEndAt(event, eventDate);
+    if (Number.isNaN(start) || !eventDate || Number.isNaN(endOfDay)) {
       return {
         allowed: false,
         message: "No se pudo verificar la fecha del evento. El formulario de asistencia no está disponible."
+      };
+    }
+    if (getBogotaDateIso(new Date()) !== eventDate) {
+      return {
+        allowed: false,
+        message: "El registro de asistencia solo está disponible el mismo día del evento."
       };
     }
     const now = Date.now();
     if (now < start) {
       return {
         allowed: false,
-        message: "El evento aún no ha comenzado. El formulario de asistencia solo está disponible mientras el evento está en curso."
+        message: "El evento aún no ha comenzado. El registro de asistencia estará disponible desde la hora de inicio."
       };
     }
-    if (now > end) {
+    if (now > endOfDay) {
       return {
         allowed: false,
-        message: "El evento ya pasó. El formulario de asistencia ya no está disponible."
+        message: "El día del evento terminó. El registro de asistencia ya no está disponible."
       };
     }
     return { allowed: true, message: "" };
@@ -424,7 +468,7 @@
     setFormStatus(attendanceStatus, "");
     setWarning(message);
     showDialogView("choices");
-    attendanceButton.focus();
+    (attendanceButton.hidden ? registrationButton : attendanceButton).focus();
   };
 
   const scheduleAttendanceWindowCheck = (overrideDelay) => {
@@ -432,9 +476,9 @@
     if (!currentEvent || attendanceForm.hidden) return;
     let delay = overrideDelay;
     if (typeof delay !== "number") {
-      const end = new Date(currentEvent.endTime).getTime();
-      if (Number.isNaN(end)) return;
-      delay = Math.max(0, end - Date.now()) + 50;
+      const endOfDay = getEventAttendanceEndAt(currentEvent, currentEvent.eventDateIso);
+      if (Number.isNaN(endOfDay)) return;
+      delay = Math.max(0, endOfDay - Date.now()) + 50;
     }
     attendanceWindowTimer = window.setTimeout(() => {
       attendanceWindowTimer = null;
@@ -517,7 +561,7 @@
     clearAttendanceWindowTimer();
     setWarning("");
     showDialogView("choices");
-    attendanceButton.focus();
+    (attendanceButton.hidden ? registrationButton : attendanceButton).focus();
   };
 
   const closeSignupDialog = () => {
@@ -526,7 +570,7 @@
     signupDialog.close();
   };
 
-  const openSignupDialog = (event) => {
+  const openSignupDialog = (event, initialView = "choices") => {
     if (!event || typeof signupDialog.showModal !== "function") return false;
     signupSessionId += 1;
     currentEvent = {
@@ -553,6 +597,11 @@
     }
     showDialogView("choices");
     if (!signupDialog.open) signupDialog.showModal();
+    if (initialView === "registration") {
+      openRegistrationForm();
+    } else if (initialView === "attendance") {
+      openAttendanceForm();
+    }
     return true;
   };
 
@@ -687,26 +736,105 @@
     }
   });
 
-  const createEventCard = (event, index) => {
+  const cardRecords = new Map();
+  let cardAvailabilityTimer = null;
+
+  const getEventRecordKey = (event) => event.eventId || `${event.title}|${event.startTime}`;
+
+  const clearCardAvailabilityTimer = () => {
+    if (cardAvailabilityTimer === null) return;
+    window.clearTimeout(cardAvailabilityTimer);
+    cardAvailabilityTimer = null;
+  };
+
+  const setCardFlipped = (card, flipped) => {
+    card.classList.toggle("is-flipped", flipped);
+    card.setAttribute("aria-expanded", String(flipped));
+  };
+
+  const toggleCardFlip = (card) => {
+    setCardFlipped(card, !card.classList.contains("is-flipped"));
+  };
+
+  const updateCardRecord = (record) => {
+    const { event } = record;
+    if (record.spots) {
+      const spotsKnown = event.cuposDisponibles != null;
+      record.spots.hidden = !spotsKnown;
+      if (spotsKnown) {
+        record.spots.textContent = formatAvailableSpots(event.cuposDisponibles);
+        record.spots.classList.toggle("is-empty", event.cuposDisponibles === 0);
+      }
+    }
+    const isFull = event.cuposDisponibles === 0;
+    record.registrationButton.disabled = isFull;
+    record.registrationButton.textContent = isFull ? "Inscripciones cerradas" : "Inscríbete a este evento";
+    const attendanceAvailable = getAttendanceAvailability(event).allowed;
+    record.attendanceButton.hidden = !attendanceAvailable;
+    record.attendanceButton.disabled = !attendanceAvailable;
+  };
+
+  const scheduleCardAvailabilityRefresh = () => {
+    clearCardAvailabilityTimer();
+    const now = Date.now();
+    let nextAt = Infinity;
+    cardRecords.forEach((record) => {
+      const start = new Date(record.event.startTime).getTime();
+      const endOfDay = getEventAttendanceEndAt(record.event, getEventDateIso(record.event));
+      if (Number.isFinite(start) && start > now) nextAt = Math.min(nextAt, start + 20);
+      if (Number.isFinite(endOfDay) && endOfDay > now) nextAt = Math.min(nextAt, endOfDay + 20);
+    });
+    if (!Number.isFinite(nextAt)) return;
+    const delay = Math.min(Math.max(0, nextAt - now), 2147483000);
+    cardAvailabilityTimer = window.setTimeout(() => {
+      cardAvailabilityTimer = null;
+      syncCardEvents(Array.from(cardRecords.values(), (record) => record.event));
+    }, delay);
+  };
+
+  const syncCardEvents = (events) => {
+    const eventsByKey = new Map(events.map((event) => [getEventRecordKey(event), event]));
+    cardRecords.forEach((record, key) => {
+      const updated = eventsByKey.get(key);
+      if (!updated) return;
+      record.event = updated;
+      updateCardRecord(record);
+    });
+    scheduleCardAvailabilityRefresh();
+  };
+
+  const createEventCard = (event, index, flippedKeys) => {
+    const key = getEventRecordKey(event);
     const card = document.createElement("article");
-    const link = document.createElement("a");
+    const inner = document.createElement("div");
+    const front = document.createElement("div");
+    const back = document.createElement("div");
     const media = document.createElement("div");
     const image = document.createElement("img");
-    const body = document.createElement("div");
-    const title = document.createElement("h3");
+    const summary = document.createElement("div");
     const date = document.createElement("p");
     const spots = document.createElement("p");
+    const backBody = document.createElement("div");
+    const title = document.createElement("h3");
+    const locationText = document.createElement("p");
     const description = document.createElement("p");
+    const actions = document.createElement("div");
+    const attendanceAction = document.createElement("button");
+    const registrationAction = document.createElement("button");
 
-    card.className = "event-card event-card--upcoming";
+    card.className = "event-card event-card--upcoming event-flip-card";
     card.dataset.reveal = "";
+    card.dataset.eventKey = key;
+    card.dataset.eventId = event.eventId || "";
     card.style.transitionDelay = `${Math.min(index, 5) * 45}ms`;
-    link.className = "event-card__link";
-    link.href = "#calendario";
-    link.setAttribute("aria-label", `Ver opciones para ${event.title}`);
-    link.addEventListener("click", (clickEvent) => {
-      if (openSignupDialog(event)) clickEvent.preventDefault();
-    });
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-expanded", "false");
+    card.setAttribute("aria-label", `Ver información de ${event.title}`);
+
+    inner.className = "event-flip-card__inner";
+    front.className = "event-flip-card__face event-flip-card__front";
+    back.className = "event-flip-card__face event-flip-card__back";
 
     media.className = "event-card__media";
     image.alt = `Afiche de ${event.title}`;
@@ -723,26 +851,84 @@
     } else {
       media.classList.add("event-card__media--placeholder");
     }
-
-    body.className = "event-card__body";
-    title.className = "event-card__title";
-    title.textContent = event.title;
-    date.className = "event-card__date";
-    date.textContent = formatEventDate(event);
-    spots.className = "event-card__spots";
-    description.className = "event-card__desc";
-    description.textContent = event.description || "";
-
-    body.append(title, date);
+    summary.className = "event-flip-card__summary";
+    date.className = "event-card__date event-flip-card__date";
+    date.textContent = formatEventSchedule(event);
+    summary.appendChild(date);
     if (event.cuposDisponibles != null) {
-      spots.textContent = formatAvailableSpots(event.cuposDisponibles);
-      spots.classList.toggle("is-empty", event.cuposDisponibles === 0);
-      body.appendChild(spots);
+      spots.className = "event-card__spots event-flip-card__spots";
+      summary.appendChild(spots);
     }
-    if (description.textContent) body.appendChild(description);
-    link.appendChild(media);
-    link.appendChild(body);
-    card.appendChild(link);
+    front.appendChild(media);
+
+    backBody.className = "event-flip-card__back-body";
+    title.className = "event-card__title event-flip-card__title";
+    title.textContent = event.title;
+    backBody.appendChild(title);
+    if (event.location) {
+      locationText.className = "event-flip-card__location";
+      locationText.textContent = `Lugar: ${event.location}`;
+      backBody.appendChild(locationText);
+    }
+    if (event.description) {
+      description.className = "event-card__desc event-flip-card__description";
+      description.textContent = event.description;
+      backBody.appendChild(description);
+    }
+    actions.className = "event-flip-card__actions";
+    attendanceAction.type = "button";
+    attendanceAction.className = "btn btn--primary btn--block event-flip-card__action event-flip-card__action--attendance";
+    attendanceAction.textContent = "Registra tu asistencia";
+    attendanceAction.hidden = true;
+    attendanceAction.addEventListener("click", (clickEvent) => {
+      clickEvent.stopPropagation();
+      const record = cardRecords.get(key);
+      if (!record) return;
+      if (!getAttendanceAvailability(record.event).allowed) {
+        updateCardRecord(record);
+        return;
+      }
+      openSignupDialog(record.event, "attendance");
+    });
+    registrationAction.type = "button";
+    registrationAction.className = "btn btn--brand btn--block event-flip-card__action event-flip-card__action--registration";
+    registrationAction.textContent = "Inscríbete a este evento";
+    registrationAction.addEventListener("click", (clickEvent) => {
+      clickEvent.stopPropagation();
+      const record = cardRecords.get(key);
+      if (!record || record.event.cuposDisponibles === 0) return;
+      openSignupDialog(record.event, "registration");
+    });
+    actions.append(attendanceAction, registrationAction);
+    backBody.appendChild(actions);
+    back.appendChild(backBody);
+    inner.append(front, back);
+    card.append(inner, summary);
+
+    card.addEventListener("click", (clickEvent) => {
+      const target = clickEvent.target instanceof Element ? clickEvent.target : null;
+      if (target && target.closest("button, a, input, select, textarea, label")) return;
+      toggleCardFlip(card);
+    });
+    card.addEventListener("keydown", (keyEvent) => {
+      if (keyEvent.target !== card) return;
+      if (keyEvent.key !== "Enter" && keyEvent.key !== " ") return;
+      keyEvent.preventDefault();
+      toggleCardFlip(card);
+    });
+
+    const record = {
+      key,
+      card,
+      event,
+      spots: event.cuposDisponibles != null ? spots : null,
+      attendanceButton: attendanceAction,
+      registrationButton: registrationAction
+    };
+    cardRecords.set(key, record);
+    updateCardRecord(record);
+    if (flippedKeys && flippedKeys.has(key)) setCardFlipped(card, true);
+
     if (event.eventId) {
       window.CumuloAdmin.registerCard(card, {
         sheet: "calendario",
@@ -765,46 +951,104 @@
     return card;
   };
 
-  const load = async () => {
-    grid.setAttribute("aria-busy", "true");
-    renderState(grid, { type: "loading", message: "Cargando próximos eventos…" });
-    try {
-      const events = await fetchUpcomingEvents();
-      if (!events.length) {
-        renderState(grid, {
-          title: "No hay próximos eventos publicados",
-          message: "Cuando agreguemos actividades al Google Calendar, aparecerán aquí."
-        });
-        return;
-      }
-      const fragment = document.createDocumentFragment();
-      events.forEach((event, index) => {
-        const safeEvent = {
-          ...event,
-          eventId: String(event.eventId || ""),
-          title: String(event.title || "").trim(),
-          description: String(event.description || "").trim(),
-          startTime: String(event.startTime || ""),
-          endTime: String(event.endTime || ""),
-          eventDate: String(event.eventDate || ""),
-          posterUrl: String(event.posterUrl || ""),
-          location: String(event.location || ""),
-          cupos: Number.isInteger(Number(event.cupos)) && Number(event.cupos) > 0 ? Number(event.cupos) : null,
-          cuposDisponibles: normalizeAvailableSpots(event.cuposDisponibles),
-          categories: Array.isArray(event.categories) ? event.categories : []
-        };
-        if (safeEvent.title) fragment.appendChild(createEventCard(safeEvent, index));
+  const REFRESH_INTERVAL_MS = 5000;
+  let lastEventsSignature = null;
+  let loadSequence = 0;
+  let silentRefreshInFlight = false;
+
+  const normalizeUpcomingEvent = (event) => ({
+    ...event,
+    eventId: String(event.eventId || ""),
+    title: String(event.title || "").trim(),
+    description: String(event.description || "").trim(),
+    startTime: String(event.startTime || ""),
+    endTime: String(event.endTime || ""),
+    allDay: Boolean(event.allDay),
+    eventDate: String(event.eventDate || ""),
+    posterUrl: String(event.posterUrl || ""),
+    location: String(event.location || ""),
+    cupos: Number.isInteger(Number(event.cupos)) && Number(event.cupos) > 0 ? Number(event.cupos) : null,
+    cuposDisponibles: normalizeAvailableSpots(event.cuposDisponibles),
+    categories: Array.isArray(event.categories) ? event.categories : []
+  });
+
+  const syncOpenSignupEvent = (events) => {
+    if (!currentEvent) return;
+    const updated = events.find((event) => event.eventId === currentEvent.eventId);
+    if (!updated) {
+      closeSignupDialog();
+      return;
+    }
+    currentEvent.title = updated.title;
+    currentEvent.description = updated.description;
+    currentEvent.startTime = updated.startTime;
+    currentEvent.endTime = updated.endTime;
+    currentEvent.allDay = updated.allDay;
+    currentEvent.eventDate = updated.eventDate;
+    currentEvent.eventDateIso = getEventDateIso(updated);
+    currentEvent.cuposDisponibles = updated.cuposDisponibles;
+    signupDialogTitle.textContent = currentEvent.title;
+    signupDialogDescription.textContent = currentEvent.description;
+    signupDialogDescription.hidden = !currentEvent.description;
+    signupDialogDate.textContent = formatEventDate(currentEvent);
+    updateSignupAvailability();
+    if (!registrationForm.hidden) populateEventFields(registrationForm);
+    if (!attendanceForm.hidden) populateEventFields(attendanceForm);
+    if (currentEvent.cuposDisponibles === 0) {
+      if (!choicesView.hidden) setWarning("No quedan cupos disponibles para este evento.");
+    } else if (warningNotice.textContent.indexOf("No quedan cupos disponibles") === 0) {
+      setWarning("");
+    }
+  };
+
+  const renderEvents = (events) => {
+    const flippedKeys = new Set(
+      Array.from(grid.querySelectorAll(".event-flip-card.is-flipped"))
+        .map((card) => card.dataset.eventKey || "")
+        .filter(Boolean)
+    );
+    const fragment = document.createDocumentFragment();
+    cardRecords.clear();
+    clearCardAvailabilityTimer();
+    events.forEach((event, index) => {
+      if (event.title) fragment.appendChild(createEventCard(event, index, flippedKeys));
+    });
+    if (!fragment.childNodes.length) {
+      renderState(grid, {
+        title: "No hay próximos eventos publicados",
+        message: "Cuando agreguemos actividades al Google Calendar, aparecerán aquí."
       });
-      if (!fragment.childNodes.length) {
-        renderState(grid, {
-          title: "No hay próximos eventos publicados",
-          message: "Cuando agreguemos actividades al Google Calendar, aparecerán aquí."
-        });
+      return;
+    }
+    grid.replaceChildren(fragment);
+    observeReveals(grid);
+    scheduleCardAvailabilityRefresh();
+  };
+
+  const load = async (options = {}) => {
+    const silent = Boolean(options && options.silent);
+    const requestId = ++loadSequence;
+    if (!silent) {
+      grid.setAttribute("aria-busy", "true");
+      renderState(grid, { type: "loading", message: "Cargando próximos eventos…" });
+    }
+    try {
+      const events = (await fetchUpcomingEvents())
+        .map(normalizeUpcomingEvent)
+        .filter((event) => event.title);
+      if (requestId !== loadSequence) return;
+      const signature = JSON.stringify(events);
+      if (silent && signature === lastEventsSignature) {
+        syncOpenSignupEvent(events);
+        syncCardEvents(events);
         return;
       }
-      grid.replaceChildren(fragment);
-      observeReveals(grid);
+      lastEventsSignature = signature;
+      if (signupDialog.open) syncOpenSignupEvent(events);
+      renderEvents(events);
     } catch (error) {
+      if (requestId !== loadSequence) return;
+      if (silent) return;
       renderState(grid, {
         type: "error",
         title: "No se pudieron cargar los próximos eventos",
@@ -813,13 +1057,35 @@
         onAction: load
       });
     } finally {
-      grid.setAttribute("aria-busy", "false");
+      if (requestId === loadSequence) grid.setAttribute("aria-busy", "false");
+    }
+  };
+
+  const canRunSilentRefresh = () => {
+    if (document.hidden) return false;
+    return Array.from(document.querySelectorAll("dialog[open]"))
+      .every((dialog) => dialog === signupDialog);
+  };
+
+  const refreshEventsSilently = async () => {
+    if (silentRefreshInFlight || !canRunSilentRefresh()) return;
+    silentRefreshInFlight = true;
+    try {
+      await load({ silent: true });
+    } finally {
+      silentRefreshInFlight = false;
     }
   };
 
   window.addEventListener("cumulo:content-updated", (event) => {
     if (event.detail && event.detail.sheet === "calendario") load();
   });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshEventsSilently();
+  });
+  window.addEventListener("focus", refreshEventsSilently);
+  window.addEventListener("online", refreshEventsSilently);
+  window.setInterval(refreshEventsSilently, REFRESH_INTERVAL_MS);
 
   load();
 })();

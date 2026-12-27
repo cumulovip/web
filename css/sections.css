@@ -888,6 +888,11 @@
   gap: 1.15rem;
 }
 
+#upcomingEventsGrid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+}
+
 .view-layout-toggle {
   display: none;
   flex: 0 0 auto;
@@ -1055,6 +1060,215 @@
   -webkit-line-clamp: 3;
 }
 
+.event-flip-card {
+  width: 100%;
+  min-width: 0;
+  perspective: 1200px;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  outline: none;
+}
+
+.event-flip-card:hover,
+.event-flip-card:focus-visible {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.event-flip-card:focus-visible {
+  border-radius: var(--radius);
+  outline: 2px solid rgba(165, 180, 252, 0.82);
+  outline-offset: 3px;
+}
+
+.event-flip-card__inner {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.event-flip-card.is-flipped .event-flip-card__inner {
+  transform: rotateY(180deg);
+}
+
+.event-flip-card__face {
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--surface-glass);
+  box-shadow: inset 0 0 0 1px var(--border), var(--shadow-sm);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transition: box-shadow var(--transition);
+}
+
+.event-flip-card:hover .event-flip-card__face {
+  box-shadow: inset 0 0 0 1px rgba(165, 180, 252, 0.4), var(--shadow-md);
+}
+
+.event-flip-card__front {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+}
+
+.event-flip-card__front .event-card__media {
+  width: 100%;
+  aspect-ratio: auto;
+}
+
+.event-flip-card__front .event-card__media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  object-fit: contain;
+  transform: none;
+  transition: none;
+}
+
+.event-flip-card:hover .event-card__media img,
+#upcomingEventsGrid .event-flip-card:hover .event-card__media img {
+  transform: none;
+}
+
+.event-flip-card__front .event-card__media--placeholder {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(129, 140, 248, 0.24), transparent 45%),
+    linear-gradient(145deg, #172554, #0a0f24);
+}
+
+.event-flip-card__front .event-card__media--placeholder::before {
+  width: 2rem;
+  aspect-ratio: 1;
+  border: 2px solid rgba(199, 210, 254, 0.72);
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.6rem rgba(129, 140, 248, 0.12);
+  content: "";
+}
+
+.event-flip-card__summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  padding: 0.7rem 0.8rem 0.8rem;
+  border: 1px solid var(--border);
+  border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--surface-glass);
+  box-shadow: var(--shadow-sm);
+}
+
+.event-flip-card__date {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.event-flip-card__spots {
+  max-width: 100%;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.event-flip-card__back {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  overflow-y: auto;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(129, 140, 248, 0.18), transparent 48%),
+    linear-gradient(160deg, rgba(17, 23, 49, 0.98), rgba(8, 11, 25, 0.98));
+  scrollbar-width: none;
+  text-align: center;
+  transform: rotateY(180deg);
+}
+
+.event-flip-card__back::-webkit-scrollbar {
+  display: none;
+}
+
+.event-flip-card__back-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+  margin: auto;
+  text-align: center;
+}
+
+.event-flip-card__title {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.98rem;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.event-flip-card__location {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.event-flip-card__description {
+  display: block;
+  margin: 0;
+  overflow: visible;
+  color: var(--text-soft);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  text-align: center;
+  white-space: pre-line;
+  -webkit-line-clamp: unset;
+}
+
+.event-flip-card__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  margin-top: 0;
+  padding-top: 0.25rem;
+}
+
+.event-flip-card__actions .btn {
+  width: 100%;
+  padding: 0.5rem 0.55rem;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+}
+
+.event-flip-card__action[hidden],
+.event-flip-card__spots[hidden],
+.profile-dialog__choices .btn[hidden] {
+  display: none;
+}
+
 .event-tag {
   display: inline-flex;
   align-items: center;
@@ -1161,6 +1375,13 @@
 
 #charlas .section-head {
   margin-bottom: 1.5rem;
+}
+
+#charlas-title .section-title__plain {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: #fff;
 }
 
 #youtubeLead {
@@ -1412,21 +1633,16 @@
 }
 
 .video-card__duration {
-  position: absolute;
-  right: 0.5rem;
-  bottom: 0.5rem;
-  z-index: 1;
-  padding: 0.16rem 0.42rem;
-  border-radius: 0.4rem;
+  display: inline-block;
+  padding: 0.08rem 0.35rem;
+  border-radius: 0.35rem;
   background: rgba(5, 6, 15, 0.84);
   color: #fff;
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.25;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
-  pointer-events: none;
-  backdrop-filter: blur(4px);
 }
 
 .video-card__media .badge {
@@ -1453,8 +1669,22 @@
 }
 
 .video-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.4rem;
   color: var(--muted);
   font-size: 0.72rem;
+}
+
+.video-card__meta-sep {
+  color: var(--muted);
+}
+
+.video-card__stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }
 
 .video-card__description {
@@ -1477,6 +1707,7 @@
 }
 
 #youtubeGrid.is-thumbnail-view .video-card__meta {
+  justify-content: center;
   text-align: center;
 }
 
@@ -2473,41 +2704,55 @@ body.view-inicio .footer-partners {
     width: 100%;
   }
 
-  #calendario .events-grid.is-list-view .event-card--upcoming .event-card__media {
-    display: none;
+  #upcomingEventsGrid,
+  #upcomingEventsGrid.is-list-view {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
   }
 
-  #calendario .events-grid:not(.is-list-view) .event-card--upcoming .event-card__media {
-    width: 100%;
-    aspect-ratio: auto;
+  #upcomingEventsGrid .event-flip-card__summary {
+    gap: 0.25rem;
+    padding: 0.55rem 0.6rem 0.65rem;
   }
 
-  #calendario .events-grid:not(.is-list-view) .event-card--upcoming .event-card__media img {
-    display: block;
-    width: 100%;
-    height: auto;
+  #upcomingEventsGrid .event-flip-card__date {
+    font-size: 0.74rem;
+    line-height: 1.3;
   }
 
-  #calendario .events-grid:not(.is-list-view) .event-card--upcoming .event-card__body {
-    display: none;
+  #upcomingEventsGrid .event-flip-card__spots {
+    padding: 0.2rem 0.45rem;
+    font-size: 0.66rem;
   }
 
-  #calendario .events-grid:not(.is-list-view) .event-card--upcoming .event-card__media--placeholder {
-    display: grid;
-    place-items: center;
-    aspect-ratio: 4 / 3;
-    background:
-      radial-gradient(circle at 50% 45%, rgba(129, 140, 248, 0.24), transparent 45%),
-      linear-gradient(145deg, #172554, #0a0f24);
+  #upcomingEventsGrid .event-flip-card__back {
+    padding: 0.65rem 0.6rem;
   }
 
-  #calendario .events-grid:not(.is-list-view) .event-card--upcoming .event-card__media--placeholder::before {
-    width: 2rem;
-    aspect-ratio: 1;
-    border: 2px solid rgba(199, 210, 254, 0.72);
-    border-radius: 50%;
-    box-shadow: 0 0 0 0.6rem rgba(129, 140, 248, 0.12);
-    content: "";
+  #upcomingEventsGrid .event-flip-card__back-body {
+    gap: 0.4rem;
+  }
+
+  #upcomingEventsGrid .event-flip-card__title {
+    font-size: 0.82rem;
+  }
+
+  #upcomingEventsGrid .event-flip-card__location {
+    font-size: 0.66rem;
+  }
+
+  #upcomingEventsGrid .event-flip-card__description {
+    font-size: 0.7rem;
+    line-height: 1.4;
+  }
+
+  #upcomingEventsGrid .event-flip-card__actions {
+    gap: 0.35rem;
+  }
+
+  #upcomingEventsGrid .event-flip-card__actions .btn {
+    padding: 0.45rem 0.3rem;
+    font-size: 0.66rem;
   }
 
   .events-grid.is-list-view .event-card--semillero .event-card__media {

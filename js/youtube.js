@@ -35,12 +35,27 @@
     return `${minutes}:${String(seconds).padStart(2, "0")}`;
   };
 
-  const formatViews = (raw) => {
+  const getViewCount = (raw) => {
     const digits = String(raw == null ? "" : raw).replace(/\D/g, "");
     const views = digits ? Number(digits) : 0;
-    if (!Number.isFinite(views)) return "0 vistas";
+    return Number.isFinite(views) ? views : 0;
+  };
+
+  const formatViews = (raw) => {
+    const views = getViewCount(raw);
     return `${views.toLocaleString("es-CO")} ${views === 1 ? "vista" : "vistas"}`;
   };
+
+  const sortVideosByViews = (list) => list.slice().sort((a, b) => {
+    const viewsDiff = getViewCount(b.visualizaciones) - getViewCount(a.visualizaciones);
+    if (viewsDiff) return viewsDiff;
+    const dateA = String(a.fecha || "");
+    const dateB = String(b.fecha || "");
+    if (dateA && dateB && dateA !== dateB) return dateB.localeCompare(dateA);
+    if (dateA && !dateB) return -1;
+    if (!dateA && dateB) return 1;
+    return String(a.titulo || "").localeCompare(String(b.titulo || ""), "es");
+  });
 
   const getElementText = (parent, tagName) => {
     const byName = parent.getElementsByTagName(tagName);
@@ -303,16 +318,21 @@
         card.setAttribute("aria-label", `Reproducir: ${video.titulo}`);
         const thumb = video.miniatura || `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/hqdefault.jpg`;
         const duration = formatDuration(video.duracion);
-        const meta = [formatDate(video.fecha), formatViews(video.visualizaciones)].filter(Boolean).join(" · ");
+        const dateText = formatDate(video.fecha);
+        const viewsText = formatViews(video.visualizaciones);
+        const stats = `<span class="video-card__stats"><span class="video-card__views">${escapeHTML(viewsText)}</span>${duration ? `<span class="video-card__duration">${escapeHTML(duration)}</span>` : ""}</span>`;
+        const meta = [
+          dateText ? `<span class="video-card__date">${escapeHTML(dateText)}</span>` : "",
+          stats
+        ].filter(Boolean).join('<span class="video-card__meta-sep" aria-hidden="true">·</span>');
         card.innerHTML = `
           <span class="video-card__media">
             <img src="${thumb}" alt="Miniatura de ${escapeHTML(video.titulo)}" loading="lazy" width="480" height="360" onerror="this.remove();">
             <span class="video-card__play">${PLAY_ICON}</span>
-            ${duration ? `<span class="video-card__duration">${escapeHTML(duration)}</span>` : ""}
           </span>
           <span class="video-card__body">
             <span class="video-card__title">${escapeHTML(video.titulo)}</span>
-            ${meta ? `<span class="video-card__meta">${escapeHTML(meta)}</span>` : ""}
+            <span class="video-card__meta">${meta}</span>
             ${video.descripcion ? `<span class="video-card__description">${escapeHTML(video.descripcion)}</span>` : ""}
           </span>
         `;
@@ -343,49 +363,18 @@
     const applyFeedItems = (feedItems) => {
       if (!feedItems.length) return;
       const byId = new Map(videos.map((video) => [video.id, video]));
-      const defaultCategory = normalizeCategory(feedConfig.feedCategory || "Divulgación");
-      let added = 0;
+      let updated = false;
       feedItems.forEach((item) => {
         if (!item.id) return;
         const existing = byId.get(item.id);
-        if (existing) {
-          if (!existing.fecha && item.fecha) existing.fecha = item.fecha;
-          return;
+        if (!existing) return;
+        if (!existing.fecha && item.fecha) {
+          existing.fecha = item.fecha;
+          updated = true;
         }
-        const video = {
-          id: item.id,
-          titulo: item.titulo || "Video de Cúmulo",
-          fecha: item.fecha || "",
-          categoria: normalizeCategory(item.categoria || defaultCategory),
-          _row: 0
-        };
-        videos.push(video);
-        byId.set(video.id, video);
-        added += 1;
       });
 
-      if (!added) {
-        renderGallery();
-        return;
-      }
-
-      videos.sort((a, b) => {
-        const dateA = a.fecha || "";
-        const dateB = b.fecha || "";
-        if (dateA && dateB) return dateB.localeCompare(dateA);
-        if (dateA) return -1;
-        if (dateB) return 1;
-        return 0;
-      });
-
-      const maxVideos = Number(feedConfig.maxVideos || 0);
-      if (maxVideos > 0) videos = videos.slice(0, maxVideos);
-
-      rebuildCategories();
-      renderCategories();
-      if (selectedId && !videos.some((video) => video.id === selectedId)) {
-        selectedId = null;
-      }
+      if (!updated) return;
       renderGallery();
     };
 
@@ -404,10 +393,10 @@
       renderState(grid, { type: "loading", message: "Cargando videos…" });
       try {
         const data = await fetchSheet("youtube", isYouTubeData);
-        videos = data.videos.map((video) => ({
+        videos = sortVideosByViews(data.videos.map((video) => ({
           ...video,
           categoria: normalizeCategory(video.categoria)
-        }));
+        })));
         categories = [...TARGET_CATEGORIES];
         activeCategory = "Conferencias";
         const maxVideos = Number(feedConfig.maxVideos || 0);

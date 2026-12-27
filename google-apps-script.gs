@@ -278,6 +278,7 @@ function onOpen() {
     .addItem("Sincronizar videos de YouTube", "sincronizarYouTube")
     .addItem("Configurar actualización desde la hoja", "configurarActualizacionYouTube")
     .addItem("Configurar sincronización de eventos", "configurarSincronizacionCalendarioHoja")
+    .addItem("Sincronizar eventos de Calendar a la hoja", "sincronizarEventosCalendario")
     .addSeparator()
     .addItem("Activar actualización automática de YouTube", "programarSincronizacionYouTube")
     .addItem("Desactivar actualización automática de YouTube", "detenerSincronizacionYouTube")
@@ -334,7 +335,6 @@ function sincronizarCalendarioAlEditar(event) {
     const timeZone = sheet.getParent().getSpreadsheetTimeZone();
     const firstRow = Math.max(event.range.getRow(), 2);
     const lastRow = event.range.getRow() + event.range.getNumRows() - 1;
-    let needsRefresh = imageChanged;
     for (let rowNumber = firstRow; rowNumber <= lastRow; rowNumber += 1) {
       const range = sheet.getRange(rowNumber, 1, 1, layout.headers.length);
       const values = range.getValues()[0];
@@ -349,10 +349,7 @@ function sincronizarCalendarioAlEditar(event) {
 
       try {
         if (eventId) {
-          if (!changedFields.length) {
-            if (imageChanged) syncedRows += 1;
-            continue;
-          }
+          if (!changedFields.length) continue;
           const payload = { eventId };
           changedFields.forEach(([header, field]) => {
             if (field === "date") {
@@ -366,7 +363,6 @@ function sincronizarCalendarioAlEditar(event) {
             }
           });
           updateCalendarEventInternal_(payload, lock, true, true);
-          needsRefresh = true;
           syncedRows += 1;
           continue;
         }
@@ -385,22 +381,11 @@ function sincronizarCalendarioAlEditar(event) {
         };
         const result = createCalendarEventInternal_(payload, lock, true);
         sheet.getRange(rowNumber, idColumn).setNumberFormat("@").setValue(result.eventId);
-        needsRefresh = true;
         syncedRows += 1;
       } catch (error) {
         const message = error.message || String(error);
         failures.push(`Fila ${rowNumber}: ${message}`);
         console.error(`No se pudo sincronizar la fila ${rowNumber} de calendario:`, error);
-      }
-    }
-
-    if (needsRefresh) {
-      try {
-        getUpcomingCalendarEventsInternal_();
-      } catch (error) {
-        const message = error.message || String(error);
-        failures.push(`No se pudo actualizar la hoja calendario: ${message}`);
-        console.error("No se pudo actualizar la hoja calendario después de editarla:", error);
       }
     }
   } finally {
@@ -701,10 +686,12 @@ function submitAttendance_(payload) {
 function assertAttendanceOpen_(linkedEvent) {
   const now = Date.now();
   if (now < linkedEvent.startAt) {
-    throw new Error("El evento aún no ha comenzado. El formulario de asistencia solo está disponible mientras el evento está en curso.");
+    throw new Error("El evento aún no ha comenzado. El registro de asistencia estará disponible desde la hora de inicio.");
   }
-  if (now > linkedEvent.endAt) {
-    throw new Error("El evento ya pasó. El formulario de asistencia ya no está disponible.");
+  const endOfDay = new Date(linkedEvent.startAt);
+  endOfDay.setHours(23, 59, 59, 999);
+  if (now > endOfDay.getTime()) {
+    throw new Error("El día del evento terminó. El formulario de asistencia ya no está disponible.");
   }
 }
 
@@ -1260,16 +1247,31 @@ function getDriveImageUploadTarget_(sheetName, payload) {
       : [];
     const existingIndex = rows.findIndex((row) => cellText_(row, idColumn) === eventId);
     const rowNumber = existingIndex >= 0 ? existingIndex + 2 : Math.max(lastRow + 1, 2);
+    const timeZone = Session.getScriptTimeZone();
+    const allDay = event.isAllDayEvent();
+    const metadata = parseCalendarEventDescription_(event.getDescription());
+    const row = new Array(layout.headers.length).fill("");
+    row[layout.columns.idevento] = eventId;
+    row[layout.columns.titulo] = String(event.getTitle() || "").trim();
+    row[layout.columns.fecha] = Utilities.formatDate(event.getStartTime(), timeZone, "yyyy-MM-dd");
+    row[layout.columns.hora] = allDay ? "" : Utilities.formatDate(event.getStartTime(), timeZone, "HH:mm");
+    row[layout.columns.horafin] = allDay ? "" : Utilities.formatDate(event.getEndTime(), timeZone, "HH:mm");
+    row[layout.columns.lugar] = String(event.getLocation() || "").trim();
+    row[layout.columns.categorias] = metadata.categories.join(", ");
+    row[layout.columns.descripcion] = metadata.description;
+    row[layout.columns.cupos] = metadata.cupos == null ? "" : metadata.cupos;
     return {
       sheetName,
       sheet: layout.sheet,
       headers: layout.headers,
       columns: layout.columns,
       rowNumber,
+      existing: existingIndex >= 0,
+      row,
       eventId,
-      title: String(event.getTitle() || "").trim(),
-      date: Utilities.formatDate(event.getStartTime(), Session.getScriptTimeZone(), "yyyy-MM-dd"),
-      fileName: driveImageFileName_(sheetName, event.getTitle(), Utilities.formatDate(event.getStartTime(), Session.getScriptTimeZone(), "yyyy-MM-dd"))
+      title: row[layout.columns.titulo],
+      date: row[layout.columns.fecha],
+      fileName: driveImageFileName_(sheetName, event.getTitle(), Utilities.formatDate(event.getStartTime(), timeZone, "yyyy-MM-dd"))
     };
   }
 
@@ -1332,10 +1334,13 @@ function getDriveImageUploadTarget_(sheetName, payload) {
 
 function writeDriveImageUrl_(target, imageUrl) {
   if (target.sheetName === "calendario") {
-    const row = new Array(target.headers.length).fill("");
-    row[target.columns.idevento] = target.eventId;
-    row[target.columns.titulo] = target.title;
-    row[target.columns.fecha] = target.date;
+    if (target.existing) {
+      const cell = target.sheet.getRange(target.rowNumber, target.columns.imagen + 1);
+      cell.setNumberFormat("@");
+      cell.setValue(imageUrl);
+      return;
+    }
+    const row = target.row.slice();
     row[target.columns.imagen] = imageUrl;
     const range = target.sheet.getRange(target.rowNumber, 1, 1, row.length);
     range.setNumberFormat("@");
@@ -1736,7 +1741,10 @@ function sincronizarYouTube() {
       const existing = existingById[id] || {};
       const details = youtubeDetails[id] || {};
       const existingDate = String(existing.fecha || "").trim();
-      const fecha = item.fecha || YOUTUBE_KNOWN_DATES[id] || (/^\d{4}-\d{2}-\d{2}$/.test(existingDate) ? existingDate : "");
+      const detailsDate = String(details.publishedAt || "").trim().slice(0, 10);
+      const fecha = /^\d{4}-\d{2}-\d{2}$/.test(detailsDate)
+        ? detailsDate
+        : item.fecha || YOUTUBE_KNOWN_DATES[id] || (/^\d{4}-\d{2}-\d{2}$/.test(existingDate) ? existingDate : "");
       merged[id] = {
         id,
         titulo: String(details.title || item.titulo || existing.titulo || "Video de Cúmulo").trim(),
@@ -2000,109 +2008,78 @@ function resolveYouTubeCategory_(existing, item) {
 function fetchYouTubeChannelItems_() {
   const items = [];
   const byId = {};
-  const addItem = (item, overwrite) => {
-    if (!item || !item.id) return 0;
-    const id = String(item.id).trim();
-    if (!id) return 0;
-    const current = byId[id];
-    if (current) {
-      if (overwrite) {
-        if (item.titulo) current.titulo = String(item.titulo).trim();
-        if (item.isShort) current.isShort = true;
-        if (item.fecha) current.fecha = item.fecha;
-        if (item.categoria) current.categoria = item.categoria;
-      } else {
-        if (!current.titulo && item.titulo) current.titulo = String(item.titulo).trim();
-        if (!current.fecha && item.fecha) current.fecha = item.fecha;
-        if (!current.categoria && item.categoria) current.categoria = item.categoria;
-        if (item.isShort) current.isShort = true;
-      }
-      return 0;
+  YOUTUBE_PLAYLISTS.forEach((playlist) => {
+    const playlistItems = fetchYouTubePlaylistItems_(playlist.id);
+    if (!playlistItems.length) {
+      throw new Error(`No se pudieron obtener los videos de la playlist ${playlist.categoria} (${playlist.id}).`);
     }
-    const record = {
-      id,
-      titulo: String(item.titulo || "").trim(),
-      fecha: String(item.fecha || "").trim(),
-      categoria: String(item.categoria || "").trim(),
-      isShort: Boolean(item.isShort)
-    };
-    byId[id] = record;
-    items.push(record);
-    return 1;
-  };
-
-  YOUTUBE_SEED_VIDEOS.forEach((seed) => {
-    addItem({
-      id: seed.id,
-      titulo: seed.titulo,
-      fecha: YOUTUBE_KNOWN_DATES[seed.id] || "",
-      categoria: YOUTUBE_SEED_CATEGORIES[seed.id] || ""
-    }, false);
-  });
-
-  fetchYouTubeRssItems_().forEach((item) => addItem(item, false));
-
-  const tabs = [
-    { path: "videos", isShort: false },
-    { path: "shorts", isShort: true },
-    { path: "streams", isShort: false }
-  ];
-  tabs.forEach((tab) => {
-    const urls = [
-      `https://www.youtube.com/channel/${YOUTUBE_CHANNEL_ID}/${tab.path}?hl=es&gl=CO`,
-      `https://www.youtube.com/${YOUTUBE_CHANNEL_HANDLE}/${tab.path}?hl=es&gl=CO`
-    ];
-    let html = "";
-    urls.forEach((url) => {
-      if (html) return;
-      let response;
-      try {
-        response = UrlFetchApp.fetch(url, {
-          muteHttpExceptions: true,
-          headers: YOUTUBE_FETCH_HEADERS,
-          followRedirects: true
-        });
-      } catch (error) {
+    playlistItems.forEach((item) => {
+      const id = String(item && item.id || "").trim();
+      if (!id || !/^[\w-]{11}$/.test(id)) return;
+      if (byId[id]) {
+        if (!byId[id].titulo && item.titulo) byId[id].titulo = String(item.titulo).trim();
+        if (!byId[id].fecha && item.fecha) byId[id].fecha = String(item.fecha).trim();
         return;
       }
-      if (!response || response.getResponseCode() !== 200) return;
-      const text = response.getContentText();
-      if (text && text.indexOf("ytInitialData") >= 0) html = text;
+      const record = {
+        id,
+        titulo: String(item.titulo || "").trim(),
+        fecha: String(item.fecha || "").trim(),
+        categoria: playlist.categoria,
+        isShort: Boolean(item.isShort)
+      };
+      byId[id] = record;
+      items.push(record);
     });
-    if (!html) return;
-    let root;
-    try {
-      root = parseYouTubeInitialData_(html);
-    } catch (error) {
-      return;
-    }
-    const page = extractYouTubePage_(root, tab.isShort);
-    page.items.forEach((item) => addItem(item, true));
-    let token = page.tokens[0] || "";
-    let requests = 0;
-    while (token && requests < 5) {
-      requests += 1;
-      const data = fetchYouTubeContinuation_(html, token);
-      if (!data) break;
-      const extra = extractYouTubePage_(data, tab.isShort);
-      let added = 0;
-      extra.items.forEach((item) => {
-        added += addItem(item, true);
+  });
+  return items;
+}
+
+function fetchYouTubePlaylistItems_(playlistId) {
+  const id = String(playlistId || "").trim();
+  if (!id) return [];
+  try {
+    const items = fetchYouTubePlaylistItemsViaApi_(id);
+    if (items.length) return items;
+  } catch (error) {
+    Logger.log(`No se pudo leer la playlist ${id} con la API: ${error.message}. Se intentará con la página pública.`);
+  }
+  return fetchYouTubePlaylistVideoIds_(id).map((videoId) => ({ id: videoId }));
+}
+
+function fetchYouTubePlaylistItemsViaApi_(playlistId) {
+  const items = [];
+  const seen = {};
+  let pageToken = "";
+  let requests = 0;
+  do {
+    requests += 1;
+    let url = `https://youtube.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&maxResults=50&playlistId=${encodeURIComponent(playlistId)}`;
+    if (pageToken) url += `&pageToken=${encodeURIComponent(pageToken)}`;
+    const response = UrlFetchApp.fetch(url, {
+      muteHttpExceptions: true,
+      headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` }
+    });
+    const result = parseYouTubeApiResponse_(response, `No se pudo leer la playlist ${playlistId}.`);
+    (result.items || []).forEach((entry) => {
+      const snippet = entry && entry.snippet || {};
+      const contentDetails = entry && entry.contentDetails || {};
+      const id = String(
+        contentDetails.videoId ||
+        (snippet.resourceId && snippet.resourceId.videoId) ||
+        ""
+      ).trim();
+      if (!/^[\w-]{11}$/.test(id) || seen[id]) return;
+      seen[id] = true;
+      items.push({
+        id,
+        titulo: String(snippet.title || "").trim(),
+        fecha: String(snippet.publishedAt || "").slice(0, 10),
+        isShort: false
       });
-      if (!added) break;
-      token = extra.tokens[0] || "";
-    }
-  });
-
-  const playlistCategories = fetchYouTubePlaylistCategories_();
-  items.forEach((item) => {
-    if (playlistCategories[item.id]) {
-      item.categoria = playlistCategories[item.id];
-    } else if (!item.categoria && YOUTUBE_SEED_CATEGORIES[item.id]) {
-      item.categoria = YOUTUBE_SEED_CATEGORIES[item.id];
-    }
-  });
-
+    });
+    pageToken = String(result.nextPageToken || "");
+  } while (pageToken && requests < 10);
   return items;
 }
 
@@ -2398,7 +2375,17 @@ function getEvents_() {
 
 function createCalendarEvent_(payload, lock) {
   requireAdminSession_(payload.token);
-  return createCalendarEventInternal_(payload, lock, false);
+  const result = createCalendarEventInternal_(payload, lock, false);
+  syncUpcomingCalendarSheetAfterMutation_();
+  return result;
+}
+
+function syncUpcomingCalendarSheetAfterMutation_() {
+  try {
+    getUpcomingCalendarEventsInternal_(true);
+  } catch (error) {
+    console.error("No se pudo actualizar la hoja calendario después de guardar el evento:", error);
+  }
 }
 
 function createCalendarEventInternal_(payload, lock, lockAlreadyHeld) {
@@ -2468,7 +2455,9 @@ function createCalendarEventInternal_(payload, lock, lockAlreadyHeld) {
 
 function updateCalendarEvent_(payload, lock) {
   requireAdminSession_(payload.token);
-  return updateCalendarEventInternal_(payload, lock, false, false);
+  const result = updateCalendarEventInternal_(payload, lock, false, false);
+  syncUpcomingCalendarSheetAfterMutation_();
+  return result;
 }
 
 function updateCalendarEventInternal_(payload, lock, lockAlreadyHeld, allowEmptyMetadata) {
@@ -2615,7 +2604,84 @@ function parseCalendarEventDescription_(rawDescription) {
   return { categories, description, posterUrl, cupos };
 }
 
+function calendarSheetIsoDate_(year, month, day) {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return "";
+  if (year < 1 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) return "";
+  const parsed = new Date(year, month - 1, day);
+  if (year < 100) parsed.setFullYear(year);
+  if (parsed.getFullYear() !== year || parsed.getMonth() !== month - 1 || parsed.getDate() !== day) return "";
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+function normalizeCalendarSheetDate_(rawDate, displayDate, timeZone) {
+  const zone = timeZone || Session.getScriptTimeZone();
+  if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
+    return Utilities.formatDate(rawDate, zone, "yyyy-MM-dd");
+  }
+  const candidates = [rawDate, displayDate];
+  for (let index = 0; index < candidates.length; index += 1) {
+    const text = String(candidates[index] == null ? "" : candidates[index]).trim();
+    if (!text) continue;
+    let match = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(text);
+    if (match) {
+      const iso = calendarSheetIsoDate_(Number(match[1]), Number(match[2]), Number(match[3]));
+      if (iso) return iso;
+    }
+    match = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text);
+    if (match) {
+      const iso = calendarSheetIsoDate_(Number(match[3]), Number(match[2]), Number(match[1]));
+      if (iso) return iso;
+    }
+    match = /^(\d{1,2})\s+de\s+([a-záéíóúü]+)\s+de\s+(\d{4})$/i.exec(text);
+    if (match) {
+      const month = EVENT_MONTHS.indexOf(normalizeKey_(match[2])) + 1;
+      const iso = month ? calendarSheetIsoDate_(Number(match[3]), month, Number(match[1])) : "";
+      if (iso) return iso;
+    }
+  }
+  throw new Error("La fecha del evento no es válida. Usa AAAA-MM-DD o DD/MM/AAAA.");
+}
+
+function normalizeCalendarSheetTime_(value, timeZone) {
+  if (value === "" || value == null) return "";
+  const zone = timeZone || Session.getScriptTimeZone();
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return "";
+    return Utilities.formatDate(value, zone, "HH:mm");
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    let fraction = value - Math.floor(value);
+    if (fraction < 0) fraction += 1;
+    const totalMinutes = Math.round(fraction * 24 * 60) % (24 * 60);
+    return `${String(Math.floor(totalMinutes / 60)).padStart(2, "0")}:${String(totalMinutes % 60).padStart(2, "0")}`;
+  }
+  const text = String(value).trim();
+  if (!text) return "";
+  let match = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(text);
+  if (match) {
+    const hours = Number(match[1]);
+    const minutes = Number(match[2]);
+    if (hours < 24 && minutes < 60) {
+      return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+    }
+  }
+  match = /^(\d{1,2}):(\d{2})\s*([ap])\.?\s*m\.?$/i.exec(text);
+  if (match) {
+    let hours = Number(match[1]);
+    const minutes = Number(match[2]);
+    if (hours >= 1 && hours <= 12 && minutes < 60) {
+      hours = (hours % 12) + (match[3].toLowerCase() === "p" ? 12 : 0);
+      return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+    }
+  }
+  throw new Error("La hora del evento no es válida. Usa HH:mm, por ejemplo 09:30 o 18:00.");
+}
+
 function getUpcomingCalendarEvents_() {
+  return getUpcomingCalendarEventsInternal_(false);
+}
+
+function getUpcomingCalendarEventsInternal_(syncSheet) {
   const calendar = CalendarApp.getCalendarById(GOOGLE_CALENDAR_ID);
   if (!calendar) throw new Error("No se pudo acceder al calendario público de Cúmulo Bogotá.");
 
@@ -2645,7 +2711,7 @@ function getUpcomingCalendarEvents_() {
       cuposDisponibles: getAvailableEventSpots_(event, metadata.cupos, inscriptionCounts)
     };
   }).filter((event) => event.title).sort((a, b) => a.startTime.localeCompare(b.startTime));
-  syncUpcomingCalendarSheet_(upcomingEvents);
+  if (syncSheet === true) syncUpcomingCalendarSheet_(upcomingEvents);
   return upcomingEvents;
 }
 
@@ -2685,9 +2751,10 @@ function calendarInscriptionKey_(activity, dateValue) {
 }
 
 function sincronizarEventosCalendario() {
-  const events = getUpcomingCalendarEvents_();
+  const events = getUpcomingCalendarEventsInternal_(true);
   const result = { ok: true, actualizados: events.length };
   Logger.log(`Eventos de Calendar sincronizados: ${events.length}`);
+  getSpreadsheet_().toast(`${events.length} evento(s) sincronizado(s) desde Google Calendar.`, "Cúmulo", 6);
   return result;
 }
 
@@ -2780,7 +2847,15 @@ function syncUpcomingCalendarSheet_(events) {
     row[columns.imagen] = event.posterUrl;
     return row;
   });
+  const trimValues = (values) => values.map((value) => String(value == null ? "" : value).trim());
+  const normalizedRows = rows.map(trimValues);
   const lastRow = layout.sheet.getLastRow();
+  const existingRows = lastRow > 1
+    ? layout.sheet.getRange(2, 1, lastRow - 1, layout.headers.length).getDisplayValues().map(trimValues)
+    : [];
+  const unchanged = existingRows.length === normalizedRows.length &&
+    normalizedRows.every((row, rowIndex) => row.every((value, columnIndex) => value === existingRows[rowIndex][columnIndex]));
+  if (unchanged) return events;
   if (lastRow > 1) {
     layout.sheet.getRange(2, 1, lastRow - 1, layout.headers.length).clearContent();
   }
