@@ -15,6 +15,7 @@ const DRIVE_IMAGE_FOLDERS = {
   astrochaza: "1s4dK7RD_hjwAS6otnvXgfTrTigjFh9Xg",
   eventos: "1g7Y8Q_l5djyPIgRQI2XYQZwdekjR6RhT"
 };
+const AFICHES_FOLDER_ID = "1ax6xarVC9Idry1KmhEOBxK1sDcgXnars";
 const CONTENT_SHEETS = {
   actividades: "actividades",
   youtube: "youtube",
@@ -3333,7 +3334,7 @@ function aficheNombreDestino_(fileName, folderName) {
 }
 
 function afichesListar() {
-  const root = DriveApp.getFolderById(DRIVE_IMAGE_FOLDERS.eventos);
+  const root = DriveApp.getFolderById(AFICHES_FOLDER_ID);
   const items = [];
   const visit = (folder, folderName) => {
     const files = folder.getFiles();
@@ -3387,7 +3388,7 @@ function afichesProcesar(payload) {
     const oldFile = DriveApp.getFileById(fileId);
     if (oldFile.isTrashed()) throw new Error("El archivo del afiche ya no existe.");
     const parents = oldFile.getParents();
-    const parent = parents.hasNext() ? parents.next() : DriveApp.getFolderById(DRIVE_IMAGE_FOLDERS.eventos);
+    const parent = parents.hasNext() ? parents.next() : DriveApp.getFolderById(AFICHES_FOLDER_ID);
     const folderName = String(payload.folderName || "").trim();
     if (!folderName) throw new Error("No se pudo identificar la carpeta del afiche.");
     const targetName = aficheNombreDestino_(oldFile.getName(), folderName);

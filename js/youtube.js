@@ -179,6 +179,13 @@
       window.matchMedia("(max-width: 760px)").matches
     );
     let inlinePlayer = null;
+    const clearActiveVideo = () => {
+      selectedId = null;
+      grid.querySelectorAll(".video-card").forEach((card) => {
+        card.classList.remove("is-active");
+        card.setAttribute("aria-pressed", "false");
+      });
+    };
     const restoreInlinePlayer = () => {
       if (!inlinePlayer) return;
       const { shell, card, player: playingCard } = inlinePlayer;
@@ -186,6 +193,25 @@
       else if (playingCard.parentNode) playingCard.parentNode.removeChild(playingCard);
       shell.classList.remove("video-card-shell--expanded");
       inlinePlayer = null;
+    };
+    const closeInlinePlayer = () => {
+      restoreInlinePlayer();
+      clearActiveVideo();
+    };
+    const closeFeaturedPlayer = () => {
+      player.replaceChildren();
+      featured.classList.remove("is-visible");
+      featured.classList.add("is-hidden");
+      clearActiveVideo();
+    };
+    const createCloseButton = (className, label) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = className;
+      button.setAttribute("aria-label", label);
+      button.title = label;
+      button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      return button;
     };
     const renderInlinePlayer = (video, shell, card) => {
       restoreInlinePlayer();
@@ -211,6 +237,9 @@
         iframe.allowFullscreen = true;
         iframe.referrerPolicy = "strict-origin-when-cross-origin";
         media.appendChild(iframe);
+        const closeButton = createCloseButton("video-card__close", "Cerrar video");
+        closeButton.addEventListener("click", closeInlinePlayer);
+        media.appendChild(closeButton);
         playingCard.appendChild(media);
         const body = card.querySelector(".video-card__body");
         if (body) playingCard.appendChild(body.cloneNode(true));
@@ -242,7 +271,9 @@
           requestPlay();
           window.setTimeout(requestPlay, 400);
         });
-        player.replaceChildren(iframe);
+        const closeButton = createCloseButton("youtube-player__close", "Cerrar video");
+        closeButton.addEventListener("click", closeFeaturedPlayer);
+        player.replaceChildren(iframe, closeButton);
         requestPlay();
       } else {
         const thumb = video.miniatura || `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/hqdefault.jpg`;

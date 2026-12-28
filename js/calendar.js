@@ -104,6 +104,9 @@
   const registrationEmailInput = registrationForm.querySelector('[name="correo"]');
   const registrationEmailField = registrationEmailInput.closest("label");
   const registrationSubmit = registrationForm.querySelector('[type="submit"]');
+  const attendanceEmailInput = attendanceForm.querySelector('[name="correo"]');
+  const attendanceEmailField = attendanceEmailInput.closest("label");
+  const attendanceBackButton = attendanceForm.querySelector("[data-upcoming-event-back]");
   const attendanceSubmit = attendanceForm.querySelector('[type="submit"]');
 
   const createEventDialog = document.createElement("dialog");
@@ -542,6 +545,13 @@
       return;
     }
     setWarning("");
+    const profile = typeof getCurrentProfile === "function" ? getCurrentProfile() : null;
+    const email = String(profile && profile.email || "").trim();
+    attendanceEmailField.hidden = Boolean(email);
+    attendanceEmailInput.readOnly = Boolean(email);
+    attendanceEmailInput.required = !email;
+    attendanceEmailInput.value = email;
+    attendanceBackButton.hidden = Boolean(email);
     populateEventFields(attendanceForm);
     if (attendanceSubmitted) {
       setFormStatus(attendanceStatus, "Tu asistencia ya quedó registrada.", "success");
@@ -558,7 +568,10 @@
     }
     showDialogView("attendance");
     scheduleAttendanceWindowCheck();
-    if (!attendanceSubmitted && !attendancePending) attendanceForm.querySelector('[name="correo"]').focus();
+    if (!attendanceSubmitted && !attendancePending) {
+      const focusTarget = email ? attendanceForm.querySelector('[name="palabraClave"]') : attendanceEmailInput;
+      if (focusTarget) focusTarget.focus();
+    }
   };
 
   const returnToChoices = () => {
@@ -724,8 +737,7 @@
       if (sessionId !== signupSessionId || !currentEvent) return;
       attendancePending = false;
       attendanceSubmitted = true;
-      setFormStatus(attendanceStatus, "Tu asistencia quedó registrada. ¡Gracias!", "success");
-      attendanceSubmit.textContent = "Asistencia registrada";
+      closeSignupDialog();
     } catch (error) {
       if (sessionId !== signupSessionId || !currentEvent) return;
       attendancePending = false;

@@ -1458,6 +1458,37 @@
   background: var(--purple-deep);
 }
 
+.youtube-player__close,
+.video-card__close {
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  background: rgba(5, 6, 15, 0.78);
+  color: #fff;
+  cursor: pointer;
+  transition: background var(--transition), transform var(--transition);
+}
+
+.youtube-player__close:hover,
+.video-card__close:hover {
+  background: rgba(99, 102, 241, 0.92);
+  transform: scale(1.06);
+}
+
+.youtube-player__close svg,
+.video-card__close svg {
+  width: 1rem;
+  height: 1rem;
+}
+
 .youtube-player__play svg {
   width: 30px;
   height: 30px;
@@ -1700,6 +1731,27 @@
 #youtubeGrid.is-thumbnail-view .video-card__meta {
   justify-content: center;
   text-align: center;
+}
+
+#youtubeGrid.is-thumbnail-view .video-card--playing .video-card__body {
+  padding: 0.85rem;
+}
+
+#youtubeGrid.is-thumbnail-view .video-card--playing .video-card__title {
+  display: block;
+}
+
+#youtubeGrid.is-thumbnail-view .video-card--playing .video-card__description {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+#youtubeGrid.is-thumbnail-view .video-card--playing .video-card__meta {
+  justify-content: flex-start;
+  text-align: left;
 }
 
 .astrochaza {
@@ -2767,6 +2819,10 @@ body.view-inicio .footer-partners {
 
   #youtubeGrid.is-thumbnail-view .video-card-shell--expanded {
     grid-column: 1 / -1;
+  }
+
+  #youtubeGrid.is-thumbnail-view .video-card:not(.video-card--playing) .video-card__views {
+    display: none;
   }
 
   .youtube-category-toolbar {
