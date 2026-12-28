@@ -26,6 +26,10 @@
   justify-content: space-between;
 }
 
+.navbar--detail .points-menu {
+  margin-left: auto;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -309,6 +313,357 @@
 .profile-menu__item[aria-disabled="true"] {
   color: var(--muted);
   cursor: not-allowed;
+}
+
+.points-menu {
+  position: relative;
+  z-index: 1100;
+  flex-shrink: 0;
+  margin-left: 0.25rem;
+}
+
+.points-menu[hidden] {
+  display: none;
+}
+
+.points-menu__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 58px;
+  height: 44px;
+  padding: 0 0.65rem;
+  border: 1px solid rgba(250, 204, 21, 0.38);
+  border-radius: var(--radius-pill);
+  background: rgba(250, 204, 21, 0.1);
+  color: var(--yellow);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: color var(--transition), background var(--transition), border-color var(--transition);
+}
+
+.points-menu__toggle:hover,
+.points-menu__toggle:focus-visible,
+.points-menu__toggle[aria-expanded="true"] {
+  border-color: rgba(250, 204, 21, 0.68);
+  background: rgba(250, 204, 21, 0.18);
+  color: var(--yellow-soft);
+}
+
+.points-menu__toggle svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.points-menu__value {
+  color: var(--yellow);
+  font-variant-numeric: tabular-nums;
+}
+
+.points-menu__dropdown {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  right: 0;
+  z-index: 1100;
+  width: min(380px, calc(100vw - 2rem));
+  max-height: min(72vh, 640px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: #0b1024;
+  box-shadow: var(--shadow-md);
+  scrollbar-width: thin;
+}
+
+.points-menu__dropdown[hidden] {
+  display: none;
+}
+
+.points-panel__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1rem 0.8rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.points-panel__eyebrow {
+  margin: 0 0 0.15rem;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.points-panel__total {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.86rem;
+}
+
+.points-panel__total strong {
+  color: var(--yellow);
+  font-size: 1.4rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.points-panel__close {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.points-panel__close:hover,
+.points-panel__close:focus-visible {
+  border-color: var(--border-strong);
+  background: rgba(129, 140, 248, 0.14);
+  color: #fff;
+}
+
+.points-panel__body {
+  padding: 0.85rem 1rem 1rem;
+}
+
+.points-section + .points-section {
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border);
+}
+
+.points-section__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.points-section__title {
+  margin: 0 0 0.55rem;
+  color: var(--text);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.points-section__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.points-state,
+.points-empty,
+.points-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.points-state {
+  padding: 1rem 0;
+  text-align: center;
+}
+
+.points-state--error {
+  display: grid;
+  justify-items: center;
+  gap: 0.65rem;
+  color: #fca5a5;
+}
+
+.points-state--error p {
+  margin: 0;
+}
+
+.points-note {
+  margin-top: 0.5rem;
+  font-size: 0.72rem;
+}
+
+.points-history,
+.points-achievements,
+.points-ranking-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.points-history__item,
+.points-achievement,
+.points-ranking-row {
+  display: grid;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(129, 140, 248, 0.06);
+}
+
+.points-history__item {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.points-history__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(250, 204, 21, 0.14);
+  color: var(--yellow);
+  font-size: 0.76rem;
+}
+
+.points-history__info,
+.points-achievement__info {
+  display: grid;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.points-history__detail,
+.points-achievement__name {
+  color: var(--text-soft);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.points-history__meta,
+.points-achievement__progress {
+  color: var(--muted);
+  font-size: 0.68rem;
+  line-height: 1.3;
+}
+
+.points-history__points,
+.points-achievement__points,
+.points-ranking-row__points {
+  color: var(--yellow);
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.points-achievement {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  opacity: 0.78;
+}
+
+.points-achievement.is-unlocked {
+  border-color: rgba(250, 204, 21, 0.34);
+  background: rgba(250, 204, 21, 0.07);
+  opacity: 1;
+}
+
+.points-achievement__badge {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(129, 140, 248, 0.12);
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.points-achievement.is-unlocked .points-achievement__badge {
+  background: rgba(250, 204, 21, 0.16);
+  color: var(--yellow);
+}
+
+.points-ranking-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.points-ranking-row.is-current {
+  border-color: rgba(250, 204, 21, 0.5);
+  background: rgba(250, 204, 21, 0.1);
+}
+
+.points-ranking-row__position {
+  min-width: 2rem;
+  color: var(--text-soft);
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.points-ranking-row__name {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  color: var(--text-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.points-ranking-row__you {
+  flex-shrink: 0;
+  padding: 0.1rem 0.35rem;
+  border-radius: var(--radius-pill);
+  background: rgba(250, 204, 21, 0.18);
+  color: var(--yellow-soft);
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.points-ranking-current {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  margin-top: 0.65rem;
+  padding: 0.65rem 0.7rem;
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  border-radius: 12px;
+  background: rgba(250, 204, 21, 0.08);
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.points-ranking-current strong {
+  color: var(--yellow-soft);
+  font-size: 0.8rem;
+}
+
+.points-panel__footer {
+  margin-top: 0.9rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.points-panel__ranking-button {
+  width: 100%;
 }
 
 .profile-dialog {
@@ -1455,6 +1810,26 @@ body.view-productos .floating-cart {
     transform: translateY(-50%);
   }
 
+  .page-home .points-menu {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    margin-left: 0;
+  }
+
+  .points-menu__dropdown {
+    position: fixed;
+    top: calc(var(--header-h) + 0.5rem);
+    right: auto;
+    left: 50%;
+    width: min(380px, calc(100vw - 1.5rem));
+    max-height: calc(100vh - var(--header-h) - 1.5rem);
+    transform: translateX(-50%);
+  }
+
   .page-home .nav-toggle {
     display: none;
   }
@@ -1539,6 +1914,12 @@ body.view-productos .floating-cart {
 }
 
 @media (max-width: 760px) {
+  .points-menu__toggle {
+    min-width: 54px;
+    padding: 0 0.55rem;
+    font-size: 0.74rem;
+  }
+
   .profile-menu__toggle {
     height: 48px;
     min-width: 48px;

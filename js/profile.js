@@ -170,6 +170,9 @@
     editPhoneButton.textContent = currentProfile && currentProfile.phone ? "Editar teléfono" : "Agregar teléfono";
     greeting.hidden = !currentProfile;
     logoutButton.hidden = !currentProfile;
+    window.dispatchEvent(new CustomEvent("cumulo:profile-change", {
+      detail: currentProfile ? { ...currentProfile } : null
+    }));
   };
 
   try {

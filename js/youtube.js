@@ -247,6 +247,7 @@
         inlinePlayer = { shell, card, player: playingCard };
         grid.querySelectorAll(".video-card.is-active").forEach((activeCard) => activeCard.classList.remove("is-active"));
         playingCard.classList.add("is-active");
+        window.CumuloPoints?.awardPoint?.({ tipo: "video", videoId: video.id, titulo: video.titulo });
       };
       if (expandToFullWidth) window.requestAnimationFrame(startPlayback);
       else startPlayback();
@@ -275,6 +276,7 @@
         closeButton.addEventListener("click", closeFeaturedPlayer);
         player.replaceChildren(iframe, closeButton);
         requestPlay();
+        window.CumuloPoints?.awardPoint?.({ tipo: "video", videoId: video.id, titulo: video.titulo });
       } else {
         const thumb = video.miniatura || `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/hqdefault.jpg`;
         player.innerHTML = `

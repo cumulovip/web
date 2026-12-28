@@ -65,14 +65,15 @@
       { value: "conferencias", label: "Conferencias", aliases: ["Conferencia", "Charla"] },
       { value: "talleres", label: "Talleres", aliases: ["Taller"] },
       { value: "eventos-astronomicos", label: "Eventos astronómicos", aliases: ["Observación", "Observatorio", "Encuentro", "Feria", "Comunidad", "Medio"] },
+      { value: "observacion-por-telescopio", label: "Observación por telescopio", aliases: ["Observación con telescopio", "Observaciones por telescopio", "Telescopio"] },
       { value: "visitas-colegios", label: "Visitas a colegios", aliases: ["Visita a colegio", "Colegio"] },
       { value: "visitas-universidades", label: "Visitas a universidades", aliases: ["Visita a universidad", "Visita"] },
+      { value: "visitas-a-observatorios", label: "Visitas a observatorios", aliases: ["Visita a observatorio", "Visitas a observatorio"] },
       { value: "domo-planetario", label: "Domo planetario", aliases: ["Domo"] },
       { value: "actividades-del-semillero", label: "Actividades del semillero", aliases: [], semilleroMarker: true },
       { value: "astrolecturas", label: "Astrolecturas", aliases: [], semilleroOnly: true },
       { value: "capacitaciones", label: "Capacitaciones", aliases: [], semilleroOnly: true },
-      { value: "astrocine", label: "Astrocine", aliases: [], semilleroOnly: true },
-      { value: "juegos-y-concursos", label: "Juegos y concursos", aliases: [], semilleroOnly: true }
+      { value: "astrocine", label: "Astrocine", aliases: [], semilleroOnly: true }
     ]
   };
 
@@ -215,6 +216,40 @@
       throw new Error(payload && payload.error ? payload.error : "Apps Script no devolvió los datos del pasaporte.");
     }
     return payload.pasaporte;
+  };
+
+  const fetchPoints = async (email) => {
+    let payload;
+    try {
+      payload = await requestJSONP(getAppsScriptEndpoint(), {
+        action: "points",
+        email,
+        _: Date.now()
+      });
+    } catch (error) {
+      throw new Error(error && error.message ? error.message : "No se pudieron cargar los puntos.");
+    }
+    if (!payload || payload.ok !== true || !payload.puntos) {
+      throw new Error(payload && payload.error ? payload.error : "Apps Script no devolvió los puntos del perfil.");
+    }
+    return payload.puntos;
+  };
+
+  const registerPoint = async ({ email, usuario = "", tipo = "perfil", videoId = "", titulo = "" }) => {
+    if (!email) throw new Error("Inicia sesión para registrar puntos.");
+    const payload = await postAppsScript({
+      action: "registrarPunto",
+      correo: email,
+      usuario,
+      tipo,
+      videoId,
+      titulo,
+      operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
+    });
+    if (!payload || payload.ok !== true || !payload.puntos) {
+      throw new Error(payload && payload.error ? payload.error : "Apps Script no confirmó los puntos.");
+    }
+    return payload;
   };
 
   const requestAdminCode = async (email) => postAppsScript({
@@ -1060,6 +1095,8 @@
     fetchUpcomingEvents,
     fetchSheet,
     fetchPassport,
+    fetchPoints,
+    registerPoint,
     requestAdminCode,
     verifyAdminCode,
     updateContent,

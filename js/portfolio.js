@@ -35,19 +35,23 @@
     julio: 6, agosto: 7, septiembre: 8, setiembre: 8, octubre: 9, noviembre: 10, diciembre: 11
   };
   const EVENT_MONTH_NAMES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const EVENT_MONTH_NAMES_SHORT = ["ene.", "feb.", "mar.", "abr.", "may.", "jun.", "jul.", "ago.", "sept.", "oct.", "nov.", "dic."];
+  const EVENT_WEEKDAY_NAMES = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 
-  const formatEventDate = (value) => {
+  const createValidDate = (year, month, day) => {
+    const date = new Date(year, month - 1, day);
+    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+      ? date
+      : null;
+  };
+
+  const parseEventDate = (value) => {
     const text = String(value || "").trim();
-    if (!text) return "";
+    if (!text) return null;
     const ymd = /^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[T\s].*)?$/.exec(text);
     if (ymd) {
-      const year = Number(ymd[1]);
-      const month = Number(ymd[2]);
-      const day = Number(ymd[3]);
-      const date = new Date(year, month - 1, day);
-      if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) {
-        return `${day} de ${EVENT_MONTH_NAMES[month - 1]} de ${year}`;
-      }
+      const date = createValidDate(Number(ymd[1]), Number(ymd[2]), Number(ymd[3]));
+      if (date) return date;
     }
     const dmy = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/.exec(text);
     if (dmy) {
@@ -59,17 +63,34 @@
         day = month;
         month = swap;
       }
-      const date = new Date(year, month - 1, day);
-      if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) {
-        return `${day} de ${EVENT_MONTH_NAMES[month - 1]} de ${year}`;
+      const date = createValidDate(year, month, day);
+      if (date) return date;
+    }
+    const spanishDate = /^(?:[a-záéíóúü]+,?\s+)?(\d{1,2})\s+de\s+([a-záéíóúü]+\.?)\s+de\s+(\d{4})$/i.exec(text);
+    if (spanishDate) {
+      const month = EVENT_MONTHS[spanishDate[2].toLowerCase().replace(/\.$/, "")];
+      if (month !== undefined) {
+        const date = createValidDate(Number(spanishDate[3]), month + 1, Number(spanishDate[1]));
+        if (date) return date;
       }
     }
-    const spanishDate = /^(\d{1,2})\s+de\s+([a-záéíóúü]+)\s+de\s+(\d{4})$/i.exec(text);
-    if (spanishDate) {
-      const month = EVENT_MONTHS[spanishDate[2].toLowerCase()];
-      if (month !== undefined) return `${Number(spanishDate[1])} de ${EVENT_MONTH_NAMES[month]} de ${spanishDate[3]}`;
-    }
-    return text;
+    return null;
+  };
+
+  const formatEventDate = (value) => {
+    const text = String(value || "").trim();
+    if (!text) return "";
+    const date = parseEventDate(text);
+    if (!date) return text;
+    return `${date.getDate()} de ${EVENT_MONTH_NAMES[date.getMonth()]} de ${date.getFullYear()}`;
+  };
+
+  const formatSemilleroDate = (value) => {
+    const text = String(value || "").trim();
+    if (!text) return "";
+    const date = parseEventDate(text);
+    if (!date) return formatEventDate(text);
+    return `${EVENT_WEEKDAY_NAMES[date.getDay()]} ${date.getDate()} de ${EVENT_MONTH_NAMES_SHORT[date.getMonth()]} de ${date.getFullYear()}`;
   };
 
   const getEventTimestamp = (event) => {
@@ -190,30 +211,74 @@
     card.dataset.eventTitle = title;
     const detailUrl = `evento.html?id=${encodeURIComponent(title)}`;
     const description = event.descripcion || "";
-    const dateText = formatEventDate(event.fechaTexto || "");
     const cityLabel = getCityLabel(event);
     const isSemillero = Array.isArray(event.categorias) && event.categorias.some(
       (category) => normalizeCategory(category) === normalizeCategory("Actividades del semillero")
     );
+    const dateText = isSemillero
+      ? formatSemilleroDate(event.fechaTexto || "")
+      : formatEventDate(event.fechaTexto || "");
     const imageMarkup = event.imagen
-      ? `<img src="${escapeHTML(event.imagen)}" alt="${escapeHTML(title)}" loading="lazy" width="${isSemillero ? "800" : "1200"}" height="${isSemillero ? "1200" : "800"}" onerror="this.remove();">`
+      ? `<img src="${escapeHTML(event.imagen)}" alt="${escapeHTML(title)}" loading="lazy" width="${isSemillero ? "800" : "1200"}" height="${isSemillero ? "1200" : "800"}" onerror="${isSemillero ? "this.closest('.event-card__media').classList.add('event-card__media--placeholder'); this.remove();" : "this.remove();"}">`
       : "";
-    if (isSemillero) card.classList.add("event-card--semillero");
-    card.innerHTML = `
-      <a class="event-card__link" href="${detailUrl}">
-        <div class="event-card__media">
-          ${imageMarkup}
+    if (isSemillero) {
+      card.classList.add("event-card--semillero", "event-flip-card", "event-flip-card--semillero");
+      card.tabIndex = 0;
+      card.setAttribute("role", "button");
+      card.setAttribute("aria-expanded", "false");
+      card.setAttribute("aria-label", `Ver información de ${title}`);
+      card.innerHTML = `
+        <div class="event-flip-card__inner">
+          <div class="event-flip-card__face event-flip-card__front">
+            <div class="event-card__media${event.imagen ? "" : " event-card__media--placeholder"}">
+              ${imageMarkup}
+            </div>
+            ${dateText ? `<div class="event-flip-card__summary">
+              <p class="event-card__date event-flip-card__date">${escapeHTML(dateText)}</p>
+            </div>` : ""}
+          </div>
+          <div class="event-flip-card__face event-flip-card__back">
+            <div class="event-flip-card__back-body">
+              <h3 class="event-card__title event-flip-card__title">${escapeHTML(title)}</h3>
+              ${cityLabel ? `<p class="event-flip-card__location">Lugar: ${escapeHTML(cityLabel)}</p>` : ""}
+              ${dateText ? `<p class="event-flip-card__meta">${escapeHTML(dateText)}</p>` : ""}
+              ${description ? `<p class="event-card__desc event-flip-card__description">${escapeHTML(description)}</p>` : ""}
+            </div>
+          </div>
         </div>
-        <div class="event-card__body">
-          <h3 class="event-card__title">${escapeHTML(title)}</h3>
-          ${dateText || cityLabel ? `<div class="event-card__when">
-            ${cityLabel ? `<p class="event-card__city">${escapeHTML(cityLabel)}</p>` : ""}
-            ${dateText ? `<p class="event-card__date">${escapeHTML(dateText)}</p>` : ""}
-          </div>` : ""}
-          ${description ? `<p class="event-card__desc">${escapeHTML(description)}</p>` : ""}
-        </div>
-      </a>
-    `;
+      `;
+      const setFlipped = (flipped) => {
+        card.classList.toggle("is-flipped", flipped);
+        card.setAttribute("aria-expanded", String(flipped));
+      };
+      card.addEventListener("click", (clickEvent) => {
+        const target = clickEvent.target instanceof Element ? clickEvent.target : null;
+        if (target && target.closest("button, a, input, select, textarea, label")) return;
+        setFlipped(!card.classList.contains("is-flipped"));
+      });
+      card.addEventListener("keydown", (keyEvent) => {
+        if (keyEvent.target !== card) return;
+        if (keyEvent.key !== "Enter" && keyEvent.key !== " ") return;
+        keyEvent.preventDefault();
+        setFlipped(!card.classList.contains("is-flipped"));
+      });
+    } else {
+      card.innerHTML = `
+        <a class="event-card__link" href="${detailUrl}">
+          <div class="event-card__media">
+            ${imageMarkup}
+          </div>
+          <div class="event-card__body">
+            <h3 class="event-card__title">${escapeHTML(title)}</h3>
+            ${dateText || cityLabel ? `<div class="event-card__when">
+              ${cityLabel ? `<p class="event-card__city">${escapeHTML(cityLabel)}</p>` : ""}
+              ${dateText ? `<p class="event-card__date">${escapeHTML(dateText)}</p>` : ""}
+            </div>` : ""}
+            ${description ? `<p class="event-card__desc">${escapeHTML(description)}</p>` : ""}
+          </div>
+        </a>
+      `;
+    }
     window.CumuloAdmin.registerCard(card, {
       sheet: "eventos",
       row: event._row,
@@ -232,7 +297,8 @@
   const CV_CATEGORIES = Array.isArray(CONFIG.eventCategories) ? CONFIG.eventCategories : [];
   const CV_EXTERNAL_CATEGORIES = CV_CATEGORIES.filter((category) => !category.semilleroOnly && !category.semilleroMarker);
   const CV_SEMILLERO_CATEGORIES = [
-    "astrolecturas", "conferencias", "capacitaciones", "talleres", "astrocine", "juegos-y-concursos"
+    "astrolecturas", "conferencias", "capacitaciones", "talleres", "astrocine",
+    "visitas-a-observatorios", "observacion-por-telescopio"
   ].map((value) => CV_CATEGORIES.find((category) => category.value === value)).filter(Boolean);
   const SEMILLERO_MARKER = "Actividades del semillero";
   const normalizeCategory = (value) => String(value || "")

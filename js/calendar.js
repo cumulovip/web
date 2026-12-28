@@ -21,7 +21,6 @@
   const signupDialog = document.createElement("dialog");
   signupDialog.className = "profile-dialog profile-dialog--event";
   signupDialog.setAttribute("aria-labelledby", "upcomingEventDialogTitle");
-  signupDialog.setAttribute("aria-describedby", "upcomingEventDialogDescription");
   signupDialog.innerHTML = `
     <div class="profile-dialog__panel">
       <header class="profile-dialog__header">
@@ -31,16 +30,6 @@
         </div>
         <button class="profile-dialog__close" type="button" aria-label="Cerrar" data-upcoming-event-close>×</button>
       </header>
-      <div data-upcoming-event-choices>
-        <p class="profile-dialog__intro" id="upcomingEventDialogDescription" data-upcoming-event-description hidden></p>
-        <p class="profile-dialog__intro" data-upcoming-event-date></p>
-        <p class="profile-dialog__intro event-dialog__spots" data-upcoming-event-spots hidden></p>
-        <div class="profile-dialog__choices">
-          <button class="btn btn--primary btn--block" type="button" data-upcoming-event-attendance>Registra tu asistencia</button>
-          <button class="btn btn--brand btn--block" type="button" data-upcoming-event-registration>Inscríbete a este evento</button>
-        </div>
-        <p class="profile-dialog__notice" data-upcoming-event-warning role="alert" hidden></p>
-      </div>
       <form class="profile-form" data-upcoming-event-registration-form hidden>
         <p class="profile-dialog__intro">Completa tus datos para inscribirte en esta actividad.</p>
         <label class="profile-form__field">Nombre completo
@@ -64,7 +53,6 @@
         </label>
         <p class="profile-dialog__status" data-upcoming-event-registration-status role="status" hidden></p>
         <button class="btn btn--primary btn--block" type="submit">Enviar inscripción</button>
-        <button class="profile-form__back" type="button" data-upcoming-event-back>Volver a las opciones</button>
       </form>
       <form class="profile-form" data-upcoming-event-attendance-form hidden>
         <p class="profile-dialog__intro">Registra tu asistencia mientras el evento está en curso.</p>
@@ -82,7 +70,6 @@
         </label>
         <p class="profile-dialog__status" data-upcoming-event-attendance-status role="status" hidden></p>
         <button class="btn btn--primary btn--block" type="submit">Registrar asistencia</button>
-        <button class="profile-form__back" type="button" data-upcoming-event-back>Volver a las opciones</button>
       </form>
     </div>
   `;
@@ -90,13 +77,6 @@
 
   const signupPanel = signupDialog.querySelector(".profile-dialog__panel");
   const signupDialogTitle = signupDialog.querySelector("#upcomingEventDialogTitle");
-  const signupDialogDescription = signupDialog.querySelector("[data-upcoming-event-description]");
-  const signupDialogDate = signupDialog.querySelector("[data-upcoming-event-date]");
-  const signupDialogSpots = signupDialog.querySelector("[data-upcoming-event-spots]");
-  const choicesView = signupDialog.querySelector("[data-upcoming-event-choices]");
-  const attendanceButton = signupDialog.querySelector("[data-upcoming-event-attendance]");
-  const registrationButton = signupDialog.querySelector("[data-upcoming-event-registration]");
-  const warningNotice = signupDialog.querySelector("[data-upcoming-event-warning]");
   const registrationForm = signupDialog.querySelector("[data-upcoming-event-registration-form]");
   const attendanceForm = signupDialog.querySelector("[data-upcoming-event-attendance-form]");
   const registrationStatus = signupDialog.querySelector("[data-upcoming-event-registration-status]");
@@ -106,7 +86,6 @@
   const registrationSubmit = registrationForm.querySelector('[type="submit"]');
   const attendanceEmailInput = attendanceForm.querySelector('[name="correo"]');
   const attendanceEmailField = attendanceEmailInput.closest("label");
-  const attendanceBackButton = attendanceForm.querySelector("[data-upcoming-event-back]");
   const attendanceSubmit = attendanceForm.querySelector('[type="submit"]');
 
   const createEventDialog = document.createElement("dialog");
@@ -345,6 +324,24 @@
     return new Date(`${date}T23:59:59.999-05:00`).getTime();
   };
 
+  const getEventEndAt = (event) => {
+    if (event.allDay) return getEventAttendanceEndAt(event, getEventDateIso(event));
+    const endAt = new Date(event.endTime || "").getTime();
+    if (Number.isFinite(endAt)) return endAt;
+    return getEventAttendanceEndAt(event, getEventDateIso(event));
+  };
+
+  const getRegistrationAvailability = (event) => {
+    const endAt = getEventEndAt(event);
+    if (Number.isFinite(endAt) && Date.now() >= endAt) {
+      return {
+        allowed: false,
+        message: "El evento ya finalizó. Las inscripciones están cerradas."
+      };
+    }
+    return { allowed: true, message: "" };
+  };
+
   const normalizeAvailableSpots = (value) => {
     if (value === null || value === undefined || value === "") return null;
     const number = Number(value);
@@ -370,33 +367,26 @@
     element.hidden = !message;
   };
 
-  const setWarning = (message) => {
-    warningNotice.textContent = message;
-    warningNotice.hidden = !message;
-  };
-
-  const updateSignupAvailability = () => {
-    if (!currentEvent) return;
+  const syncRegistrationAvailability = () => {
+    if (!currentEvent || registrationForm.hidden || registrationSubmitted || registrationPending) return;
+    const availability = getRegistrationAvailability(currentEvent);
     const isFull = currentEvent.cuposDisponibles === 0;
-    signupDialogSpots.textContent = currentEvent.cuposDisponibles == null
-      ? ""
-      : formatAvailableSpots(currentEvent.cuposDisponibles);
-    signupDialogSpots.classList.toggle("is-empty", isFull);
-    signupDialogSpots.hidden = currentEvent.cuposDisponibles == null;
-    registrationButton.disabled = isFull;
-    registrationButton.textContent = isFull ? "Inscripciones cerradas" : "Inscríbete a este evento";
-    const attendanceAvailable = getAttendanceAvailability(currentEvent).allowed;
-    attendanceButton.hidden = !attendanceAvailable;
-    attendanceButton.disabled = !attendanceAvailable;
+    if (availability.allowed && !isFull) return;
+    setFormStatus(
+      registrationStatus,
+      availability.allowed ? "No quedan cupos disponibles para este evento." : availability.message,
+      "error"
+    );
+    registrationSubmit.disabled = true;
+    registrationSubmit.textContent = "Inscripciones cerradas";
   };
 
   const showDialogView = (view) => {
     const views = {
-      choices: choicesView,
       registration: registrationForm,
       attendance: attendanceForm
     };
-    const activeView = views[view] ? view : "choices";
+    const activeView = views[view] ? view : "registration";
     Object.entries(views).forEach(([name, element]) => {
       element.hidden = name !== activeView;
     });
@@ -421,7 +411,6 @@
     registrationSubmit.textContent = "Enviar inscripción";
     attendanceSubmit.disabled = false;
     attendanceSubmit.textContent = "Registrar asistencia";
-    setWarning("");
   };
 
   const populateEventFields = (form) => {
@@ -467,12 +456,9 @@
   const hideAttendanceForAvailability = (message) => {
     clearAttendanceWindowTimer();
     attendancePending = false;
-    attendanceSubmit.disabled = false;
-    attendanceSubmit.textContent = "Registrar asistencia";
-    setFormStatus(attendanceStatus, "");
-    setWarning(message);
-    showDialogView("choices");
-    (attendanceButton.hidden ? registrationButton : attendanceButton).focus();
+    attendanceSubmit.disabled = true;
+    attendanceSubmit.textContent = "Registro cerrado";
+    setFormStatus(attendanceStatus, message, "error");
   };
 
   const scheduleAttendanceWindowCheck = (overrideDelay) => {
@@ -503,12 +489,19 @@
   const openRegistrationForm = () => {
     if (!currentEvent) return;
     clearAttendanceWindowTimer();
-    if (currentEvent.cuposDisponibles === 0) {
-      setWarning("No quedan cupos disponibles para este evento.");
-      showDialogView("choices");
+    const availability = getRegistrationAvailability(currentEvent);
+    const isFull = currentEvent.cuposDisponibles === 0;
+    if (!availability.allowed || isFull) {
+      setFormStatus(
+        registrationStatus,
+        availability.allowed ? "No quedan cupos disponibles para este evento." : availability.message,
+        "error"
+      );
+      registrationSubmit.disabled = true;
+      registrationSubmit.textContent = "Inscripciones cerradas";
+      showDialogView("registration");
       return;
     }
-    setWarning("");
     const profile = typeof getCurrentProfile === "function" ? getCurrentProfile() : null;
     const email = String(profile && profile.email || "").trim();
     registrationEmailField.hidden = Boolean(email);
@@ -539,20 +532,21 @@
   const openAttendanceForm = () => {
     if (!currentEvent) return;
     clearAttendanceWindowTimer();
+    populateEventFields(attendanceForm);
     const availability = getAttendanceAvailability(currentEvent);
     if (!availability.allowed) {
-      setWarning(availability.message);
+      setFormStatus(attendanceStatus, availability.message, "error");
+      attendanceSubmit.disabled = true;
+      attendanceSubmit.textContent = "Registro cerrado";
+      showDialogView("attendance");
       return;
     }
-    setWarning("");
     const profile = typeof getCurrentProfile === "function" ? getCurrentProfile() : null;
     const email = String(profile && profile.email || "").trim();
     attendanceEmailField.hidden = Boolean(email);
     attendanceEmailInput.readOnly = Boolean(email);
     attendanceEmailInput.required = !email;
     attendanceEmailInput.value = email;
-    attendanceBackButton.hidden = Boolean(email);
-    populateEventFields(attendanceForm);
     if (attendanceSubmitted) {
       setFormStatus(attendanceStatus, "Tu asistencia ya quedó registrada.", "success");
       attendanceSubmit.disabled = true;
@@ -574,20 +568,13 @@
     }
   };
 
-  const returnToChoices = () => {
-    clearAttendanceWindowTimer();
-    setWarning("");
-    showDialogView("choices");
-    (attendanceButton.hidden ? registrationButton : attendanceButton).focus();
-  };
-
   const closeSignupDialog = () => {
     if (!signupDialog.open) return;
     signupSessionId += 1;
     signupDialog.close();
   };
 
-  const openSignupDialog = (event, initialView = "choices") => {
+  const openSignupDialog = (event, initialView = "registration") => {
     if (!event || typeof signupDialog.showModal !== "function") return false;
     signupSessionId += 1;
     currentEvent = {
@@ -605,34 +592,19 @@
     attendanceSubmitted = false;
     resetSignupForms();
     signupDialogTitle.textContent = currentEvent.title;
-    signupDialogDescription.textContent = currentEvent.description;
-    signupDialogDescription.hidden = !currentEvent.description;
-    signupDialogDate.textContent = formatEventDate(currentEvent);
-    updateSignupAvailability();
-    if (currentEvent.cuposDisponibles === 0) {
-      setWarning("No quedan cupos disponibles para este evento.");
-    }
-    showDialogView("choices");
     if (!signupDialog.open) signupDialog.showModal();
-    if (initialView === "registration") {
-      openRegistrationForm();
-    } else if (initialView === "attendance") {
+    if (initialView === "attendance") {
       openAttendanceForm();
+    } else {
+      openRegistrationForm();
     }
     return true;
   };
-
-  attendanceButton.addEventListener("click", openAttendanceForm);
-  registrationButton.addEventListener("click", openRegistrationForm);
 
   signupDialog.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if ((target && target.closest("[data-upcoming-event-close]")) || event.target === signupDialog) {
       closeSignupDialog();
-      return;
-    }
-    if (target && target.closest("[data-upcoming-event-back]")) {
-      returnToChoices();
     }
   });
   signupDialog.addEventListener("cancel", (event) => {
@@ -645,7 +617,6 @@
     registrationSubmitted = false;
     attendanceSubmitted = false;
     resetSignupForms();
-    showDialogView("choices");
   });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !signupDialog.open) return;
@@ -675,6 +646,13 @@
       setFormStatus(registrationStatus, "No se pudo identificar el evento seleccionado. Cierra el diálogo e inténtalo de nuevo.", "error");
       return;
     }
+    const availability = getRegistrationAvailability(currentEvent);
+    if (!availability.allowed) {
+      setFormStatus(registrationStatus, availability.message, "error");
+      registrationSubmit.disabled = true;
+      registrationSubmit.textContent = "Inscripciones cerradas";
+      return;
+    }
     registrationPending = true;
     registrationSubmit.disabled = true;
     registrationSubmit.textContent = "Enviando…";
@@ -686,19 +664,19 @@
       registrationSubmitted = true;
       if (result && Number.isInteger(result.cuposDisponibles)) {
         currentEvent.cuposDisponibles = result.cuposDisponibles;
-        updateSignupAvailability();
       }
       setFormStatus(registrationStatus, "Tu inscripción quedó registrada. ¡Gracias!", "success");
       registrationSubmit.textContent = "Inscripción enviada";
+      window.CumuloPoints?.refresh?.();
     } catch (error) {
       if (sessionId !== signupSessionId || !currentEvent) return;
       registrationPending = false;
       const message = error.message || "No se pudo enviar la inscripción.";
       if (message.indexOf("No quedan cupos disponibles") === 0) {
         currentEvent.cuposDisponibles = 0;
-        updateSignupAvailability();
-        setWarning(message);
-        showDialogView("choices");
+        setFormStatus(registrationStatus, message, "error");
+        registrationSubmit.disabled = true;
+        registrationSubmit.textContent = "Inscripciones cerradas";
         return;
       }
       setFormStatus(registrationStatus, message, "error");
@@ -738,6 +716,7 @@
       attendancePending = false;
       attendanceSubmitted = true;
       closeSignupDialog();
+      window.CumuloPoints?.refresh?.();
     } catch (error) {
       if (sessionId !== signupSessionId || !currentEvent) return;
       attendancePending = false;
@@ -783,7 +762,9 @@
       }
     }
     const isFull = event.cuposDisponibles === 0;
-    record.registrationButton.disabled = isFull;
+    const registrationAvailable = getRegistrationAvailability(event).allowed;
+    record.registrationButton.hidden = !registrationAvailable;
+    record.registrationButton.disabled = !registrationAvailable || isFull;
     record.registrationButton.textContent = isFull ? "Inscripciones cerradas" : "Inscríbete a este evento";
     const attendanceAvailable = getAttendanceAvailability(event).allowed;
     record.attendanceButton.hidden = !attendanceAvailable;
@@ -797,8 +778,10 @@
     cardRecords.forEach((record) => {
       const start = new Date(record.event.startTime).getTime();
       const endOfDay = getEventAttendanceEndAt(record.event, getEventDateIso(record.event));
+      const registrationEnd = getEventEndAt(record.event);
       if (Number.isFinite(start) && start > now) nextAt = Math.min(nextAt, start + 20);
       if (Number.isFinite(endOfDay) && endOfDay > now) nextAt = Math.min(nextAt, endOfDay + 20);
+      if (Number.isFinite(registrationEnd) && registrationEnd > now) nextAt = Math.min(nextAt, registrationEnd + 20);
     });
     if (!Number.isFinite(nextAt)) return;
     const delay = Math.min(Math.max(0, nextAt - now), 2147483000);
@@ -919,7 +902,12 @@
     registrationAction.addEventListener("click", (clickEvent) => {
       clickEvent.stopPropagation();
       const record = cardRecords.get(key);
-      if (!record || record.event.cuposDisponibles === 0) return;
+      if (!record) return;
+      if (!getRegistrationAvailability(record.event).allowed) {
+        updateCardRecord(record);
+        return;
+      }
+      if (record.event.cuposDisponibles === 0) return;
       openSignupDialog(record.event, "registration");
     });
     actions.append(attendanceAction, registrationAction);
@@ -1011,17 +999,9 @@
     currentEvent.eventDateIso = getEventDateIso(updated);
     currentEvent.cuposDisponibles = updated.cuposDisponibles;
     signupDialogTitle.textContent = currentEvent.title;
-    signupDialogDescription.textContent = currentEvent.description;
-    signupDialogDescription.hidden = !currentEvent.description;
-    signupDialogDate.textContent = formatEventDate(currentEvent);
-    updateSignupAvailability();
     if (!registrationForm.hidden) populateEventFields(registrationForm);
     if (!attendanceForm.hidden) populateEventFields(attendanceForm);
-    if (currentEvent.cuposDisponibles === 0) {
-      if (!choicesView.hidden) setWarning("No quedan cupos disponibles para este evento.");
-    } else if (warningNotice.textContent.indexOf("No quedan cupos disponibles") === 0) {
-      setWarning("");
-    }
+    syncRegistrationAvailability();
   };
 
   const renderEvents = (events) => {

@@ -8,6 +8,40 @@ const INSCRIPTION_SHEET_NAME = "inscripciones";
 const INSCRIPTION_HEADERS = ["nombre", "correo", "telefono", "actividad", "fecha", "terminos"];
 const ATTENDANCE_SHEET_NAME = "asistencias";
 const ATTENDANCE_HEADERS = ["correo", "fecha", "actividad", "palabraClave"];
+const POINTS_SHEET_NAME = "puntos";
+const POINTS_HEADERS = ["fecha", "correo", "usuario", "accion", "puntos", "referencia", "detalle"];
+const POINTS_ACHIEVEMENTS = {
+  asistencia: [
+    { meta: 5, puntos: 50 },
+    { meta: 10, puntos: 100 }
+  ],
+  videos: [
+    { meta: 5, puntos: 5 },
+    { meta: 10, puntos: 10 },
+    { meta: 20, puntos: 20 },
+    { meta: 50, puntos: 50 },
+    { meta: 100, puntos: 100 }
+  ],
+  racha: [
+    { meta: 5, puntos: 5 },
+    { meta: 10, puntos: 10 },
+    { meta: 20, puntos: 20 },
+    { meta: 50, puntos: 50 },
+    { meta: 100, puntos: 100 },
+    { meta: 200, puntos: 200 },
+    { meta: 300, puntos: 300 }
+  ]
+};
+const POINTS_VALUES = {
+  dailyLogin: 1,
+  firstLogin: 100,
+  phone: 5,
+  attendance: 10,
+  registration: 10,
+  video: 1,
+  book: 10,
+  cartPurchase: 1
+};
 const PASSPORT_YEAR = 2027;
 const PASSPORT_SEMILLERO_CATEGORY = "Actividades del semillero";
 const PASSPORT_EXTERNAL_CATEGORY = "Eventos externos";
@@ -235,14 +269,15 @@ const EVENT_CATEGORIES = [
   "Conferencias",
   "Talleres",
   "Eventos astronómicos",
+  "Observación por telescopio",
   "Visitas a colegios",
   "Visitas a universidades",
+  "Visitas a observatorios",
   "Domo planetario",
   "Actividades del semillero",
   "Astrolecturas",
   "Capacitaciones",
-  "Astrocine",
-  "Juegos y concursos"
+  "Astrocine"
 ];
 const EVENT_CATEGORY_ALIASES = {
   "festival": "Festival",
@@ -259,6 +294,11 @@ const EVENT_CATEGORY_ALIASES = {
   "feria": "Eventos astronómicos",
   "comunidad": "Eventos astronómicos",
   "medio": "Eventos astronómicos",
+  "observacion por telescopio": "Observación por telescopio",
+  "observaciones por telescopio": "Observación por telescopio",
+  "observacion con telescopio": "Observación por telescopio",
+  "observaciones con telescopio": "Observación por telescopio",
+  "telescopio": "Observación por telescopio",
   "visita a colegio": "Visitas a colegios",
   "visitas a colegio": "Visitas a colegios",
   "visitas a colegios": "Visitas a colegios",
@@ -267,13 +307,15 @@ const EVENT_CATEGORY_ALIASES = {
   "visitas a universidad": "Visitas a universidades",
   "visitas a universidades": "Visitas a universidades",
   "visita": "Visitas a universidades",
+  "visita a observatorio": "Visitas a observatorios",
+  "visitas a observatorio": "Visitas a observatorios",
+  "visitas a observatorios": "Visitas a observatorios",
   "domo": "Domo planetario",
   "domo planetario": "Domo planetario",
   "actividades del semillero": "Actividades del semillero",
   "astrolecturas": "Astrolecturas",
   "capacitaciones": "Capacitaciones",
-  "astrocine": "Astrocine",
-  "juegos y concursos": "Juegos y concursos"
+  "astrocine": "Astrocine"
 };
 
 function onOpen() {
@@ -491,6 +533,11 @@ function doGet(e) {
       const year = normalizePassportYear_(e.parameter.year);
       return jsonOutput_({ ok: true, pasaporte: getPassportData_(email, year) }, callback);
     }
+    if (action === "points" || action === "puntos") {
+      const email = normalizeEmail_(e.parameter.email);
+      if (!email || !isValidEmail_(email)) throw new Error("Ingresa un correo válido.");
+      return jsonOutput_({ ok: true, puntos: getPointsSummary_(email) }, callback);
+    }
     if (action === "admincodestatus") {
       const email = normalizeEmail_(e.parameter.email);
       return jsonOutput_({
@@ -544,6 +591,11 @@ function doPost(e) {
     }
     if (action === "submitattendance") {
       const result = submitAttendance_(payload);
+      storeOperationStatus_(payload.operationId, result);
+      return jsonOutput_(result);
+    }
+    if (action === "registrarpunto" || action === "registerpoint") {
+      const result = registerPointAction_(payload);
       storeOperationStatus_(payload.operationId, result);
       return jsonOutput_(result);
     }
@@ -653,6 +705,7 @@ function submitRegistration_(payload) {
   try {
     const linkedEvent = getLinkedCalendarEvent_(payload);
     const { actividad, fecha } = assertLinkedEventFields_(payload, linkedEvent);
+    assertRegistrationOpen_(linkedEvent);
     const inscriptionCounts = getInscriptionCountsByEvent_();
     const capacity = parseCalendarEventDescription_(linkedEvent.event.getDescription()).cupos;
     const availableSpots = getAvailableEventSpots_(linkedEvent.event, capacity, inscriptionCounts);
@@ -667,6 +720,11 @@ function submitRegistration_(payload) {
       fecha,
       terminos: "Sí"
     });
+    try {
+      awardEventActivityPoint_(email, nombre, "inscripcion", payload.eventId, actividad, fecha);
+    } catch (error) {
+      console.error("No se pudieron registrar los puntos de la inscripción:", error);
+    }
     return {
       ok: true,
       message: "Inscripción registrada.",
@@ -698,10 +756,469 @@ function submitAttendance_(payload) {
       actividad,
       palabraClave
     });
+    try {
+      awardEventActivityPoint_(email, "", "asistencia", payload.eventId, actividad, fecha);
+    } catch (error) {
+      console.error("No se pudieron registrar los puntos de la asistencia:", error);
+    }
     return { ok: true, message: "Asistencia registrada.", row };
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
+}
+
+function registerPointAction_(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const email = normalizeEmail_(payload.correo || payload.email);
+    if (!email || !isValidEmail_(email)) throw new Error("Ingresa un correo válido.");
+    const type = normalizeKey_(payload.tipo || payload.type || "perfil");
+    const fallbackName = String(payload.usuario || payload.nombre || "").trim().slice(0, 80);
+
+    if (["perfil", "sincronizar perfil", "sincronizar_perfil", "sincronizacion perfil"].indexOf(type) >= 0) {
+      syncProfilePoints_(email, fallbackName);
+    } else if (type === "video") {
+      const videoId = String(payload.videoId || payload.id || "").trim();
+      if (!videoId || videoId.length > 100 || !/^[\w-]+$/.test(videoId)) {
+        throw new Error("El video no es válido.");
+      }
+      const title = String(payload.titulo || "").trim().slice(0, 180);
+      const username = resolvePointUsername_(email, fallbackName);
+      recordPoint_(
+        email,
+        "video",
+        POINTS_VALUES.video,
+        `video:${videoId}`,
+        title ? `Video reproducido: ${title}` : "Video reproducido",
+        { username }
+      );
+      evaluateVideoAchievements_(email, username);
+    } else if (type === "libro") {
+      const username = resolvePointUsername_(email, fallbackName);
+      recordPoint_(
+        email,
+        "libro",
+        POINTS_VALUES.book,
+        "libro:astronomia_al_viento",
+        "Descargó el libro Astronomía al viento",
+        { username }
+      );
+    } else if (["compra whatsapp", "compra_whatsapp", "compra"].indexOf(type) >= 0) {
+      const username = resolvePointUsername_(email, fallbackName);
+      const reference = `compra_whatsapp:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`;
+      recordPoint_(
+        email,
+        "compra_whatsapp",
+        POINTS_VALUES.cartPurchase,
+        reference,
+        "Compró productos por WhatsApp",
+        { username }
+      );
+    } else {
+      throw new Error("Tipo de punto no válido.");
+    }
+
+    return { ok: true, puntos: getPointsSummary_(email) };
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+}
+
+function awardEventActivityPoint_(email, fallbackName, action, eventId, actividad, fecha) {
+  const normalizedEmail = normalizeEmail_(email);
+  if (!normalizedEmail || !isValidEmail_(normalizedEmail)) return;
+  const safeEventId = String(eventId == null ? "" : eventId).trim();
+  const safeActivity = String(actividad == null ? "" : actividad).trim();
+  const safeDate = String(fecha == null ? "" : fecha).trim();
+  const eventKey = safeEventId || `${normalizeKey_(safeActivity)}|${safeDate}`;
+  const isAttendance = action === "asistencia";
+  const points = isAttendance ? POINTS_VALUES.attendance : POINTS_VALUES.registration;
+  const label = isAttendance ? "Asistencia" : "Inscripción";
+  const username = resolvePointUsername_(normalizedEmail, fallbackName);
+  recordPoint_(
+    normalizedEmail,
+    action,
+    points,
+    `${action}:${eventKey}`,
+    `${label}: ${safeActivity} (${safeDate})`,
+    { username }
+  );
+  if (isAttendance) evaluateAttendanceAchievements_(normalizedEmail, username);
+}
+
+function syncProfilePoints_(email, fallbackName) {
+  const normalizedEmail = normalizeEmail_(email);
+  const profile = findProfileByEmail_(normalizedEmail);
+  const username = (profile && profile.nombre) || resolvePointUsername_(normalizedEmail, fallbackName);
+  const today = getPointDateKey_();
+
+  recordPoint_(
+    normalizedEmail,
+    "inicio_sesion",
+    POINTS_VALUES.dailyLogin,
+    `inicio_sesion:${today}`,
+    "Inicio de sesión diario",
+    { username }
+  );
+
+  const rows = getPointRows_();
+  const hasFirstLogin = rows.some((row) => (
+    row.correo === normalizedEmail &&
+    (row.accion === "primer_inicio_sesion" || row.referencia === "primer_inicio_sesion")
+  ));
+  if (!hasFirstLogin) {
+    recordPoint_(
+      normalizedEmail,
+      "primer_inicio_sesion",
+      POINTS_VALUES.firstLogin,
+      "primer_inicio_sesion",
+      "Primer inicio de sesión",
+      { username }
+    );
+  }
+
+  const phone = profile ? String(profile.telefono || "").trim() : "";
+  if (phone) {
+    recordPoint_(
+      normalizedEmail,
+      "telefono",
+      POINTS_VALUES.phone,
+      "telefono_registrado",
+      "Teléfono agregado al perfil",
+      { username }
+    );
+  }
+
+  evaluateStreakAchievements_(normalizedEmail, username);
+}
+
+function evaluateAttendanceAchievements_(email, username) {
+  const normalizedEmail = normalizeEmail_(email);
+  const rows = getPointRows_();
+  const count = countUniquePointReferences_(rows, normalizedEmail, "asistencia");
+  const existing = new Set(rows.filter((row) => row.correo === normalizedEmail).map((row) => row.referencia));
+  POINTS_ACHIEVEMENTS.asistencia.forEach(({ meta, puntos }) => {
+    if (count < meta) return;
+    const reference = `logro_asistencia_${meta}`;
+    if (existing.has(reference)) return;
+    recordPoint_(
+      normalizedEmail,
+      "logro",
+      puntos,
+      reference,
+      `Logro: ${meta} eventos asistidos`,
+      { username }
+    );
+    existing.add(reference);
+  });
+}
+
+function evaluateVideoAchievements_(email, username) {
+  const normalizedEmail = normalizeEmail_(email);
+  const rows = getPointRows_();
+  const count = countUniquePointReferences_(rows, normalizedEmail, "video");
+  const existing = new Set(rows.filter((row) => row.correo === normalizedEmail).map((row) => row.referencia));
+  POINTS_ACHIEVEMENTS.videos.forEach(({ meta, puntos }) => {
+    if (count < meta) return;
+    const reference = `logro_video_${meta}`;
+    if (existing.has(reference)) return;
+    recordPoint_(
+      normalizedEmail,
+      "logro",
+      puntos,
+      reference,
+      `Logro: ${meta} videos reproducidos`,
+      { username }
+    );
+    existing.add(reference);
+  });
+}
+
+function evaluateStreakAchievements_(email, username) {
+  const normalizedEmail = normalizeEmail_(email);
+  const rows = getPointRows_();
+  const longest = getLongestLoginStreak_(getLoginDayKeys_(rows, normalizedEmail));
+  const existing = new Set(rows.filter((row) => row.correo === normalizedEmail).map((row) => row.referencia));
+  POINTS_ACHIEVEMENTS.racha.forEach(({ meta, puntos }) => {
+    if (longest < meta) return;
+    const reference = `logro_racha_${meta}`;
+    if (existing.has(reference)) return;
+    recordPoint_(
+      normalizedEmail,
+      "logro",
+      puntos,
+      reference,
+      `Logro: racha de ${meta} días seguidos`,
+      { username }
+    );
+    existing.add(reference);
+  });
+}
+
+function recordPoint_(email, action, points, reference, detail, options) {
+  const normalizedEmail = normalizeEmail_(email);
+  if (!normalizedEmail || !isValidEmail_(normalizedEmail)) {
+    throw new Error("Correo no válido para registrar puntos.");
+  }
+  const safeAction = String(action == null ? "" : action).trim();
+  const safePoints = Number(points) || 0;
+  const safeReference = String(reference == null ? "" : reference).trim();
+  if (!safeAction) throw new Error("Acción de puntos no válida.");
+  if (safePoints <= 0) throw new Error("Los puntos deben ser mayores que cero.");
+
+  const rows = getPointRows_();
+  if (safeReference && rows.some((row) => row.correo === normalizedEmail && row.referencia === safeReference)) {
+    return { added: false, row: null };
+  }
+
+  const username = (options && options.username) || resolvePointUsername_(normalizedEmail, "");
+  const timeZone = Session.getScriptTimeZone() || "America/Bogota";
+  const fecha = Utilities.formatDate(new Date(), timeZone, "yyyy-MM-dd HH:mm:ss");
+  const row = appendFormRow_(POINTS_SHEET_NAME, POINTS_HEADERS, {
+    fecha,
+    correo: normalizedEmail,
+    usuario: username,
+    accion: safeAction,
+    puntos: safePoints,
+    referencia: safeReference,
+    detalle: String(detail == null ? "" : detail).trim().slice(0, 240)
+  });
+  return { added: true, row };
+}
+
+function getPointRows_() {
+  const layout = getFormLayout_(POINTS_SHEET_NAME, POINTS_HEADERS);
+  const sheet = layout.sheet;
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  const width = Math.max(sheet.getLastColumn(), POINTS_HEADERS.length);
+  const values = sheet.getRange(2, 1, lastRow - 1, width).getDisplayValues();
+  const columns = layout.columns;
+  return values
+    .map((row, index) => ({
+      row: index + 2,
+      fecha: cellText_(row, columns.fecha),
+      correo: normalizeEmail_(cellText_(row, columns.correo)),
+      usuario: cellText_(row, columns.usuario),
+      accion: cellText_(row, columns.accion),
+      puntos: Number(String(cellText_(row, columns.puntos)).replace(",", ".")) || 0,
+      referencia: cellText_(row, columns.referencia),
+      detalle: cellText_(row, columns.detalle)
+    }))
+    .filter((row) => row.correo || row.accion || row.puntos);
+}
+
+function getPointsSummary_(email) {
+  const normalizedEmail = normalizeEmail_(email);
+  if (!normalizedEmail || !isValidEmail_(normalizedEmail)) {
+    throw new Error("Ingresa un correo válido.");
+  }
+  const rows = getPointRows_();
+  const profileNames = getProfileNamesLookup_();
+  const userRows = rows.filter((row) => row.correo === normalizedEmail);
+  const total = userRows.reduce((sum, row) => sum + row.puntos, 0);
+
+  const historyRows = userRows
+    .slice()
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.row - a.row);
+  const historial = historyRows.slice(0, 100).map((row) => ({
+    fecha: row.fecha,
+    accion: row.accion,
+    puntos: row.puntos,
+    detalle: row.detalle
+  }));
+
+  const totals = {};
+  const names = {};
+  Object.keys(profileNames).forEach((profileEmail) => {
+    names[profileEmail] = profileNames[profileEmail];
+  });
+  rows.forEach((row) => {
+    if (!row.correo || !isValidEmail_(row.correo)) return;
+    totals[row.correo] = (totals[row.correo] || 0) + row.puntos;
+    if (!names[row.correo] && row.usuario) names[row.correo] = row.usuario;
+  });
+  Object.keys(profileNames).forEach((profileEmail) => {
+    if (totals[profileEmail] === undefined) totals[profileEmail] = 0;
+  });
+  if (totals[normalizedEmail] === undefined) totals[normalizedEmail] = 0;
+  if (!names[normalizedEmail]) {
+    const currentRow = userRows.find((row) => row.usuario);
+    names[normalizedEmail] = (currentRow && currentRow.usuario) || normalizedEmail.split("@")[0] || normalizedEmail;
+  }
+
+  const rankingEntries = Object.keys(totals)
+    .map((entryEmail) => ({
+      correo: entryEmail,
+      usuario: names[entryEmail] || entryEmail.split("@")[0] || entryEmail,
+      puntos: totals[entryEmail]
+    }))
+    .sort((a, b) => (
+      b.puntos - a.puntos ||
+      a.usuario.localeCompare(b.usuario) ||
+      a.correo.localeCompare(b.correo)
+    ));
+  const ranked = rankingEntries.map((entry, index) => ({
+    posicion: index + 1,
+    correo: entry.correo,
+    usuario: entry.usuario,
+    puntos: entry.puntos
+  }));
+  const currentRank = ranked.find((entry) => entry.correo === normalizedEmail) || null;
+
+  const top = ranked.slice(0, 10).map((entry) => ({
+    posicion: entry.posicion,
+    usuario: entry.usuario,
+    puntos: entry.puntos,
+    esActual: entry.correo === normalizedEmail
+  }));
+
+  return {
+    usuario: names[normalizedEmail],
+    total,
+    historial,
+    historialTotal: userRows.length,
+    logros: buildPointsAchievements_(rows, normalizedEmail),
+    ranking: {
+      top,
+      usuario: currentRank ? {
+        posicion: currentRank.posicion,
+        usuario: currentRank.usuario,
+        puntos: currentRank.puntos
+      } : null
+    }
+  };
+}
+
+function buildPointsAchievements_(rows, email) {
+  const attended = countUniquePointReferences_(rows, email, "asistencia");
+  const videos = countUniquePointReferences_(rows, email, "video");
+  const streak = getLongestLoginStreak_(getLoginDayKeys_(rows, email));
+  const logros = [];
+
+  POINTS_ACHIEVEMENTS.asistencia.forEach(({ meta, puntos }) => {
+    logros.push({
+      id: `asistencia_${meta}`,
+      grupo: "Asistencia",
+      nombre: `${meta} eventos asistidos`,
+      meta,
+      puntos,
+      progreso: Math.min(attended, meta),
+      unidad: "eventos",
+      desbloqueado: attended >= meta
+    });
+  });
+  POINTS_ACHIEVEMENTS.videos.forEach(({ meta, puntos }) => {
+    logros.push({
+      id: `video_${meta}`,
+      grupo: "Videos",
+      nombre: `${meta} videos reproducidos`,
+      meta,
+      puntos,
+      progreso: Math.min(videos, meta),
+      unidad: "videos",
+      desbloqueado: videos >= meta
+    });
+  });
+  POINTS_ACHIEVEMENTS.racha.forEach(({ meta, puntos }) => {
+    logros.push({
+      id: `racha_${meta}`,
+      grupo: "Racha",
+      nombre: `${meta} días seguidos`,
+      meta,
+      puntos,
+      progreso: Math.min(streak, meta),
+      unidad: "días",
+      desbloqueado: streak >= meta
+    });
+  });
+
+  return logros;
+}
+
+function countUniquePointReferences_(rows, email, action) {
+  const references = {};
+  rows.forEach((row) => {
+    if (row.correo !== email || row.accion !== action) return;
+    const key = row.referencia || `${row.detalle}|${row.fecha}`;
+    references[key] = true;
+  });
+  return Object.keys(references).length;
+}
+
+function getLoginDayKeys_(rows, email) {
+  const days = {};
+  rows.forEach((row) => {
+    if (row.correo !== email) return;
+    if (row.accion !== "inicio_sesion" && row.accion !== "primer_inicio_sesion") return;
+    const day = String(row.fecha || "").slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) days[day] = true;
+  });
+  return Object.keys(days).sort();
+}
+
+function getLongestLoginStreak_(days) {
+  let longest = 0;
+  let current = 0;
+  let previous = null;
+  days.forEach((day) => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+    if (!match) return;
+    const time = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    if (previous !== null && time - previous === 86400000) current += 1;
+    else current = 1;
+    longest = Math.max(longest, current);
+    previous = time;
+  });
+  return longest;
+}
+
+function getPointDateKey_() {
+  const timeZone = Session.getScriptTimeZone() || "America/Bogota";
+  return Utilities.formatDate(new Date(), timeZone, "yyyy-MM-dd");
+}
+
+function resolvePointUsername_(email, fallbackName) {
+  const profile = findProfileByEmail_(email);
+  if (profile && profile.nombre) return profile.nombre.slice(0, 80);
+  const fallback = String(fallbackName == null ? "" : fallbackName).trim();
+  if (fallback) return fallback.slice(0, 80);
+  const localPart = String(email || "").split("@")[0] || String(email || "");
+  return localPart.slice(0, 80);
+}
+
+function findProfileByEmail_(email) {
+  const normalizedEmail = normalizeEmail_(email);
+  if (!normalizedEmail) return null;
+  const sheet = getProfileSheet_();
+  const firstDataRow = getFirstDataRow_(sheet);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < firstDataRow) return null;
+  const rows = sheet.getRange(firstDataRow, 1, lastRow - firstDataRow + 1, PROFILE_HEADERS.length).getDisplayValues();
+  const row = rows.find((values) => normalizeEmail_(values[1]) === normalizedEmail);
+  if (!row) return null;
+  return {
+    nombre: String(row[0] || "").trim(),
+    correo: normalizedEmail,
+    telefono: String(row[2] || "").trim()
+  };
+}
+
+function getProfileNamesLookup_() {
+  const lookup = {};
+  const sheet = getProfileSheet_();
+  const firstDataRow = getFirstDataRow_(sheet);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < firstDataRow) return lookup;
+  const rows = sheet.getRange(firstDataRow, 1, lastRow - firstDataRow + 1, PROFILE_HEADERS.length).getDisplayValues();
+  rows.forEach((values) => {
+    const email = normalizeEmail_(values[1]);
+    if (!email || !isValidEmail_(email)) return;
+    const name = String(values[0] || "").trim();
+    if (name) lookup[email] = name;
+  });
+  return lookup;
 }
 
 function assertAttendanceOpen_(linkedEvent) {
@@ -713,6 +1230,12 @@ function assertAttendanceOpen_(linkedEvent) {
   endOfDay.setHours(23, 59, 59, 999);
   if (now > endOfDay.getTime()) {
     throw new Error("El día del evento terminó. El formulario de asistencia ya no está disponible.");
+  }
+}
+
+function assertRegistrationOpen_(linkedEvent) {
+  if (Number.isFinite(linkedEvent.endAt) && Date.now() >= linkedEvent.endAt) {
+    throw new Error("El evento ya finalizó. Las inscripciones están cerradas.");
   }
 }
 
