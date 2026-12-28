@@ -187,6 +187,7 @@
     card.dataset.reveal = "";
     card.style.transitionDelay = `${Math.min(index, 5) * 45}ms`;
     const title = getEventTitle(event);
+    card.dataset.eventTitle = title;
     const detailUrl = `evento.html?id=${encodeURIComponent(title)}`;
     const description = event.descripcion || "";
     const dateText = formatEventDate(event.fechaTexto || "");
@@ -251,6 +252,63 @@
     const clearButton = document.getElementById("cvClearFilters");
     const filters = { city: "", year: "", category: "", type: "externos" };
     let events = [];
+    let eventSourceData = null;
+    let eventDialog = null;
+    let eventDialogContent = null;
+    let eventDialogToken = 0;
+
+    const ensureEventDialog = () => {
+      if (eventDialog) return;
+      eventDialog = document.createElement("dialog");
+      eventDialog.className = "profile-dialog profile-dialog--event-detail";
+      eventDialog.setAttribute("aria-label", "Detalle del evento");
+      eventDialog.innerHTML = `
+        <div class="profile-dialog__panel profile-dialog__panel--event-detail">
+          <div class="event-detail-dialog__bar">
+            <button class="profile-dialog__close event-detail-dialog__close" type="button" aria-label="Cerrar" data-event-dialog-close>×</button>
+          </div>
+          <div data-event-dialog-content aria-live="polite"></div>
+        </div>
+      `;
+      document.body.appendChild(eventDialog);
+      eventDialogContent = eventDialog.querySelector("[data-event-dialog-content]");
+      eventDialog.addEventListener("click", (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        if (!target) return;
+        if (target.closest("[data-event-dialog-close]") || event.target === eventDialog) {
+          eventDialog.close();
+        }
+      });
+      eventDialog.addEventListener("close", () => {
+        eventDialogToken += 1;
+        eventDialogContent.replaceChildren();
+      });
+    };
+
+    const openEventDialog = (event) => {
+      if (!event) return;
+      if (!window.CumuloEventDetail || typeof window.CumuloEventDetail.renderEvent !== "function") {
+        window.location.href = `evento.html?id=${encodeURIComponent(getEventTitle(event))}`;
+        return;
+      }
+      ensureEventDialog();
+      const token = ++eventDialogToken;
+      eventDialogContent.replaceChildren();
+      if (!eventDialog.open) eventDialog.showModal();
+      Promise.resolve(window.CumuloEventDetail.renderEvent(
+        eventDialogContent,
+        event,
+        eventSourceData,
+        () => token === eventDialogToken && eventDialog.open
+      )).catch((error) => {
+        if (token !== eventDialogToken) return;
+        renderState(eventDialogContent, {
+          type: "error",
+          title: "No se pudo cargar el evento",
+          message: error && error.message ? error.message : "Inténtalo de nuevo más tarde."
+        });
+      });
+    };
 
     const matchesRegion = (value, event) => !value || getRegion(event) === value;
     const TYPE_OPTIONS = [
@@ -479,11 +537,25 @@
         renderEvents();
       });
     }
+    grid.addEventListener("click", (event) => {
+      const link = event.target.closest(".event-card__link");
+      if (!link || !grid.contains(link)) return;
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (event.target.closest(".admin-edit-trigger")) return;
+      const card = link.closest(".event-card");
+      const eventTitle = card ? card.dataset.eventTitle : "";
+      const selectedEvent = events.find((item) => getEventTitle(item) === eventTitle);
+      if (!selectedEvent) return;
+      event.preventDefault();
+      openEventDialog(selectedEvent);
+    });
+
     const load = async () => {
       grid.setAttribute("aria-busy", "true");
       renderSkeletons(grid, 4);
       try {
         const eventsData = await fetchEvents();
+        eventSourceData = eventsData;
         document.querySelectorAll("[data-cv-canva]").forEach((link) => {
           if (CONFIG.cv && CONFIG.cv.canvaUrl) link.href = CONFIG.cv.canvaUrl;
         });

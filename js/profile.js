@@ -118,7 +118,8 @@
     if (!username || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
     return {
       username,
-      email
+      email,
+      phone: String(profile.phone || profile.telefono || "").trim()
     };
   };
   window.Cumulo.getCurrentProfile = () => currentProfile;
@@ -264,7 +265,8 @@
         body: JSON.stringify({
           action: "upsert",
           nombre: values.username,
-          correo: values.email
+          correo: values.email,
+          telefono: values.phone || ""
         })
       });
     } catch (error) {
@@ -273,7 +275,8 @@
 
     const response = await readProfile(endpoint.toString(), values.email);
     const profile = normalizeProfile(response.profile);
-    if (!profile || profile.username !== values.username || profile.email !== values.email) {
+    if (!profile || profile.username !== values.username || profile.email !== values.email ||
+        (values.phone && profile.phone !== values.phone)) {
       throw new Error("Apps Script no confirmó los datos enviados. Revisa la implementación del endpoint.");
     }
     return { ok: true, profile };
@@ -434,13 +437,16 @@
   const renderRegisterForm = (prefilledEmail = "") => {
     dialogTitle.textContent = "Crear nombre de usuario";
     dialogBody.innerHTML = `
-      <p class="profile-dialog__intro">Registra tu nombre de usuario y correo.</p>
+      <p class="profile-dialog__intro">Registra tu nombre de usuario, correo y teléfono.</p>
       <form class="profile-form" data-profile-form="register">
         <label class="profile-form__field">Nombre de usuario
           <input name="username" type="text" autocomplete="username" maxlength="80" required>
         </label>
         <label class="profile-form__field">Correo
           <input name="email" type="email" autocomplete="email" maxlength="254" value="${escapeHTML(prefilledEmail)}" required>
+        </label>
+        <label class="profile-form__field">Teléfono (opcional)
+          <input name="telefono" type="tel" inputmode="tel" autocomplete="tel" maxlength="30">
         </label>
         <p class="profile-dialog__status" id="profileActionStatus" data-type="error" role="status" hidden></p>
         <button class="btn btn--primary btn--block" type="submit">Crear nombre de usuario</button>
@@ -577,9 +583,7 @@
     const target = event.target instanceof Element ? event.target : null;
     if (target && target.closest('[data-event-action="close"]')) {
       eventDialog.close();
-      return;
     }
-    if (event.target === eventDialog) eventDialog.close();
   });
 
   eventDialog.addEventListener("close", () => {
@@ -734,7 +738,8 @@
         if (!username) throw new Error("Ingresa un nombre de usuario.");
         const response = await requestProfile("POST", {
           username,
-          email: currentProfile.email
+          email: currentProfile.email,
+          phone: currentProfile.phone || ""
         });
         const profile = normalizeProfile(response.profile);
         if (!profile) throw new Error("Apps Script no devolvió un perfil válido después de actualizarlo.");
@@ -744,7 +749,8 @@
       } else if (form.dataset.profileForm === "register") {
         const values = {
           username: String(formData.get("username") || "").trim(),
-          email: normalizeEmail(formData.get("email"))
+          email: normalizeEmail(formData.get("email")),
+          phone: String(formData.get("telefono") || "").trim()
         };
         const response = await requestProfile("POST", values);
         const profile = normalizeProfile(response.profile);

@@ -149,15 +149,15 @@
     `).join("");
     const hasMultiple = photos.length > 1;
     root.innerHTML = `
-      <div class="event-carousel" id="eventCarouselWidget" aria-roledescription="carrusel" aria-label="Más imágenes de ${escapeHTML(title)}">
+      <div class="event-carousel" data-event-carousel-widget aria-roledescription="carrusel" aria-label="Más imágenes de ${escapeHTML(title)}">
         <div class="event-carousel__viewport">
-          <div class="event-carousel__track" id="eventCarouselTrack">${slides}</div>
+          <div class="event-carousel__track" data-event-carousel-track>${slides}</div>
         </div>
         ${hasMultiple ? `
           <div class="event-carousel__controls">
-            <button class="event-carousel__btn" type="button" id="eventCarouselPrev" aria-label="Imagen anterior">←</button>
-            <span class="event-carousel__counter" id="eventCarouselCounter" aria-live="polite">1 / ${photos.length}</span>
-            <button class="event-carousel__btn" type="button" id="eventCarouselNext" aria-label="Imagen siguiente">→</button>
+            <button class="event-carousel__btn" type="button" data-event-carousel-prev aria-label="Imagen anterior">‹</button>
+            <span class="event-carousel__counter" data-event-carousel-counter aria-live="polite">1 / ${photos.length}</span>
+            <button class="event-carousel__btn" type="button" data-event-carousel-next aria-label="Imagen siguiente">›</button>
           </div>
           <div class="event-carousel__dots" role="group" aria-label="Seleccionar imagen">${dots}</div>
         ` : ""}
@@ -166,11 +166,11 @@
 
     if (!hasMultiple) return;
 
-    const widget = document.getElementById("eventCarouselWidget");
-    const track = document.getElementById("eventCarouselTrack");
-    const counter = document.getElementById("eventCarouselCounter");
-    const prevButton = document.getElementById("eventCarouselPrev");
-    const nextButton = document.getElementById("eventCarouselNext");
+    const widget = root.querySelector("[data-event-carousel-widget]");
+    const track = root.querySelector("[data-event-carousel-track]");
+    const counter = root.querySelector("[data-event-carousel-counter]");
+    const prevButton = root.querySelector("[data-event-carousel-prev]");
+    const nextButton = root.querySelector("[data-event-carousel-next]");
     const dotButtons = Array.from(root.querySelectorAll(".event-carousel__dot"));
     let current = 0;
 
@@ -201,8 +201,7 @@
     }
   };
 
-  const renderEvent = (event, photos, driveUrl) => {
-    const container = document.getElementById("eventDetail");
+  const renderEvent = (event, photos, driveUrl, container, updateTitle = true) => {
     if (!container) return;
     const title = getEventTitle(event);
     const dateText = formatEventDate(event.fechaTexto || "");
@@ -212,7 +211,7 @@
     const imageMarkup = event.imagen
       ? `<img src="${escapeHTML(event.imagen)}" alt="${isSemillero ? "Afiche de " : ""}${escapeHTML(title)}" width="${isSemillero ? "800" : "1400"}" height="${isSemillero ? "1200" : "900"}" onerror="this.remove();">`
       : "";
-    document.title = `${title} | Cúmulo Bogotá`;
+    if (updateTitle) document.title = `${title} | Cúmulo Bogotá`;
     if (isSemillero) {
       container.innerHTML = `
         <article class="event-detail__card event-detail__card--semillero">
@@ -243,17 +242,17 @@
           ${place ? `<p class="event-detail__place">${escapeHTML(place)}</p>` : ""}
           ${tags.length ? `<div class="event-detail__tags" aria-label="Etiquetas del evento">${tags.map((tag) => `<span class="event-tag">${escapeHTML(tag)}</span>`).join("")}</div>` : ""}
           ${event.descripcion ? `<p class="event-detail__description">${escapeHTML(event.descripcion)}</p>` : ""}
-          <section class="event-detail__section" aria-labelledby="event-gallery-title">
+          <section class="event-detail__section" aria-label="Más imágenes">
             <div class="event-detail__section-head">
-              <h2 class="event-detail__section-title" id="event-gallery-title">Más imágenes</h2>
+              <h2 class="event-detail__section-title">Más imágenes</h2>
               ${driveUrl ? `<a class="btn btn--ghost btn--sm" href="${escapeHTML(driveUrl)}" target="_blank" rel="noopener noreferrer">Abrir carpeta de Google Drive</a>` : ""}
             </div>
-            <div id="eventCarousel"></div>
+            <div data-event-carousel></div>
           </section>
         </div>
       </article>
     `;
-    renderCarousel(document.getElementById("eventCarousel"), event, photos);
+    renderCarousel(container.querySelector("[data-event-carousel]"), event, photos);
   };
 
   const renderSemilleroGallery = (container, event, photos, driveUrl) => {
@@ -264,16 +263,34 @@
     }
     if (!existing) {
       container.insertAdjacentHTML("beforeend", `
-        <section class="event-detail__section event-detail__gallery" aria-labelledby="event-gallery-title">
+        <section class="event-detail__section event-detail__gallery" aria-label="Imágenes de este evento">
           <div class="event-detail__section-head">
-            <h2 class="event-detail__section-title" id="event-gallery-title">Imágenes de este evento</h2>
+            <h2 class="event-detail__section-title">Imágenes de este evento</h2>
             ${driveUrl ? `<a class="btn btn--ghost btn--sm" href="${escapeHTML(driveUrl)}" target="_blank" rel="noopener noreferrer">Abrir carpeta de Google Drive</a>` : ""}
           </div>
-          <div id="eventCarousel"></div>
+          <div data-event-carousel></div>
         </section>
       `);
     }
-    renderCarousel(container.querySelector("#eventCarousel"), event, photos);
+    renderCarousel(container.querySelector("[data-event-carousel]"), event, photos);
+  };
+
+  const renderEventInto = async (container, event, data = null, isActive = () => true, updateTitle = false) => {
+    if (!container || !event) return;
+    const driveUrl = normalizeExternalUrl(event.carpetaDrive);
+    const photos = normalizePhotos(event);
+    renderEvent(event, photos, driveUrl, container, updateTitle);
+    if (!data) return;
+    const drivePhotos = await loadDrivePhotos(data, event);
+    if (!drivePhotos.length || !isActive() || !container.isConnected) return;
+    const seen = new Set(photos.map((photo) => photo.url));
+    const merged = photos.concat(drivePhotos.filter((photo) => !seen.has(photo.url)));
+    if (!merged.length) return;
+    if (isSemilleroEvent(event)) {
+      renderSemilleroGallery(container, event, merged, driveUrl);
+    } else {
+      renderCarousel(container.querySelector("[data-event-carousel]"), event, merged);
+    }
   };
 
   const initEventDetail = () => {
@@ -306,19 +323,7 @@
           showNotFound("El evento solicitado no existe o fue movido.");
           return;
         }
-        const driveUrl = normalizeExternalUrl(event.carpetaDrive);
-        const photos = normalizePhotos(event);
-        renderEvent(event, photos, driveUrl);
-        const drivePhotos = await loadDrivePhotos(data, event);
-        if (drivePhotos.length) {
-          const seen = new Set(photos.map((photo) => photo.url));
-          const merged = photos.concat(drivePhotos.filter((photo) => !seen.has(photo.url)));
-          if (isSemilleroEvent(event)) {
-            renderSemilleroGallery(container, event, merged, driveUrl);
-          } else {
-            renderCarousel(document.getElementById("eventCarousel"), event, merged);
-          }
-        }
+        await renderEventInto(container, event, data, () => container.isConnected, true);
       } catch (error) {
         renderState(container, {
           type: "error",
@@ -333,5 +338,14 @@
     load();
   };
 
-  initEventDetail();
+  window.CumuloEventDetail = {
+    renderEvent: (container, event, data = null, isActive = () => true) => (
+      renderEventInto(container, event, data, isActive, false)
+    ),
+    normalizePhotos,
+    normalizeExternalUrl,
+    isSemilleroEvent
+  };
+
+  if (document.getElementById("eventDetail")) initEventDetail();
 })();

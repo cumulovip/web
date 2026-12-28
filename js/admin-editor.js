@@ -14,13 +14,15 @@
     ],
     youtube: [
       { name: "titulo", label: "Título", required: true },
+      { name: "fecha", label: "Fecha del evento", type: "date" },
       { name: "descripcion", label: "Descripción del video", type: "textarea" },
       { name: "categoria", label: "Categoría", type: "select", options: ["Conferencias", "Astrolecturas", "Divulgación"], required: true }
     ],
     astrochaza: [
       { name: "nombre", label: "Nombre", required: true },
       { name: "precio", label: "Precio (COP)", type: "number", min: 0, required: true },
-      { name: "descripcion", label: "Descripción", type: "textarea", required: true }
+      { name: "descripcion", label: "Descripción", type: "textarea", required: true },
+      { name: "caracteristicas", label: "Características", type: "textarea" }
     ],
     eventos: [
       { name: "nombre", label: "Título", required: true },
@@ -122,6 +124,28 @@
         <input name="contentImage" type="file" accept="image/*">
         <span data-file-upload-label data-default-label="${escapeHTML(label)}">${escapeHTML(label)}</span>
       </label>
+    </div>`;
+  };
+
+  const renderAdditionalPhotosUpload = (record) => {
+    if (record.sheet !== "astrochaza") return "";
+    const values = record.values || {};
+    const rawPhotos = Array.isArray(values.fotos)
+      ? values.fotos
+      : String(values.fotos || "").split(/[;\n]+/).map((value) => value.trim()).filter(Boolean);
+    const photos = rawPhotos.filter((url) => typeof url === "string" && url);
+    const previews = photos.map((url, index) => (
+      `<img src="${escapeHTML(url)}" alt="Foto adicional ${index + 1} de ${escapeHTML(values.nombre || "el producto")}">`
+    )).join("");
+    const label = photos.length ? "Agregar más fotos" : "Subir fotos adicionales";
+    return `<div class="content-editor__thumbnail content-editor__extra-photos">
+      <span>Fotos adicionales</span>
+      ${previews ? `<div class="content-editor__photo-grid">${previews}</div>` : ""}
+      <label class="btn btn--ghost btn--sm file-upload">
+        <input name="contentPhotos" type="file" accept="image/*" multiple>
+        <span data-file-upload-label data-default-label="${escapeHTML(label)}">${escapeHTML(label)}</span>
+      </label>
+      <small>Se guardan como fotos 2, 3, 4… del producto.</small>
     </div>`;
   };
 
@@ -243,7 +267,7 @@
           <small>JPG o PNG, máximo 2 MB.</small>
         </div>`
       : "";
-    editorFields.innerHTML = thumbnail + renderImageUpload(record) + record.fields.map((field) => renderField(record.values, field)).join("");
+    editorFields.innerHTML = thumbnail + renderImageUpload(record) + renderAdditionalPhotosUpload(record) + record.fields.map((field) => renderField(record.values, field)).join("");
     const thumbnailInput = form.querySelector('[name="youtubeThumbnail"]');
     const thumbnailPreview = form.querySelector("[data-content-editor-thumbnail]");
     if (thumbnailInput && thumbnailPreview) {
@@ -278,7 +302,7 @@
     title.textContent = sheet === "actividades" ? "Agregar nuevo servicio" : "Agregar nuevo producto";
     note.textContent = "";
     note.hidden = true;
-    editorFields.innerHTML = renderImageUpload(activeRecord) + activeRecord.fields.map((field) => renderField(activeRecord.values, field)).join("");
+    editorFields.innerHTML = renderImageUpload(activeRecord) + renderAdditionalPhotosUpload(activeRecord) + activeRecord.fields.map((field) => renderField(activeRecord.values, field)).join("");
     bindImagePreview();
     submitButton.textContent = "Crear ficha";
     setStatus("");
@@ -290,8 +314,6 @@
   dialog.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (target && target.closest('[data-editor-action="close"]')) {
-      dialog.close();
-    } else if (event.target === dialog) {
       dialog.close();
     }
   });
@@ -333,11 +355,15 @@
     });
     const imageInput = form.querySelector('[name="contentImage"]');
     const imageFile = imageInput && imageInput.files ? imageInput.files[0] : null;
+    const photosInput = form.querySelector('[name="contentPhotos"]');
+    const photoFiles = activeRecord.sheet === "astrochaza" && photosInput && photosInput.files
+      ? Array.from(photosInput.files)
+      : [];
     const youtubeThumbnailInput = form.querySelector('[name="youtubeThumbnail"]');
     const youtubeThumbnailFile = activeRecord.sheet === "youtube" && youtubeThumbnailInput && youtubeThumbnailInput.files
       ? youtubeThumbnailInput.files[0]
       : null;
-    if (!activeRecord.create && !Object.keys(updates).length && !imageFile && !youtubeThumbnailFile) {
+    if (!activeRecord.create && !Object.keys(updates).length && !imageFile && !photoFiles.length && !youtubeThumbnailFile) {
       submitButton.disabled = false;
       submitButton.textContent = originalLabel;
       setStatus("No hay cambios para guardar.", "success");
@@ -386,7 +412,7 @@
         changesSaved = true;
       }
       if (imageFile) {
-        await window.Cumulo.uploadContentImage({
+        const result = await window.Cumulo.uploadContentImage({
           sheet: activeRecord.sheet,
           row: activeRecord.row,
           identity: activeRecord.identity,
@@ -394,6 +420,24 @@
           file: imageFile,
           token
         });
+        if (!result || result.ok !== true) {
+          throw new Error(result && result.error ? result.error : "Apps Script no confirmó la imagen.");
+        }
+        changesSaved = true;
+      }
+      for (const photoFile of photoFiles) {
+        const result = await window.Cumulo.uploadContentImage({
+          sheet: activeRecord.sheet,
+          row: activeRecord.row,
+          identity: activeRecord.identity,
+          eventId: activeRecord.eventId || activeRecord.values.eventId || "",
+          file: photoFile,
+          token,
+          additional: true
+        });
+        if (!result || result.ok !== true) {
+          throw new Error(result && result.error ? result.error : "Apps Script no confirmó la foto adicional.");
+        }
         changesSaved = true;
       }
       if (youtubeThumbnailFile) {
@@ -425,7 +469,7 @@
         window.dispatchEvent(new CustomEvent("cumulo:content-updated", {
           detail: { sheet: activeRecord.sheet }
         }));
-        setStatus(`Los demás cambios se guardaron, pero no se completó la imagen: ${error.message || "error desconocido"}`, "error");
+        setStatus(`Los demás cambios se guardaron, pero no se completaron las imágenes: ${error.message || "error desconocido"}`, "error");
       } else {
         setStatus(error.message || "No se pudieron guardar los cambios.", "error");
       }

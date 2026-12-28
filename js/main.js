@@ -431,7 +431,7 @@
     });
   };
 
-  const uploadContentImage = async ({ sheet, row, identity = "", eventId = "", file, token }) => {
+  const uploadContentImage = async ({ sheet, row, identity = "", eventId = "", file, token, additional = false }) => {
     if (!(file instanceof File)) throw new Error("Selecciona un archivo de imagen.");
     const webpFile = await convertImageToWebP(file);
     const imageBase64 = await readFileBase64(webpFile);
@@ -441,6 +441,7 @@
       row,
       identity,
       eventId,
+      additional: Boolean(additional),
       mimeType: webpFile.type,
       imageBase64,
       token,
@@ -529,7 +530,10 @@
     if (!Array.isArray(payload.eventos)) {
       throw new Error("Apps Script no devolvió una lista de eventos válida.");
     }
-    return { eventos: payload.eventos.map(normalizeEvent).filter(Boolean) };
+    return {
+      eventos: payload.eventos.map(normalizeEvent).filter(Boolean),
+      googleDriveApiKey: String(payload.googleDriveApiKey || "")
+    };
   }
 
   async function fetchUpcomingEvents() {
@@ -845,8 +849,13 @@
       if (!upload) return;
       const label = upload.querySelector("[data-file-upload-label]");
       if (!label) return;
-      const hasFile = Boolean(input.files && input.files.length);
-      label.textContent = hasFile ? "Cambiar imagen" : (label.dataset.defaultLabel || "Subir imagen");
+      const fileCount = input.files ? input.files.length : 0;
+      const hasFile = fileCount > 0;
+      if (hasFile && input.multiple) {
+        label.textContent = fileCount === 1 ? "1 foto seleccionada" : `${fileCount} fotos seleccionadas`;
+      } else {
+        label.textContent = hasFile ? "Cambiar imagen" : (label.dataset.defaultLabel || "Subir imagen");
+      }
     });
   };
 
@@ -1014,7 +1023,9 @@
       buttons.forEach((button) => {
         button.addEventListener("click", () => setLayout(button.dataset.layoutOption));
       });
-      setLayout("list");
+      const isMobile = typeof window.matchMedia === "function" &&
+        window.matchMedia("(max-width: 760px)").matches;
+      setLayout(target.id === "cvEventsGrid" && isMobile ? "thumbnails" : "list");
     });
   };
 

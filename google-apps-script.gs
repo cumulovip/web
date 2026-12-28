@@ -1,5 +1,5 @@
 const SHEET_NAME = "perfiles";
-const PROFILE_HEADERS = ["nombre", "correo"];
+const PROFILE_HEADERS = ["nombre", "correo", "telefono"];
 const EVENT_SHEET_NAME = "eventos";
 const EVENT_HEADERS = ["nombre", "fecha", "lugar", "descripcion", "categorias", "imagen", "fotos", "carpetaDrive"];
 const UPCOMING_EVENT_SHEET_NAME = "calendario";
@@ -280,6 +280,8 @@ function onOpen() {
     .addItem("Configurar sincronización de eventos", "configurarSincronizacionCalendarioHoja")
     .addItem("Sincronizar eventos de Calendar a la hoja", "sincronizarEventosCalendario")
     .addSeparator()
+    .addItem("Convertir afiches y crear fichas de eventos", "convertirAfichesYCrearFichas")
+    .addSeparator()
     .addItem("Activar actualización automática de YouTube", "programarSincronizacionYouTube")
     .addItem("Desactivar actualización automática de YouTube", "detenerSincronizacionYouTube")
     .addToUi();
@@ -507,7 +509,8 @@ function doGet(e) {
       ok: true,
       profile: {
         nombre: row[0],
-        correo: normalizeEmail_(row[1])
+        correo: normalizeEmail_(row[1]),
+        telefono: String(row[2] || "").trim()
       }
     }, callback);
   } catch (error) {
@@ -602,16 +605,22 @@ function upsertProfile_(payload, lock) {
     : [];
   const existingIndex = rows.findIndex((values) => normalizeEmail_(values[1]) === email);
   const rowNumber = existingIndex >= 0 ? firstDataRow + existingIndex : Math.max(lastRow + 1, firstDataRow);
+  const existingPhone = existingIndex >= 0 ? String(rows[existingIndex][2] || "").trim() : "";
+  const rawPhone = payload.telefono != null ? payload.telefono : payload.phone;
+  const telefono = rawPhone != null && String(rawPhone).trim()
+    ? normalizePhone_(rawPhone)
+    : existingPhone;
 
   const profileRange = sheet.getRange(rowNumber, 1, 1, PROFILE_HEADERS.length);
   profileRange.setNumberFormat("@");
-  profileRange.setValues([[username, email]]);
+  profileRange.setValues([[username, email, telefono]]);
 
   return {
     ok: true,
     profile: {
       nombre: username,
-      correo: email
+      correo: email,
+      telefono
     }
   };
 }
@@ -879,6 +888,7 @@ function getContentSheetData_(sheetName) {
     return { videos };
   }
   if (sheetName === "astrochaza") {
+    const folderImages = listDriveFolderImages_(DRIVE_IMAGE_FOLDERS.astrochaza);
     const Astrochaza = table.rows
       .filter((row) => row.nombre && row.precio !== "")
       .map((row) => ({
@@ -887,6 +897,8 @@ function getContentSheetData_(sheetName) {
         precio: parsePrice_(row.precio),
         imagen: normalizeDriveImageUrl_(String(row.imagen || "")),
         descripcion: String(row.descripcion || ""),
+        caracteristicas: String(row.caracteristicas || ""),
+        fotos: findAstrochazaExtraPhotos_(row, folderImages),
         visible: parseVisibleValue_(row.visible),
         _row: row._row
       }));
@@ -1006,8 +1018,8 @@ function updateContent_(payload) {
   }
   const editableFields = {
     actividades: { titulo: "titulo", descripcion: "descripcion", duracion: "duracion" },
-    youtube: { titulo: "titulo", descripcion: "descripcion", categoria: "categoria", miniatura: "miniatura" },
-    astrochaza: { nombre: "nombre", precio: "precio", descripcion: "descripcion", visible: "visible" },
+    youtube: { titulo: "titulo", fecha: "fecha", descripcion: "descripcion", categoria: "categoria", miniatura: "miniatura" },
+    astrochaza: { nombre: "nombre", precio: "precio", descripcion: "descripcion", caracteristicas: "caracteristicas", visible: "visible" },
     eventos: { nombre: "nombre", fecha: "fecha", categorias: "categoria", lugar: "lugar", descripcion: "descripcion" }
   };
   const fields = editableFields[sheetName];
@@ -1039,11 +1051,17 @@ function updateContent_(payload) {
       lastRow = sheet.getLastRow();
     }
     if (rowNumber > lastRow) throw new Error("La ficha ya no existe en la hoja.");
-    if (sheetName === "astrochaza" && requestedFields.indexOf("visible") >= 0 && columns.visible === undefined) {
-      sheet.getRange(1, columnsLength + 1).setValue("visible");
-      columns.visible = columnsLength;
+    const autoColumns = sheetName === "astrochaza"
+      ? { visible: "visible", caracteristicas: "características" }
+      : {};
+    Object.keys(autoColumns).forEach((field) => {
+      if (requestedFields.indexOf(field) < 0) return;
+      const headerKey = fields[field];
+      if (columns[headerKey] !== undefined) return;
+      sheet.getRange(1, columnsLength + 1).setNumberFormat("@").setValue(autoColumns[field]);
+      columns[headerKey] = columnsLength;
       columnsLength += 1;
-    }
+    });
     const normalizedUpdates = {};
     requestedFields.forEach((field) => {
       const column = columns[fields[field]];
@@ -1091,7 +1109,7 @@ function createContent_(payload) {
       image: ""
     },
     astrochaza: {
-      fields: { nombre: "nombre", precio: "precio", descripcion: "descripcion" },
+      fields: { nombre: "nombre", precio: "precio", descripcion: "descripcion", caracteristicas: "caracteristicas" },
       required: ["nombre", "precio", "descripcion"],
       image: ""
     }
@@ -1109,6 +1127,11 @@ function createContent_(payload) {
   lock.waitLock(10000);
   try {
     const table = getContentTable_(sheetName);
+    if (sheetName === "astrochaza" && table.headers.indexOf("caracteristicas") < 0) {
+      const newColumn = table.headers.length;
+      table.sheet.getRange(1, newColumn + 1).setNumberFormat("@").setValue("características");
+      table.headers.push("caracteristicas");
+    }
     const requiredHeaders = Object.keys(schema.fields).map((field) => schema.fields[field]).concat("imagen");
     const missingHeaders = requiredHeaders.filter((header) => table.headers.indexOf(header) < 0);
     if (missingHeaders.length) throw new Error(`Faltan columnas en la pestaña ${sheetName}: ${missingHeaders.join(", ")}.`);
@@ -1166,7 +1189,7 @@ function uploadContentImage_(payload) {
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
       const imageUrl = driveImageUrl_(file);
       writeDriveImageUrl_(target, imageUrl);
-      return { ok: true, imageUrl, fileName: target.fileName };
+      return { ok: true, imageUrl, fileName: target.fileName, additional: Boolean(target.skipSheetWrite) };
     } catch (error) {
       file.setTrashed(true);
       throw error;
@@ -1315,6 +1338,26 @@ function getDriveImageUploadTarget_(sheetName, payload) {
     if (payload.identity && String(payload.identity) !== String(rowNumber)) {
       throw new Error("La ficha cambió; recarga la página antes de subir la imagen.");
     }
+    const additional = sheetName === "astrochaza" &&
+      (payload.additional === true || String(payload.additional).toLowerCase() === "true");
+    if (additional) {
+      const folder = DriveApp.getFolderById(DRIVE_IMAGE_FOLDERS.astrochaza);
+      const folderImages = listDriveFolderImages_(DRIVE_IMAGE_FOLDERS.astrochaza);
+      const primaryId = driveImageIdFromUrl_(row.imagen);
+      const primaryFile = folderImages.find((file) => file.id === primaryId);
+      const baseName = primaryFile
+        ? primaryFile.name.replace(/\.[^.]+$/, "")
+        : driveImageSlug_(title);
+      const suffix = getNextDriveImageSuffix_(folder, baseName);
+      return {
+        sheetName,
+        sheet: table.sheet,
+        rowNumber,
+        title,
+        fileName: `${baseName}${suffix}.webp`,
+        skipSheetWrite: true
+      };
+    }
     let imageColumn = table.headers.indexOf("imagen");
     if (imageColumn < 0) {
       imageColumn = table.headers.length;
@@ -1332,7 +1375,43 @@ function getDriveImageUploadTarget_(sheetName, payload) {
   throw new Error("No se permite subir imágenes a esa sección.");
 }
 
+function renameCalendarEventPoster_(eventId, title, date, descriptionPosterUrl) {
+  let posterUrl = "";
+  try {
+    const savedPosters = getUpcomingEventPosterMap_();
+    posterUrl = savedPosters[eventId] || descriptionPosterUrl || "";
+  } catch (error) {
+    posterUrl = descriptionPosterUrl || "";
+  }
+  const fileId = driveImageIdFromUrl_(posterUrl);
+  if (!fileId) return;
+  const targetName = driveImageFileName_("calendario", title, date);
+  let file;
+  try {
+    file = DriveApp.getFileById(fileId);
+    if (file.isTrashed()) return;
+    if (file.getName() !== targetName) file.setName(targetName);
+  } catch (error) {
+    console.error("No se pudo renombrar la imagen del evento en Drive:", error);
+    return;
+  }
+  try {
+    const layout = getUpcomingEventPosterSheet_();
+    const lastRow = layout.sheet.getLastRow();
+    if (lastRow < 2) return;
+    const rows = layout.sheet.getRange(2, 1, lastRow - 1, layout.headers.length).getDisplayValues();
+    const index = rows.findIndex((row) => cellText_(row, layout.columns.idevento) === eventId);
+    if (index < 0) return;
+    const cell = layout.sheet.getRange(index + 2, layout.columns.imagen + 1);
+    cell.setNumberFormat("@");
+    cell.setValue(driveImageUrl_(file));
+  } catch (error) {
+    console.error("No se pudo actualizar la imagen del evento en la hoja calendario:", error);
+  }
+}
+
 function writeDriveImageUrl_(target, imageUrl) {
+  if (target.skipSheetWrite) return;
   if (target.sheetName === "calendario") {
     if (target.existing) {
       const cell = target.sheet.getRange(target.rowNumber, target.columns.imagen + 1);
@@ -1352,12 +1431,85 @@ function writeDriveImageUrl_(target, imageUrl) {
   cell.setValue(imageUrl);
 }
 
-function driveImageFileName_(sheetName, title, date) {
-  const slug = normalizeKey_(title)
+function driveImageSlug_(title) {
+  return normalizeKey_(title)
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "") || "imagen";
+}
+
+function driveImageFileName_(sheetName, title, date) {
+  const slug = driveImageSlug_(title);
   if (sheetName === "actividades" || sheetName === "astrochaza") return `${slug}.webp`;
   return `${formatImageDate_(date)}_${slug}.webp`;
+}
+
+function escapeRegExp_(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function productPhotoPattern_(baseName) {
+  return new RegExp(`^${escapeRegExp_(baseName)}[\\s_-]*(\\d+)\\.(?:webp|jpe?g|png|gif|avif)$`, "i");
+}
+
+function listDriveFolderImages_(folderId) {
+  const images = [];
+  try {
+    const folder = DriveApp.getFolderById(folderId);
+    const files = folder.getFiles();
+    while (files.hasNext()) {
+      const file = files.next();
+      if (file.isTrashed()) continue;
+      const name = String(file.getName() || "");
+      const mimeType = String(file.getMimeType() || "");
+      if (!/\.(?:webp|jpe?g|png|gif|avif)$/i.test(name) || (mimeType && !/^image\//i.test(mimeType))) continue;
+      images.push({ id: file.getId(), name, url: driveImageUrl_(file) });
+    }
+  } catch (error) {
+    console.error("No se pudieron consultar las imágenes de la carpeta de Drive:", error);
+  }
+  return images;
+}
+
+function findAstrochazaExtraPhotos_(row, folderImages) {
+  if (!folderImages || !folderImages.length) return [];
+  const primaryId = driveImageIdFromUrl_(row.imagen);
+  const primaryFile = folderImages.find((file) => file.id === primaryId);
+  const baseName = primaryFile
+    ? primaryFile.name.replace(/\.[^.]+$/, "")
+    : driveImageSlug_(row.nombre);
+  if (!baseName) return [];
+  const pattern = productPhotoPattern_(baseName);
+  const matches = [];
+  folderImages.forEach((file) => {
+    if (file.id === primaryId) return;
+    const match = pattern.exec(file.name);
+    if (!match) return;
+    const suffix = Number(match[1]);
+    if (!Number.isInteger(suffix) || suffix < 2) return;
+    matches.push({ suffix, name: file.name, url: file.url });
+  });
+  matches.sort((a, b) => a.suffix - b.suffix || a.name.localeCompare(b.name));
+  const seen = {};
+  return matches.map((item) => item.url).filter((url) => {
+    if (!url || seen[url]) return false;
+    seen[url] = true;
+    return true;
+  });
+}
+
+function getNextDriveImageSuffix_(folder, baseName) {
+  const pattern = productPhotoPattern_(baseName);
+  let maxSuffix = 1;
+  const files = folder.getFiles();
+  while (files.hasNext()) {
+    const file = files.next();
+    if (file.isTrashed()) continue;
+    const match = pattern.exec(String(file.getName() || ""));
+    if (!match) continue;
+    const suffix = Number(match[1]);
+    if (Number.isInteger(suffix) && suffix > maxSuffix) maxSuffix = suffix;
+  }
+  return maxSuffix + 1;
 }
 
 function formatImageDate_(value) {
@@ -1613,6 +1765,11 @@ function validateContentField_(sheetName, field, value) {
   if (sheetName === "youtube" && field === "miniatura" && text && !/^https:\/\/[^\s]+$/i.test(text)) {
     throw new Error("La miniatura debe tener un enlace público HTTPS directo a una imagen.");
   }
+  if (sheetName === "youtube" && field === "fecha") {
+    if (!text) return "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) throw new Error("La fecha de la grabación no es válida.");
+    return text;
+  }
   const label = field === "idealPara" ? "Ideal para" : field;
   const requiredTextFields = ["titulo", "nombre", "fecha", "categoria", "lugar"];
   if ((sheetName === "actividades" || sheetName === "astrochaza") && field === "descripcion") {
@@ -1645,7 +1802,7 @@ function parseVisibleValue_(value) {
 function appendVideoFromFeed_(rawId, updates, preservedValues) {
   const id = String(rawId || "").trim();
   if (!/^[\w-]{11}$/.test(id)) throw new Error("La grabación no tiene un identificador de YouTube válido.");
-  const allowed = ["titulo", "descripcion", "categoria", "miniatura"];
+  const allowed = ["titulo", "fecha", "descripcion", "categoria", "miniatura"];
   if (Object.keys(updates).some((field) => allowed.indexOf(field) < 0)) throw new Error("Se intentó editar un campo no permitido.");
   if (preservedValues && (typeof preservedValues !== "object" || Array.isArray(preservedValues))) {
     throw new Error("Los datos originales de la grabación no son válidos.");
@@ -1674,7 +1831,7 @@ function appendVideoFromFeed_(rawId, updates, preservedValues) {
       id,
       titulo: validateContentField_("youtube", "titulo", values.titulo),
       descripcion: validateContentField_("youtube", "descripcion", values.descripcion || ""),
-      fecha: String(values.fecha || "").trim(),
+      fecha: validateContentField_("youtube", "fecha", values.fecha || ""),
       categoria: validateContentField_("youtube", "categoria", values.categoria),
       miniatura: validateContentField_("youtube", "miniatura", String(values.miniatura || "").trim() || youtubeThumbnailUrl_(id)),
       enlace: youtubeVideoUrl_(id)
@@ -1742,9 +1899,9 @@ function sincronizarYouTube() {
       const details = youtubeDetails[id] || {};
       const existingDate = String(existing.fecha || "").trim();
       const detailsDate = String(details.publishedAt || "").trim().slice(0, 10);
-      const fecha = /^\d{4}-\d{2}-\d{2}$/.test(detailsDate)
-        ? detailsDate
-        : item.fecha || YOUTUBE_KNOWN_DATES[id] || (/^\d{4}-\d{2}-\d{2}$/.test(existingDate) ? existingDate : "");
+      const fecha = /^\d{4}-\d{2}-\d{2}$/.test(existingDate)
+        ? existingDate
+        : (/^\d{4}-\d{2}-\d{2}$/.test(detailsDate) ? detailsDate : item.fecha || YOUTUBE_KNOWN_DATES[id] || "");
       merged[id] = {
         id,
         titulo: String(details.title || item.titulo || existing.titulo || "Video de Cúmulo").trim(),
@@ -2547,6 +2704,7 @@ function updateCalendarEventInternal_(payload, lock, lockAlreadyHeld, allowEmpty
       description
     ].filter(Boolean).join("\n\n");
     event.setDescription(calendarDescription);
+    renameCalendarEventPoster_(eventId, title, eventDate, current.posterUrl);
     return { ok: true, eventId, title };
   } finally {
     if (!lockAlreadyHeld && lock.hasLock()) lock.releaseLock();
@@ -2979,26 +3137,36 @@ function getFirstDataRow_(sheet) {
     return 2;
   }
 
-  const lastColumn = Math.max(sheet.getLastColumn(), PROFILE_HEADERS.length);
-  const headers = sheet.getRange(1, 1, 1, lastColumn)
+  const headerWidth = Math.max(sheet.getLastColumn(), 1);
+  const headers = sheet.getRange(1, 1, 1, headerWidth)
     .getDisplayValues()[0]
     .map(normalizeHeader_);
-
-  if (headers[0] === PROFILE_HEADERS[0] && headers[1] === PROFILE_HEADERS[1]) {
-    return 2;
-  }
 
   const nameIndex = headers.indexOf("nombre");
   const emailIndex = headers.indexOf("correo");
   if (nameIndex === -1 || emailIndex === -1) {
     throw new Error("Los encabezados deben ser nombre y correo en las columnas A y B.");
   }
+  let phoneIndex = headers.indexOf("telefono");
+  if (phoneIndex === -1) {
+    phoneIndex = headers.length;
+    sheet.getRange(1, phoneIndex + 1).setNumberFormat("@").setValue("telefono");
+    headers.push("telefono");
+  }
 
+  const needsMigration = nameIndex !== 0 || emailIndex !== 1 || phoneIndex !== 2 || headerWidth > PROFILE_HEADERS.length;
+  if (!needsMigration) return 2;
+
+  const sourceWidth = Math.max(headerWidth, headers.length);
   const oldRows = lastRow >= 2
-    ? sheet.getRange(2, 1, lastRow - 1, lastColumn).getDisplayValues()
+    ? sheet.getRange(2, 1, lastRow - 1, sourceWidth).getDisplayValues()
     : [];
   const profiles = oldRows
-    .map((values) => [String(values[nameIndex] || "").trim(), normalizeEmail_(values[emailIndex])])
+    .map((values) => [
+      String(values[nameIndex] || "").trim(),
+      normalizeEmail_(values[emailIndex]),
+      String(values[phoneIndex] || "").trim()
+    ])
     .filter((values) => values[1]);
 
   sheet.clearContents();
@@ -3101,4 +3269,396 @@ function jsonOutput_(payload, callback) {
       .setMimeType(ContentService.MimeType.JAVASCRIPT);
   }
   return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
+}
+
+const AFICHES_TITULOS_SINGULAR = {
+  "conferencia": "Conferencia",
+  "conferencias": "Conferencia",
+  "charla": "Charla",
+  "charlas": "Charla",
+  "taller": "Taller",
+  "talleres": "Taller",
+  "astrocine": "Astrocine",
+  "astrolectura": "Astrolectura",
+  "astrolecturas": "Astrolectura",
+  "capacitacion": "Capacitación",
+  "capacitaciones": "Capacitación",
+  "evento": "Evento",
+  "eventos": "Evento",
+  "festival": "Festival",
+  "visita": "Visita",
+  "visitas": "Visita",
+  "domo": "Domo",
+  "observacion": "Observación",
+  "observaciones": "Observación",
+  "juego": "Juego",
+  "juegos": "Juego",
+  "concurso": "Concurso",
+  "concursos": "Concurso",
+  "divulgacion": "Divulgación"
+};
+
+function aficheTituloDesdeCarpeta_(folderName) {
+  const raw = String(folderName || "").trim();
+  const key = normalizeKey_(raw);
+  if (AFICHES_TITULOS_SINGULAR[key]) return AFICHES_TITULOS_SINGULAR[key];
+  let singular = raw;
+  if (/[aeiou]nces$/i.test(singular)) singular = singular.replace(/ces$/i, "z");
+  else if (/es$/i.test(singular) && singular.length > 3) singular = singular.slice(0, -2);
+  else if (/s$/i.test(singular) && singular.length > 2) singular = singular.slice(0, -1);
+  return singular.charAt(0).toUpperCase() + singular.slice(1);
+}
+
+function aficheFechaDesdeNombre_(name) {
+  const text = String(name || "");
+  const match = /(\d{4})[-_](\d{2})[-_](\d{2})/.exec(text);
+  if (!match) return "";
+  const iso = `${match[1]}-${match[2]}-${match[3]}`;
+  try {
+    formatEventDate_(iso);
+    return iso;
+  } catch (error) {
+    return "";
+  }
+}
+
+function aficheNombreDestino_(fileName, folderName) {
+  const base = String(fileName || "").replace(/\.[^.]+$/, "");
+  const slug = driveImageSlug_(folderName);
+  const suffix = `_${slug}`;
+  const baseWithoutSuffix = base.toLowerCase().endsWith(suffix)
+    ? base.slice(0, base.length - suffix.length)
+    : base;
+  return `${baseWithoutSuffix}${suffix}.webp`;
+}
+
+function afichesListar() {
+  const root = DriveApp.getFolderById(DRIVE_IMAGE_FOLDERS.eventos);
+  const items = [];
+  const visit = (folder, folderName) => {
+    const files = folder.getFiles();
+    while (files.hasNext()) {
+      const file = files.next();
+      if (file.isTrashed()) continue;
+      const name = file.getName();
+      const mimeType = String(file.getMimeType() || "");
+      if (!/^image\//i.test(mimeType) && !/\.(?:webp|png|jpe?g|gif|avif|bmp)$/i.test(name)) continue;
+      const fileFolderName = folderName || folder.getName();
+      const targetName = aficheNombreDestino_(name, fileFolderName);
+      const date = aficheFechaDesdeNombre_(name) ||
+        Utilities.formatDate(file.getDateCreated(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+      items.push({
+        id: file.getId(),
+        name,
+        mimeType,
+        folderName: fileFolderName,
+        targetName,
+        date,
+        needsConversion: mimeType !== "image/webp" || !/\.webp$/i.test(name)
+      });
+    }
+    const subfolders = folder.getFolders();
+    while (subfolders.hasNext()) {
+      const subfolder = subfolders.next();
+      if (subfolder.isTrashed()) continue;
+      visit(subfolder, folderName || subfolder.getName());
+    }
+  };
+  visit(root, "");
+  items.sort((a, b) => a.folderName.localeCompare(b.folderName) || a.name.localeCompare(b.name));
+  return items;
+}
+
+function afichesLeerBase64(fileId) {
+  const file = DriveApp.getFileById(String(fileId || "").trim());
+  const blob = file.getBlob();
+  return {
+    base64: Utilities.base64Encode(blob.getBytes()),
+    mimeType: String(blob.getContentType() || file.getMimeType() || "")
+  };
+}
+
+function afichesProcesar(payload) {
+  const fileId = String(payload && payload.fileId || "").trim();
+  if (!fileId) throw new Error("Falta el archivo del afiche.");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const oldFile = DriveApp.getFileById(fileId);
+    if (oldFile.isTrashed()) throw new Error("El archivo del afiche ya no existe.");
+    const parents = oldFile.getParents();
+    const parent = parents.hasNext() ? parents.next() : DriveApp.getFolderById(DRIVE_IMAGE_FOLDERS.eventos);
+    const folderName = String(payload.folderName || "").trim();
+    if (!folderName) throw new Error("No se pudo identificar la carpeta del afiche.");
+    const targetName = aficheNombreDestino_(oldFile.getName(), folderName);
+    const imageBase64 = String(payload.imageBase64 || "");
+    let file = oldFile;
+    let converted = false;
+    if (imageBase64) {
+      const bytes = Utilities.base64Decode(imageBase64);
+      if (bytes.length < 12) throw new Error("La imagen WebP está vacía.");
+      const header = bytes.slice(0, 4).concat(bytes.slice(8, 12))
+        .map((byte) => String.fromCharCode((byte + 256) % 256))
+        .join("");
+      if (header !== "RIFFWEBP") throw new Error("El navegador no generó un WebP válido.");
+      const existing = parent.getFilesByName(targetName);
+      let existingFile = null;
+      while (existing.hasNext()) {
+        const candidate = existing.next();
+        if (!candidate.isTrashed() && candidate.getId() !== oldFile.getId()) {
+          existingFile = candidate;
+          break;
+        }
+      }
+      if (existingFile) {
+        file = existingFile;
+      } else {
+        file = parent.createFile(Utilities.newBlob(bytes, "image/webp", targetName));
+        converted = true;
+      }
+    } else if (oldFile.getMimeType() !== "image/webp") {
+      throw new Error("El archivo no es WebP y no se recibió una versión convertida.");
+    } else if (oldFile.getName() !== targetName) {
+      oldFile.setName(targetName);
+    }
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    const date = String(payload.date || "").trim() || aficheFechaDesdeNombre_(oldFile.getName()) ||
+      Utilities.formatDate(file.getDateCreated(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+    const title = aficheTituloDesdeCarpeta_(folderName);
+    const sheetResult = afichesGuardarFichaEvento_(file, oldFile, title, date);
+    if (converted && oldFile.getId() !== file.getId()) oldFile.setTrashed(true);
+    return {
+      ok: true,
+      fileName: file.getName(),
+      url: driveImageUrl_(file),
+      title,
+      date,
+      created: sheetResult.created,
+      updated: sheetResult.updated,
+      row: sheetResult.row
+    };
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+}
+
+function afichesGuardarFichaEvento_(file, oldFile, title, date) {
+  const layout = getEventLayout_(getEventSheet_());
+  if (layout.columns.imagen < 0) {
+    layout.columns.imagen = layout.lastColumn;
+    layout.lastColumn += 1;
+    layout.sheet.getRange(layout.headerRow, layout.lastColumn).setNumberFormat("@").setValue("imagen");
+  }
+  const sheet = layout.sheet;
+  const newId = file.getId();
+  const oldId = oldFile ? oldFile.getId() : "";
+  const newUrl = driveImageUrl_(file);
+  const lastRow = sheet.getLastRow();
+  const rows = lastRow >= layout.firstDataRow
+    ? sheet.getRange(layout.firstDataRow, 1, lastRow - layout.firstDataRow + 1, Math.max(layout.lastColumn, layout.lastColumn)).getDisplayValues()
+    : [];
+  let updated = false;
+  let row = 0;
+  rows.forEach((values, index) => {
+    const rowNumber = layout.firstDataRow + index;
+    const imageValue = cellText_(values, layout.columns.imagen);
+    const imageId = driveImageIdFromUrl_(imageValue);
+    const matches = imageId
+      ? (imageId === newId || (oldId && imageId === oldId))
+      : normalizeKey_(imageValue) === normalizeKey_(file.getName());
+    if (!matches) return;
+    if (imageValue !== newUrl) {
+      const cell = sheet.getRange(rowNumber, layout.columns.imagen + 1);
+      cell.setNumberFormat("@");
+      cell.setValue(newUrl);
+    }
+    updated = true;
+    row = rowNumber;
+  });
+  if (updated) return { created: false, updated: true, row };
+  const fechaTexto = formatEventDate_(date);
+  const rowValues = new Array(layout.lastColumn).fill("");
+  rowValues[layout.columns.nombre] = title;
+  rowValues[layout.columns.fecha] = fechaTexto;
+  rowValues[layout.columns.lugar] = "Observatorio Astronómico Nacional, Bogotá";
+  rowValues[layout.columns.descripcion] = "";
+  rowValues[layout.columns.categoria] = "Actividades del semillero";
+  rowValues[layout.columns.imagen] = newUrl;
+  const rowNumber = Math.max(sheet.getLastRow() + 1, layout.firstDataRow);
+  const range = sheet.getRange(rowNumber, 1, 1, layout.lastColumn);
+  range.setNumberFormat("@");
+  range.setValues([rowValues]);
+  return { created: true, updated: false, row: rowNumber };
+}
+
+function convertirAfichesYCrearFichas() {
+  const html = HtmlService.createHtmlOutput(afichesHerramientaHtml_())
+    .setWidth(560)
+    .setHeight(640);
+  SpreadsheetApp.getUi().showModalDialog(html, "Convertir afiches y crear fichas");
+}
+
+function afichesHerramientaHtml_() {
+  return `<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<style>
+  body { margin: 0; padding: 18px; font-family: Arial, sans-serif; background: #0b1024; color: #e5e7f5; }
+  h1 { margin: 0 0 8px; font-size: 1.1rem; }
+  p { margin: 0 0 10px; font-size: 0.86rem; color: #b8c0de; }
+  .bar { height: 10px; border-radius: 99px; background: #1b2445; overflow: hidden; margin: 10px 0; }
+  .bar__fill { height: 100%; width: 0; background: #6366f1; transition: width 0.2s ease; }
+  button { padding: 0.65rem 1.2rem; border: 0; border-radius: 99px; background: #6366f1; color: #fff; font-weight: 700; cursor: pointer; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  ul { margin: 10px 0 0; padding: 0 0 0 18px; max-height: 220px; overflow-y: auto; font-size: 0.8rem; }
+  li { margin-bottom: 3px; }
+  .is-error { color: #fca5a5; }
+  .is-ok { color: #86efac; }
+</style>
+</head>
+<body>
+  <h1>Convertir afiches y crear fichas</h1>
+  <p id="summary">Leyendo la carpeta de afiches...</p>
+  <div class="bar"><div class="bar__fill" id="fill"></div></div>
+  <p id="status">Preparando...</p>
+  <button id="start" type="button" disabled>Iniciar</button>
+  <ul id="log"></ul>
+  <script>
+    var items = [];
+    var running = false;
+    var summary = document.getElementById('summary');
+    var statusEl = document.getElementById('status');
+    var fill = document.getElementById('fill');
+    var logEl = document.getElementById('log');
+    var startBtn = document.getElementById('start');
+
+    function addLog(text, className) {
+      var li = document.createElement('li');
+      li.textContent = text;
+      if (className) li.className = className;
+      logEl.appendChild(li);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function callServer(name, args) {
+      return new Promise(function (resolve, reject) {
+        var runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (error) {
+          reject(new Error(error && error.message ? error.message : 'Error desconocido'));
+        });
+        runner[name].apply(runner, args || []);
+      });
+    }
+
+    function blobToBase64(blob) {
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = function () {
+          var result = String(reader.result || '');
+          resolve(result.slice(result.indexOf(',') + 1));
+        };
+        reader.onerror = function () { reject(new Error('No se pudo leer el WebP generado.')); };
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function convertToWebpBase64(base64, mimeType) {
+      return new Promise(function (resolve, reject) {
+        var image = new Image();
+        image.onload = function () {
+          try {
+            var canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, image.naturalWidth || image.width);
+            canvas.height = Math.max(1, image.naturalHeight || image.height);
+            var context = canvas.getContext('2d');
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob(function (blob) {
+              if (!blob || blob.type !== 'image/webp') {
+                reject(new Error('El navegador no pudo generar WebP.'));
+                return;
+              }
+              blobToBase64(blob).then(resolve).catch(reject);
+            }, 'image/webp', 0.9);
+          } catch (error) {
+            reject(error);
+          }
+        };
+        image.onerror = function () { reject(new Error('No se pudo abrir la imagen original.')); };
+        image.src = 'data:' + (mimeType || 'image/png') + ';base64,' + base64;
+      });
+    }
+
+    async function processItem(item) {
+      var payload = {
+        fileId: item.id,
+        folderName: item.folderName,
+        date: item.date
+      };
+      if (item.needsConversion && item.mimeType !== 'image/webp') {
+        var source = await callServer('afichesLeerBase64', [item.id]);
+        payload.imageBase64 = await convertToWebpBase64(source.base64, source.mimeType || item.mimeType);
+      }
+      return callServer('afichesProcesar', [payload]);
+    }
+
+    async function start() {
+      if (running) return;
+      running = true;
+      startBtn.disabled = true;
+      logEl.innerHTML = '';
+      var total = items.length;
+      var done = 0;
+      var created = 0;
+      var updated = 0;
+      var errors = 0;
+      statusEl.textContent = 'Procesando 1 de ' + total + '...';
+      for (var index = 0; index < items.length; index += 1) {
+        var item = items[index];
+        statusEl.textContent = 'Procesando ' + (index + 1) + ' de ' + total + ': ' + item.name;
+        try {
+          var result = await processItem(item);
+          if (result.created) created += 1;
+          if (result.updated) updated += 1;
+          addLog((result.created ? 'Ficha creada: ' : 'Ficha actualizada: ') + result.fileName, 'is-ok');
+        } catch (error) {
+          errors += 1;
+          addLog('Error con ' + item.name + ': ' + (error.message || error), 'is-error');
+        }
+        done += 1;
+        fill.style.width = (total ? Math.round(done * 100 / total) : 100) + '%';
+      }
+      running = false;
+      startBtn.disabled = false;
+      startBtn.textContent = 'Volver a revisar';
+      statusEl.textContent = 'Terminado: ' + done + ' afiches procesados, ' + created + ' fichas creadas, ' + updated + ' actualizadas, ' + errors + ' errores.';
+    }
+
+    startBtn.addEventListener('click', function () {
+      if (startBtn.textContent === 'Volver a revisar') {
+        startBtn.disabled = true;
+        startBtn.textContent = 'Iniciar';
+        logEl.innerHTML = '';
+        callServer('afichesListar', []).then(onList).catch(onListError);
+        return;
+      }
+      start();
+    });
+
+    function onList(list) {
+      items = list || [];
+      var pending = items.filter(function (item) { return item.needsConversion; }).length;
+      summary.textContent = items.length + ' afiches encontrados en la carpeta (afiches y subcarpetas). ' + pending + ' requieren conversión a WebP.';
+      statusEl.textContent = items.length ? 'Listo para procesar.' : 'No se encontraron imágenes en la carpeta de afiches.';
+      startBtn.disabled = !items.length;
+    }
+
+    function onListError(error) {
+      summary.textContent = 'No se pudo leer la carpeta de afiches.';
+      statusEl.textContent = error && error.message ? error.message : 'Error desconocido';
+    }
+
+    callServer('afichesListar', []).then(onList).catch(onListError);
+  </script>
+</body>
+</html>`;
 }

@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const { CONFIG, fetchSheet, escapeHTML, advanceImageVariant, renderState, renderSkeletons, observeReveals, updateContent } = window.Cumulo;
+  const { CONFIG, fetchSheet, escapeHTML, renderState, renderSkeletons, observeReveals, updateContent } = window.Cumulo;
 
   const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
   const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.7 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2"/><path d="M6.6 6.6A17.5 17.5 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M2 2l20 20"/></svg>';
@@ -9,6 +9,36 @@
 
   const isProductVisible = (product) => !product || product.visible !== false;
   const isEditingMode = () => Boolean(window.CumuloAdmin && window.CumuloAdmin.enabled);
+  const isProductImageUrl = (value) => !value || /^https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com)\/\S+$/i.test(value);
+
+  const getProductPhotoUrl = (item) => {
+    if (typeof item === "string") return item.trim();
+    if (item && typeof item.url === "string") return item.url.trim();
+    return "";
+  };
+
+  const hasValidProductPhotos = (value) => {
+    if (value === undefined || value === null || value === "") return true;
+    if (typeof value === "string") {
+      return value.split(/[;\n]+/).every((url) => {
+        const trimmed = url.trim();
+        return !trimmed || isProductImageUrl(trimmed);
+      });
+    }
+    return Array.isArray(value) && value.every((item) => {
+      const url = getProductPhotoUrl(item);
+      return Boolean(url) && isProductImageUrl(url);
+    });
+  };
+
+  const normalizeProductPhotos = (product) => {
+    const rawPhotos = Array.isArray(product.fotos)
+      ? product.fotos
+      : String(product.fotos || "").split(/[;\n]+/).map((value) => value.trim()).filter(Boolean);
+    const photos = [product.imagen || ""].concat(rawPhotos.map(getProductPhotoUrl))
+      .filter((url) => url && isProductImageUrl(url));
+    return [...new Set(photos)];
+  };
 
   const isAstrochazaData = (data) => Boolean(
     data && Array.isArray(data.Astrochaza) && data.Astrochaza.length > 0 &&
@@ -18,7 +48,9 @@
       product.nombre &&
       product.descripcion &&
       typeof product.precio === "number" &&
-      (!product.imagen || /^https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com)\/\S+$/i.test(product.imagen))
+      isProductImageUrl(product.imagen) &&
+      (product.caracteristicas === undefined || product.caracteristicas === null || typeof product.caracteristicas === "string") &&
+      hasValidProductPhotos(product.fotos)
     ))
   );
 
@@ -42,6 +74,8 @@
     card.className = `product-card${isVisible ? "" : " product-card--hidden"}`;
     card.dataset.productId = String(product.id);
     card.dataset.reveal = "";
+    card.tabIndex = 0;
+    card.setAttribute("aria-label", `Ver detalles de ${product.nombre}`);
     card.style.transitionDelay = `${Math.min(index, 5) * 60}ms`;
     const price = formatPrice(product.precio, "COP");
     const image = product.imagen || "";
@@ -230,6 +264,152 @@
       cart.set(id, (cart.get(id) || 0) + 1);
       renderCart();
     };
+
+    const productDialog = document.createElement("dialog");
+    productDialog.className = "profile-dialog profile-dialog--product";
+    productDialog.setAttribute("aria-labelledby", "productDialogTitle");
+    productDialog.innerHTML = `
+      <div class="profile-dialog__panel product-dialog__panel">
+        <header class="profile-dialog__header">
+          <div>
+            <p class="profile-dialog__eyebrow">Catálogo de productos</p>
+            <h2 class="profile-dialog__title" id="productDialogTitle" data-product-dialog-title></h2>
+          </div>
+          <button class="profile-dialog__close" type="button" aria-label="Cerrar" data-product-dialog-close>×</button>
+        </header>
+        <div class="product-dialog__layout">
+          <div class="product-dialog__gallery" data-product-dialog-gallery></div>
+          <div class="product-dialog__info">
+            <p class="product-dialog__price" data-product-dialog-price></p>
+            <p class="product-dialog__description" data-product-dialog-description></p>
+            <div class="product-dialog__characteristics" data-product-dialog-characteristics hidden>
+              <p class="product-dialog__characteristics-title">Características:</p>
+              <p class="product-dialog__characteristics-text" data-product-dialog-characteristics-text></p>
+            </div>
+            <div class="product-dialog__actions" data-product-dialog-actions></div>
+            <p class="product-dialog__status" data-product-dialog-status role="status" aria-live="polite" hidden></p>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(productDialog);
+    const productDialogTitle = productDialog.querySelector("[data-product-dialog-title]");
+    const productDialogPrice = productDialog.querySelector("[data-product-dialog-price]");
+    const productDialogDescription = productDialog.querySelector("[data-product-dialog-description]");
+    const productDialogCharacteristics = productDialog.querySelector("[data-product-dialog-characteristics]");
+    const productDialogCharacteristicsText = productDialog.querySelector("[data-product-dialog-characteristics-text]");
+    const productDialogActions = productDialog.querySelector("[data-product-dialog-actions]");
+    const productDialogStatus = productDialog.querySelector("[data-product-dialog-status]");
+    const productDialogGallery = productDialog.querySelector("[data-product-dialog-gallery]");
+
+    const renderProductGallery = (product, photos) => {
+      productDialogGallery.replaceChildren();
+      if (!photos.length) {
+        productDialogGallery.innerHTML = '<p class="product-dialog__empty">Este producto aún no tiene imágenes.</p>';
+        return;
+      }
+      const title = product.nombre || "Producto";
+      if (photos.length === 1) {
+        productDialogGallery.innerHTML = `
+          <figure class="product-dialog__single">
+            <img src="${escapeHTML(photos[0])}" alt="${escapeHTML(title)}" onerror="this.remove();">
+          </figure>
+        `;
+        return;
+      }
+      const slides = photos.map((url, index) => `
+        <figure class="event-carousel__slide" role="group" aria-roledescription="diapositiva" aria-label="${index + 1} de ${photos.length}">
+          <img src="${escapeHTML(url)}" alt="${escapeHTML(title)} - imagen ${index + 1}" loading="${index === 0 ? "eager" : "lazy"}" onerror="this.remove();">
+        </figure>
+      `).join("");
+      const dots = photos.map((url, index) => `
+        <button class="event-carousel__dot${index === 0 ? " is-active" : ""}" type="button" data-product-dot="${index}" aria-label="Ir a la imagen ${index + 1}" aria-pressed="${index === 0}"></button>
+      `).join("");
+      productDialogGallery.innerHTML = `
+        <div class="event-carousel product-dialog__carousel" aria-roledescription="carrusel" aria-label="Imágenes de ${escapeHTML(title)}">
+          <div class="event-carousel__viewport">
+            <div class="event-carousel__track" data-product-track>${slides}</div>
+          </div>
+          <div class="event-carousel__controls">
+            <button class="event-carousel__btn" type="button" data-product-prev aria-label="Imagen anterior">‹</button>
+            <span class="event-carousel__counter" data-product-counter aria-live="polite">1 / ${photos.length}</span>
+            <button class="event-carousel__btn" type="button" data-product-next aria-label="Imagen siguiente">›</button>
+          </div>
+          <div class="event-carousel__dots" role="group" aria-label="Seleccionar imagen">${dots}</div>
+        </div>
+      `;
+      const carousel = productDialogGallery.querySelector(".product-dialog__carousel");
+      const track = productDialogGallery.querySelector("[data-product-track]");
+      const counter = productDialogGallery.querySelector("[data-product-counter]");
+      const prevButton = productDialogGallery.querySelector("[data-product-prev]");
+      const nextButton = productDialogGallery.querySelector("[data-product-next]");
+      const dotButtons = Array.from(productDialogGallery.querySelectorAll("[data-product-dot]"));
+      let current = 0;
+      const goTo = (index) => {
+        current = (index + photos.length) % photos.length;
+        if (track) track.style.transform = `translateX(-${current * 100}%)`;
+        if (counter) counter.textContent = `${current + 1} / ${photos.length}`;
+        dotButtons.forEach((dot, dotIndex) => {
+          const active = dotIndex === current;
+          dot.classList.toggle("is-active", active);
+          dot.setAttribute("aria-pressed", String(active));
+        });
+      };
+      if (prevButton) prevButton.addEventListener("click", () => goTo(current - 1));
+      if (nextButton) nextButton.addEventListener("click", () => goTo(current + 1));
+      dotButtons.forEach((dot, index) => dot.addEventListener("click", () => goTo(index)));
+      if (carousel) {
+        carousel.addEventListener("keydown", (keyEvent) => {
+          if (keyEvent.key === "ArrowLeft") {
+            keyEvent.preventDefault();
+            goTo(current - 1);
+          } else if (keyEvent.key === "ArrowRight") {
+            keyEvent.preventDefault();
+            goTo(current + 1);
+          }
+        });
+      }
+    };
+
+    const openProductDialog = (product) => {
+      if (!product) return;
+      productDialogTitle.textContent = product.nombre || "Producto";
+      productDialogPrice.textContent = formatPrice(product.precio, "COP");
+      productDialogDescription.textContent = product.descripcion || "";
+      const characteristics = String(product.caracteristicas || "").trim();
+      productDialogCharacteristics.hidden = !characteristics;
+      productDialogCharacteristicsText.textContent = characteristics;
+      productDialogActions.innerHTML = isProductVisible(product)
+        ? `<button class="btn btn--primary btn--block" type="button" data-product-dialog-add="${escapeHTML(product.id)}">Agregar al carrito</button>`
+        : '<p class="product-dialog__hidden-note">Este producto está oculto para los visitantes.</p>';
+      productDialogStatus.hidden = true;
+      productDialogStatus.textContent = "";
+      renderProductGallery(product, normalizeProductPhotos(product));
+      if (!productDialog.open) productDialog.showModal();
+    };
+
+    productDialog.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      if (event.target === productDialog || target.closest("[data-product-dialog-close]")) {
+        productDialog.close();
+        return;
+      }
+      const addButton = target.closest("[data-product-dialog-add]");
+      if (addButton) {
+        addToCart(addButton.dataset.productDialogAdd);
+        productDialogStatus.textContent = "Producto agregado al carrito.";
+        productDialogStatus.hidden = false;
+        productDialogStatus.dataset.type = "success";
+      }
+    });
+
+    productDialog.addEventListener("close", () => {
+      productDialogGallery.replaceChildren();
+      productDialogActions.replaceChildren();
+      productDialogStatus.hidden = true;
+    });
+
     const toggleProductVisibility = async (id) => {
       const product = getProduct(id);
       const key = String(id);
@@ -304,7 +484,14 @@
       }
       const card = event.target.closest(".product-card");
       if (!card || !grid.contains(card)) return;
-      advanceImageVariant(card.querySelector("img"));
+      openProductDialog(getProduct(card.dataset.productId));
+    });
+    grid.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const card = event.target.closest(".product-card");
+      if (!card || event.target !== card || !grid.contains(card)) return;
+      event.preventDefault();
+      openProductDialog(getProduct(card.dataset.productId));
     });
     if (sortSelect) sortSelect.addEventListener("change", renderProducts);
 
@@ -345,6 +532,7 @@
         const data = await fetchSheet("astrochaza", isAstrochazaData);
         products = data.Astrochaza.map((product) => ({
           ...product,
+          caracteristicas: String(product.caracteristicas || "").trim(),
           visible: product.visible !== false
         }));
         renderProducts();

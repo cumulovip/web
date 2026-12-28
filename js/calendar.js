@@ -14,6 +14,7 @@
   } = window.Cumulo;
   const grid = document.getElementById("upcomingEventsGrid");
   const createEventButton = document.getElementById("createCalendarEventButton");
+  const DEFAULT_EVENT_POSTER = "assets/img/afiche-default.svg";
 
   if (!grid) return;
 
@@ -186,7 +187,7 @@
 
   createEventDialog.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
-    if ((target && target.closest("[data-calendar-event-close]")) || event.target === createEventDialog) {
+    if (target && target.closest("[data-calendar-event-close]")) {
       createEventDialog.close();
     }
   });
@@ -511,6 +512,9 @@
     registrationEmailInput.readOnly = Boolean(email);
     registrationEmailInput.required = !email;
     if (email) registrationEmailInput.value = email;
+    const phoneInput = registrationForm.querySelector('[name="telefono"]');
+    const profilePhone = String(profile && (profile.phone || profile.telefono) || "").trim();
+    if (phoneInput && profilePhone) phoneInput.value = profilePhone;
     populateEventFields(registrationForm);
     if (registrationSubmitted) {
       setFormStatus(registrationStatus, "Tu inscripción ya quedó registrada.", "success");
@@ -840,17 +844,24 @@
     image.alt = `Afiche de ${event.title}`;
     image.loading = "lazy";
     image.width = 1200;
-    image.height = 800;
+    image.height = 1800;
     image.addEventListener("error", () => {
-      image.remove();
-      media.classList.add("event-card__media--placeholder");
-    }, { once: true });
+      const fallbackApplied = image.dataset.fallback === "true";
+      if (!event.posterUrl || fallbackApplied) {
+        image.remove();
+        media.classList.add("event-card__media--placeholder");
+        return;
+      }
+      image.dataset.fallback = "true";
+      image.src = DEFAULT_EVENT_POSTER;
+    });
     if (event.posterUrl) {
       image.src = event.posterUrl;
-      media.appendChild(image);
     } else {
-      media.classList.add("event-card__media--placeholder");
+      image.dataset.fallback = "true";
+      image.src = DEFAULT_EVENT_POSTER;
     }
+    media.appendChild(image);
     summary.className = "event-flip-card__summary";
     date.className = "event-card__date event-flip-card__date";
     date.textContent = formatEventSchedule(event);
