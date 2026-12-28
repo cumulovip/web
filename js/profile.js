@@ -42,7 +42,11 @@
   editNameButton.className = "profile-menu__edit-name";
   editNameButton.type = "button";
   editNameButton.textContent = "Editar nombre";
-  greeting.append(greetingText, editNameButton);
+  const editPhoneButton = document.createElement("button");
+  editPhoneButton.className = "profile-menu__edit-name";
+  editPhoneButton.type = "button";
+  editPhoneButton.textContent = "Editar teléfono";
+  greeting.append(greetingText, editNameButton, editPhoneButton);
   dropdown.prepend(greeting);
   dropdown.append(adminModeButton, logoutButton);
 
@@ -163,6 +167,7 @@
     );
     menuToggle.title = currentProfile ? "Abrir el menú" : "Iniciar sesión";
     greetingText.textContent = currentProfile ? `Hola ${currentProfile.username}` : "";
+    editPhoneButton.textContent = currentProfile && currentProfile.phone ? "Editar teléfono" : "Agregar teléfono";
     greeting.hidden = !currentProfile;
     logoutButton.hidden = !currentProfile;
   };
@@ -475,6 +480,26 @@
     input.select();
   };
 
+  const renderEditPhoneForm = () => {
+    if (!currentProfile) return;
+    const hasPhone = Boolean(currentProfile.phone);
+    dialogTitle.textContent = hasPhone ? "Editar teléfono" : "Agregar teléfono";
+    dialogBody.innerHTML = `
+      <p class="profile-dialog__intro">${hasPhone ? "Cambia" : "Agrega"} el número de teléfono de ${escapeHTML(currentProfile.email)}.</p>
+      <form class="profile-form" data-profile-form="edit-phone">
+        <label class="profile-form__field">Teléfono
+          <input name="telefono" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" value="${escapeHTML(currentProfile.phone || "")}" required>
+        </label>
+        <p class="profile-dialog__status" id="profileActionStatus" data-type="error" role="status" hidden></p>
+        <button class="btn btn--primary btn--block" type="submit">Guardar teléfono</button>
+        <button class="profile-form__back" type="button" data-profile-action="close">Cancelar</button>
+      </form>
+    `;
+    const input = dialogBody.querySelector('[name="telefono"]');
+    input.focus();
+    if (hasPhone) input.select();
+  };
+
   const saveSession = (profile) => {
     currentProfile = profile;
     updateHeaderTrigger();
@@ -515,14 +540,14 @@
   const passportUrl = String(CONFIG.profile && CONFIG.profile.passportUrl || "").trim();
   if (passportUrl) {
     try {
-      const url = new URL(passportUrl);
-      if (url.protocol !== "https:") throw new Error("La URL debe usar HTTPS.");
+      const url = new URL(passportUrl, window.location.href);
+      if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("La URL debe usar HTTP o HTTPS.");
       passportLink.href = url.toString();
       passportLink.removeAttribute("aria-disabled");
       passportLink.removeAttribute("tabindex");
       passportLink.removeAttribute("title");
     } catch (error) {
-      passportLink.title = "Configura una URL HTTPS válida en CONFIG.profile.passportUrl";
+      passportLink.title = "Configura una URL válida en CONFIG.profile.passportUrl";
       console.error("La URL del pasaporte virtual no es válida.", error);
     }
   }
@@ -682,6 +707,12 @@
     renderEditNameForm();
     if (!dialog.open) dialog.showModal();
   });
+  editPhoneButton.addEventListener("click", () => {
+    if (!currentProfile) return;
+    setDropdownOpen(false);
+    renderEditPhoneForm();
+    if (!dialog.open) dialog.showModal();
+  });
   logoutButton.addEventListener("click", logout);
   menuToggle.addEventListener("click", () => {
     if (!currentProfile) {
@@ -740,6 +771,20 @@
           username,
           email: currentProfile.email,
           phone: currentProfile.phone || ""
+        });
+        const profile = normalizeProfile(response.profile);
+        if (!profile) throw new Error("Apps Script no devolvió un perfil válido después de actualizarlo.");
+        const storageMessage = saveSession(profile);
+        if (storageMessage) setStatus(storageMessage, "error");
+        else dialog.close();
+      } else if (form.dataset.profileForm === "edit-phone") {
+        if (!currentProfile) throw new Error("No hay una sesión activa para editar el teléfono.");
+        const phone = String(formData.get("telefono") || "").trim();
+        if (!phone) throw new Error("Ingresa un teléfono válido.");
+        const response = await requestProfile("POST", {
+          username: currentProfile.username,
+          email: currentProfile.email,
+          phone
         });
         const profile = normalizeProfile(response.profile);
         if (!profile) throw new Error("Apps Script no devolvió un perfil válido después de actualizarlo.");

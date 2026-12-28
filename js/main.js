@@ -55,7 +55,7 @@
     },
     profile: {
       appsScriptUrl: "https://script.google.com/macros/s/AKfycbzXLTWIy8mi1amvpGCp4l2IYY_iLodRqGlU6jalXvATqwlcbTV8iJUDs4ZpL1cc1yAq7A/exec",
-      passportUrl: ""
+      passportUrl: "pasaporte.html"
     },
     cv: {
       canvaUrl: "https://canva.link/39stqt8iw43altp"
@@ -197,6 +197,24 @@
       throw new Error(`La pestaña ${sheet} no tiene la estructura esperada.`);
     }
     return payload.data;
+  };
+
+  const fetchPassport = async (email, year) => {
+    let payload;
+    try {
+      payload = await requestJSONP(getAppsScriptEndpoint(), {
+        action: "passport",
+        email,
+        year,
+        _: Date.now()
+      });
+    } catch (error) {
+      throw new Error(error && error.message ? error.message : "No se pudo cargar el pasaporte.");
+    }
+    if (!payload || payload.ok !== true || !payload.pasaporte) {
+      throw new Error(payload && payload.error ? payload.error : "Apps Script no devolvió los datos del pasaporte.");
+    }
+    return payload.pasaporte;
   };
 
   const requestAdminCode = async (email) => postAppsScript({
@@ -1041,6 +1059,7 @@
     fetchEvents,
     fetchUpcomingEvents,
     fetchSheet,
+    fetchPassport,
     requestAdminCode,
     verifyAdminCode,
     updateContent,

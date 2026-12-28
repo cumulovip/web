@@ -8,6 +8,9 @@ const INSCRIPTION_SHEET_NAME = "inscripciones";
 const INSCRIPTION_HEADERS = ["nombre", "correo", "telefono", "actividad", "fecha", "terminos"];
 const ATTENDANCE_SHEET_NAME = "asistencias";
 const ATTENDANCE_HEADERS = ["correo", "fecha", "actividad", "palabraClave"];
+const PASSPORT_YEAR = 2027;
+const PASSPORT_SEMILLERO_CATEGORY = "Actividades del semillero";
+const PASSPORT_EXTERNAL_CATEGORY = "Eventos externos";
 const GOOGLE_CALENDAR_ID = "f4e0d91fbde37ba431e1047bd5c11622d14f30bf63445a940e85b68e19a44e4c@group.calendar.google.com";
 const DRIVE_IMAGE_FOLDERS = {
   calendario: "1ax6xarVC9Idry1KmhEOBxK1sDcgXnars",
@@ -280,6 +283,8 @@ function onOpen() {
     .addItem("Configurar actualización desde la hoja", "configurarActualizacionYouTube")
     .addItem("Configurar sincronización de eventos", "configurarSincronizacionCalendarioHoja")
     .addItem("Sincronizar eventos de Calendar a la hoja", "sincronizarEventosCalendario")
+    .addItem("Configurar copia automática de eventos finalizados", "configurarTrasladoEventosFinalizados")
+    .addItem("Copiar eventos finalizados a la hoja de vida ahora", "archivarEventosFinalizados")
     .addSeparator()
     .addItem("Convertir afiches y crear fichas de eventos", "convertirAfichesYCrearFichas")
     .addSeparator()
@@ -296,7 +301,8 @@ function configurarSincronizacionCalendarioHoja() {
     if (trigger.getHandlerFunction() === "sincronizarCalendarioAlEditar") ScriptApp.deleteTrigger(trigger);
   });
   ScriptApp.newTrigger("sincronizarCalendarioAlEditar").forSpreadsheet(spreadsheet).onEdit().create();
-  spreadsheet.toast("Los cambios de la hoja calendario se sincronizarán con Google Calendar.", "Cúmulo", 8);
+  configureEventArchiveTrigger_(true);
+  spreadsheet.toast("Los cambios de la hoja calendario se sincronizarán con Google Calendar y los eventos finalizados se copiarán automáticamente a la hoja de vida.", "Cúmulo", 8);
 }
 
 function sincronizarCalendarioAlEditar(event) {
@@ -479,6 +485,11 @@ function doGet(e) {
     if (action === "content") {
       const sheetName = normalizeKey_(e.parameter.sheet);
       return jsonOutput_({ ok: true, data: getContentSheetData_(sheetName) }, callback);
+    }
+    if (action === "passport" || action === "pasaporte") {
+      const email = normalizeEmail_(e.parameter.email);
+      const year = normalizePassportYear_(e.parameter.year);
+      return jsonOutput_({ ok: true, pasaporte: getPassportData_(email, year) }, callback);
     }
     if (action === "admincodestatus") {
       const email = normalizeEmail_(e.parameter.email);
@@ -2909,11 +2920,357 @@ function calendarInscriptionKey_(activity, dateValue) {
   return dateKey ? `${dateKey}\n${activityKey}` : "";
 }
 
+function normalizePassportYear_(value) {
+  const raw = String(value == null ? "" : value).trim();
+  if (!raw) return PASSPORT_YEAR;
+  const year = Number(raw);
+  return Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : PASSPORT_YEAR;
+}
+
+function passportEventKey_(title, date) {
+  return `${normalizeKey_(title)}|${String(date || "").trim()}`;
+}
+
+function safePassportDate_(rawDate, displayDate, timeZone) {
+  try {
+    return normalizeCalendarSheetDate_(rawDate, displayDate, timeZone);
+  } catch (error) {
+    return "";
+  }
+}
+
+function addPassportEvent_(map, event) {
+  const nombre = String(event && event.nombre || "").trim();
+  const fecha = String(event && event.fecha || "").trim();
+  if (!nombre || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return;
+  const key = passportEventKey_(nombre, fecha);
+  const categorias = parseEventCategories_(event.categorias || []);
+  const imagen = normalizeDriveImageUrl_(event.imagen || "");
+  const existing = map.get(key);
+  if (!existing) {
+    map.set(key, { nombre, fecha, categorias, imagen });
+    return;
+  }
+  if (!existing.categorias.length && categorias.length) existing.categorias = categorias;
+  if (!existing.imagen && imagen) existing.imagen = imagen;
+}
+
+function isSemilleroEventCategories_(categories) {
+  const marker = normalizeKey_(PASSPORT_SEMILLERO_CATEGORY);
+  return (Array.isArray(categories) ? categories : [])
+    .some((category) => normalizeKey_(category) === marker);
+}
+
+function getPassportProfileName_(email) {
+  try {
+    const sheet = getProfileSheet_();
+    const firstDataRow = getFirstDataRow_(sheet);
+    const lastRow = sheet.getLastRow();
+    if (lastRow >= firstDataRow) {
+      const width = Math.min(Math.max(sheet.getLastColumn(), PROFILE_HEADERS.length), PROFILE_HEADERS.length);
+      const rows = sheet.getRange(firstDataRow, 1, lastRow - firstDataRow + 1, width).getDisplayValues();
+      const row = rows.find((values) => normalizeEmail_(values[1]) === email);
+      const name = row ? String(row[0] || "").trim() : "";
+      if (name) return name;
+    }
+  } catch (error) {
+    console.error("No se pudo leer el nombre del perfil para el pasaporte:", error);
+  }
+  try {
+    const sheet = getSpreadsheet_().getSheetByName(INSCRIPTION_SHEET_NAME);
+    if (!sheet || sheet.getLastRow() < 2 || sheet.getLastColumn() < 1) return "";
+    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(normalizeHeader_);
+    const nameColumn = headers.indexOf("nombre");
+    const emailColumn = headers.indexOf("correo");
+    if (nameColumn < 0 || emailColumn < 0) return "";
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getDisplayValues();
+    const row = rows.find((values) => normalizeEmail_(cellText_(values, emailColumn)) === email);
+    return row ? cellText_(row, nameColumn) : "";
+  } catch (error) {
+    console.error("No se pudo leer el nombre de inscripciones para el pasaporte:", error);
+    return "";
+  }
+}
+
+function getPassportAttendedKeys_(email, year) {
+  const keys = new Set();
+  const spreadsheet = getSpreadsheet_();
+  let sheet = spreadsheet.getSheetByName(ATTENDANCE_SHEET_NAME);
+  if (!sheet) {
+    const key = normalizeHeader_(ATTENDANCE_SHEET_NAME);
+    sheet = spreadsheet.getSheets().find((candidate) => normalizeHeader_(candidate.getName()) === key);
+  }
+  if (!sheet || sheet.getLastRow() < 2 || sheet.getLastColumn() < 1) return keys;
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(normalizeHeader_);
+  const emailColumn = headers.indexOf("correo");
+  const dateColumn = headers.indexOf("fecha");
+  const activityColumn = headers.indexOf("actividad");
+  if (emailColumn < 0 || dateColumn < 0 || activityColumn < 0) return keys;
+  const values = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues();
+  const displayValues = sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getDisplayValues();
+  const timeZone = Session.getScriptTimeZone();
+  const targetYear = String(year);
+  values.forEach((row, index) => {
+    const displayRow = displayValues[index];
+    if (normalizeEmail_(cellText_(displayRow, emailColumn)) !== email) return;
+    const date = safePassportDate_(row[dateColumn], cellText_(displayRow, dateColumn), timeZone);
+    if (!date || date.slice(0, 4) !== targetYear) return;
+    const activity = normalizeKey_(cellText_(displayRow, activityColumn));
+    if (activity) keys.add(passportEventKey_(activity, date));
+  });
+  return keys;
+}
+
+function getPassportData_(email, year) {
+  if (!isValidEmail_(email)) throw new Error("Ingresa un correo válido.");
+  const yearNumber = normalizePassportYear_(year);
+  const targetYear = String(yearNumber);
+  const timeZone = Session.getScriptTimeZone();
+  const map = new Map();
+
+  try {
+    const layout = getEventLayout_(getEventSheet_());
+    getEventsFromLayout_(layout).forEach((event) => {
+      const date = safePassportDate_(event.fechaTexto, event.fechaTexto, timeZone);
+      if (!date || date.slice(0, 4) !== targetYear) return;
+      addPassportEvent_(map, {
+        nombre: event.nombre,
+        fecha: date,
+        categorias: event.categorias,
+        imagen: event.imagen
+      });
+    });
+  } catch (error) {
+    console.error("No se pudieron leer los eventos archivados para el pasaporte:", error);
+  }
+
+  try {
+    const spreadsheet = getSpreadsheet_();
+    const sheet = spreadsheet.getSheetByName(UPCOMING_EVENT_SHEET_NAME) ||
+      spreadsheet.getSheetByName("eventosProximos");
+    if (sheet && sheet.getLastRow() >= 2 && sheet.getLastColumn() >= 1) {
+      const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(normalizeHeader_);
+      const titleColumn = headers.indexOf("titulo");
+      const dateColumn = headers.indexOf("fecha");
+      if (titleColumn >= 0 && dateColumn >= 0) {
+        const categoryColumn = headers.indexOf("categorias");
+        const imageColumn = headers.indexOf("imagen");
+        const rowCount = sheet.getLastRow() - 1;
+        const values = sheet.getRange(2, 1, rowCount, headers.length).getValues();
+        const displayValues = sheet.getRange(2, 1, rowCount, headers.length).getDisplayValues();
+        values.forEach((row, index) => {
+          const displayRow = displayValues[index];
+          const title = cellText_(displayRow, titleColumn);
+          if (!title) return;
+          const date = safePassportDate_(row[dateColumn], cellText_(displayRow, dateColumn), timeZone);
+          if (!date || date.slice(0, 4) !== targetYear) return;
+          addPassportEvent_(map, {
+            nombre: title,
+            fecha: date,
+            categorias: categoryColumn >= 0 ? parseEventCategories_(cellText_(displayRow, categoryColumn)) : [],
+            imagen: imageColumn >= 0 ? normalizeDriveImageUrl_(cellText_(displayRow, imageColumn)) : ""
+          });
+        });
+      }
+    }
+  } catch (error) {
+    console.error("No se pudo leer la hoja calendario para el pasaporte:", error);
+  }
+
+  try {
+    const calendar = CalendarApp.getCalendarById(GOOGLE_CALENDAR_ID);
+    if (calendar) {
+      const startAt = Utilities.parseDate(`${targetYear}-01-01`, timeZone, "yyyy-MM-dd");
+      const endAt = Utilities.parseDate(`${yearNumber + 1}-01-01`, timeZone, "yyyy-MM-dd");
+      const posterMap = getUpcomingEventPosterMap_();
+      calendar.getEvents(startAt, endAt).forEach((event) => {
+        const title = String(event.getTitle() || "").trim();
+        if (!title) return;
+        const start = event.getStartTime();
+        if (!(start instanceof Date) || Number.isNaN(start.getTime())) return;
+        const date = Utilities.formatDate(start, timeZone, "yyyy-MM-dd");
+        if (date.slice(0, 4) !== targetYear) return;
+        const metadata = parseCalendarEventDescription_(event.getDescription());
+        addPassportEvent_(map, {
+          nombre: title,
+          fecha: date,
+          categorias: metadata.categories,
+          imagen: normalizeDriveImageUrl_(posterMap[event.getId()] || metadata.posterUrl)
+        });
+      });
+    }
+  } catch (error) {
+    console.error("No se pudieron leer los eventos del calendario para el pasaporte:", error);
+  }
+
+  const attendedKeys = getPassportAttendedKeys_(email, yearNumber);
+  const events = Array.from(map.values())
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.nombre.localeCompare(b.nombre, "es"))
+    .map((event) => {
+      const isSemillero = isSemilleroEventCategories_(event.categorias);
+      return {
+        nombre: event.nombre,
+        fecha: event.fecha,
+        imagen: event.imagen,
+        categoria: isSemillero ? "semillero" : "externos",
+        categoriaNombre: isSemillero ? PASSPORT_SEMILLERO_CATEGORY : PASSPORT_EXTERNAL_CATEGORY,
+        asistio: attendedKeys.has(passportEventKey_(event.nombre, event.fecha))
+      };
+    });
+
+  const summarize = (id, label) => {
+    const categoryEvents = events.filter((event) => event.categoria === id);
+    return {
+      id,
+      nombre: label,
+      sellos: categoryEvents.filter((event) => event.asistio).length,
+      total: categoryEvents.length
+    };
+  };
+
+  return {
+    anio: yearNumber,
+    nombre: getPassportProfileName_(email) || email,
+    correo: email,
+    categorias: [
+      summarize("semillero", PASSPORT_SEMILLERO_CATEGORY),
+      summarize("externos", PASSPORT_EXTERNAL_CATEGORY)
+    ],
+    eventos: events
+  };
+}
+
 function sincronizarEventosCalendario() {
   const events = getUpcomingCalendarEventsInternal_(true);
   const result = { ok: true, actualizados: events.length };
   Logger.log(`Eventos de Calendar sincronizados: ${events.length}`);
   getSpreadsheet_().toast(`${events.length} evento(s) sincronizado(s) desde Google Calendar.`, "Cúmulo", 6);
+  return result;
+}
+
+const EVENT_ARCHIVE_START_KEY = "cumulo_eventos_archivo_desde";
+
+function configureEventArchiveTrigger_(resetStartDate) {
+  ScriptApp.getProjectTriggers().forEach((trigger) => {
+    if (trigger.getHandlerFunction() === "archivarEventosFinalizados") ScriptApp.deleteTrigger(trigger);
+  });
+  ScriptApp.newTrigger("archivarEventosFinalizados").timeBased().everyDays(1).atHour(1).create();
+  const properties = PropertiesService.getScriptProperties();
+  const currentValue = String(properties.getProperty(EVENT_ARCHIVE_START_KEY) || "").trim();
+  if (resetStartDate || !/^\d{4}-\d{2}-\d{2}$/.test(currentValue)) {
+    properties.setProperty(
+      EVENT_ARCHIVE_START_KEY,
+      Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd")
+    );
+  }
+}
+
+function configurarTrasladoEventosFinalizados() {
+  const spreadsheet = getSpreadsheet_();
+  getEventLayout_(getEventSheet_());
+  authorizeCalendarAccess();
+  configureEventArchiveTrigger_(true);
+  spreadsheet.toast("Los eventos finalizados se copiarán automáticamente a la hoja de vida.", "Cúmulo", 8);
+  return { ok: true };
+}
+
+function archivarEventosFinalizados() {
+  const timeZone = Session.getScriptTimeZone();
+  const today = Utilities.formatDate(new Date(), timeZone, "yyyy-MM-dd");
+  const properties = PropertiesService.getScriptProperties();
+  let from = String(properties.getProperty(EVENT_ARCHIVE_START_KEY) || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || from > today) {
+    const todayStart = Utilities.parseDate(today, timeZone, "yyyy-MM-dd");
+    from = Utilities.formatDate(new Date(todayStart.getTime() - 24 * 60 * 60 * 1000), timeZone, "yyyy-MM-dd");
+  }
+
+  const calendar = CalendarApp.getCalendarById(GOOGLE_CALENDAR_ID);
+  if (!calendar) throw new Error("No se pudo acceder al calendario público de Cúmulo Bogotá.");
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  const result = { ok: true, creados: 0, existentes: 0, errores: [] };
+  try {
+    const layout = getEventLayout_(getEventSheet_());
+    const knownTitleDate = new Set();
+    const knownImageDate = new Set();
+    const lastRow = layout.sheet.getLastRow();
+    if (lastRow >= layout.firstDataRow) {
+      const rows = layout.sheet
+        .getRange(layout.firstDataRow, 1, lastRow - layout.firstDataRow + 1, layout.lastColumn)
+        .getDisplayValues();
+      rows.forEach((values) => {
+        const nameKey = normalizeKey_(cellText_(values, layout.columns.nombre));
+        const rawDate = cellText_(values, layout.columns.fecha);
+        let dateIso = "";
+        try {
+          dateIso = rawDate ? normalizeCalendarSheetDate_(rawDate, rawDate, timeZone) : "";
+        } catch (error) {
+          dateIso = "";
+        }
+        const dateKey = dateIso || normalizeKey_(rawDate);
+        if (!nameKey || !dateKey) return;
+        knownTitleDate.add(`${nameKey}|${dateKey}`);
+        const imageId = driveImageIdFromUrl_(cellText_(values, layout.columns.imagen));
+        if (imageId) knownImageDate.add(`${imageId}|${dateKey}`);
+      });
+    }
+
+    const posterMap = getUpcomingEventPosterMap_();
+    const startAt = Utilities.parseDate(from, timeZone, "yyyy-MM-dd");
+    const calendarEvents = calendar.getEvents(startAt, new Date());
+    calendarEvents.forEach((event) => {
+      const endTime = event.getEndTime();
+      if (!(endTime instanceof Date) || Number.isNaN(endTime.getTime())) return;
+      const lastMoment = new Date(endTime.getTime() - (event.isAllDayEvent() ? 1 : 0));
+      const endDate = Utilities.formatDate(lastMoment, timeZone, "yyyy-MM-dd");
+      if (!endDate || endDate >= today) return;
+
+      const title = String(event.getTitle() || "").trim();
+      if (!title) return;
+      const eventDate = Utilities.formatDate(event.getStartTime(), timeZone, "yyyy-MM-dd");
+      const titleKey = `${normalizeKey_(title)}|${eventDate}`;
+      const metadata = parseCalendarEventDescription_(event.getDescription());
+      const posterUrl = normalizeDriveImageUrl_(posterMap[event.getId()] || metadata.posterUrl);
+      const imageId = driveImageIdFromUrl_(posterUrl);
+      const imageKey = imageId ? `${imageId}|${eventDate}` : "";
+      if (knownTitleDate.has(titleKey) || (imageKey && knownImageDate.has(imageKey))) {
+        result.existentes += 1;
+        return;
+      }
+
+      try {
+        const categories = metadata.categories.filter((category) => EVENT_CATEGORIES.indexOf(category) >= 0);
+        const row = new Array(layout.lastColumn).fill("");
+        row[layout.columns.nombre] = title;
+        row[layout.columns.fecha] = formatEventDate_(eventDate);
+        row[layout.columns.lugar] = String(event.getLocation() || "").trim();
+        row[layout.columns.descripcion] = metadata.description;
+        row[layout.columns.categoria] = (categories.length ? categories : ["Actividades del semillero"]).join(", ");
+        row[layout.columns.imagen] = posterUrl;
+        const rowNumber = Math.max(layout.sheet.getLastRow() + 1, layout.firstDataRow);
+        const range = layout.sheet.getRange(rowNumber, 1, 1, layout.lastColumn);
+        range.setNumberFormat("@");
+        range.setValues([row]);
+        knownTitleDate.add(titleKey);
+        if (imageKey) knownImageDate.add(imageKey);
+        result.creados += 1;
+      } catch (error) {
+        const message = `${title}: ${error.message || String(error)}`;
+        result.errores.push(message);
+        console.error(`No se pudo copiar el evento finalizado a la hoja de vida: ${message}`, error);
+      }
+    });
+
+    if (!result.errores.length) properties.setProperty(EVENT_ARCHIVE_START_KEY, today);
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+
+  Logger.log(`Eventos finalizados copiados a la hoja de vida: ${result.creados}; ya existentes: ${result.existentes}; errores: ${result.errores.length}.`);
+  if (result.creados > 0) {
+    getSpreadsheet_().toast(`${result.creados} evento(s) finalizado(s) copiado(s) a la hoja de vida.`, "Cúmulo", 6);
+  }
   return result;
 }
 
