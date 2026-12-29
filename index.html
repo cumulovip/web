@@ -216,6 +216,10 @@
           </div>
           <div class="cv-filters__summary">
             <p class="filters__count cv-filters__count" id="cvCount" aria-live="polite"></p>
+            <label class="search-field cv-filters__search" for="cvSearch">
+              <span class="search-field__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span>
+              <input class="search-input" id="cvSearch" type="search" placeholder="Buscar eventos..." aria-label="Buscar eventos de la hoja de vida" autocomplete="off">
+            </label>
             <button class="btn btn--ghost btn--sm" id="cvClearFilters" type="button">Limpiar filtros</button>
             <div class="view-layout-toggle" data-layout-controls data-layout-target="cvEventsGrid" role="group" aria-label="Presentación de la hoja de vida">
               <button class="view-layout-toggle__button is-active" type="button" data-layout-option="list" aria-label="Vista de lista" title="Vista de lista" aria-pressed="true">
@@ -246,7 +250,7 @@
       </div>
     </section>
 
-    <section class="section view" id="charlas" data-view data-title="Catálogo de grabaciones" data-youtube-channel-id="UCJqcsfZ0hc9-4fkVA_ezvQQ" data-youtube-channel-url="https://www.youtube.com/@C%C3%BAmuloBogot%C3%A1" data-youtube-feed-url="https://www.youtube.com/feeds/videos.xml?channel_id=UCJqcsfZ0hc9-4fkVA_ezvQQ" data-youtube-feed-proxy-url="https://api.allorigins.win/raw?url={url}" data-youtube-feed-fallback-url="https://api.rss2json.com/v1/api.json?rss_url={url}" data-youtube-max-videos="0" aria-labelledby="charlas-title" hidden>
+    <section class="section view" id="charlas" data-view data-title="Catálogo de grabaciones" data-youtube-channel-id="UCJqcsfZ0hc9-4fkVA_ezvQQ" data-youtube-channel-url="https://www.youtube.com/@C%C3%BAmuloBogot%C3%A1" data-youtube-max-videos="0" aria-labelledby="charlas-title" hidden>
       <div class="container">
         <div class="section-head" data-reveal>
           <h2 class="section-title" id="charlas-title"><span class="section-title__plain">Catálogo de</span> <span>grabaciones</span></h2>
@@ -256,7 +260,10 @@
           <div class="youtube-player" id="youtubePlayer"></div>
         </div>
         <div class="youtube-gallery-head" data-reveal>
-          <h3>Galería por categorías</h3>
+          <label class="search-field youtube-search" for="youtubeSearch">
+            <span class="search-field__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span>
+            <input class="search-input" id="youtubeSearch" type="search" placeholder="Buscar videos..." aria-label="Buscar videos" autocomplete="off">
+          </label>
           <span class="filters__count" id="youtubeCount" aria-live="polite"></span>
         </div>
         <div class="youtube-category-toolbar">
@@ -284,7 +291,11 @@
           </div>
         </div>
         <div class="astrochaza-toolbar" data-reveal>
-          <label for="astrochazaSort">Ordenar productos</label>
+          <label class="search-field astrochaza-search" for="astrochazaSearch">
+            <span class="search-field__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span>
+            <input class="search-input" id="astrochazaSearch" type="search" placeholder="Buscar productos..." aria-label="Buscar productos" autocomplete="off">
+          </label>
+          <label class="astrochaza-toolbar__sort-label" for="astrochazaSort">Ordenar productos</label>
           <select class="select" id="astrochazaSort">
             <option value="name-asc" selected>Nombre: A-Z</option>
             <option value="name-desc">Nombre: Z-A</option>

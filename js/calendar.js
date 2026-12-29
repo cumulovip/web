@@ -667,7 +667,11 @@
       }
       setFormStatus(registrationStatus, "Tu inscripción quedó registrada. ¡Gracias!", "success");
       registrationSubmit.textContent = "Inscripción enviada";
-      if (result && result.awarded) window.CumuloPoints?.notifyAwarded?.(result.awarded);
+      if (result && result.awarded) {
+        window.CumuloPoints?.notifyAwarded?.(
+          Array.isArray(result.awards) && result.awards.length ? result.awards : result.awarded
+        );
+      }
       window.CumuloPoints?.refresh?.();
     } catch (error) {
       if (sessionId !== signupSessionId || !currentEvent) return;
@@ -717,7 +721,11 @@
       attendancePending = false;
       attendanceSubmitted = true;
       closeSignupDialog();
-      if (result && result.awarded) window.CumuloPoints?.notifyAwarded?.(result.awarded);
+      if (result && result.awarded) {
+        window.CumuloPoints?.notifyAwarded?.(
+          Array.isArray(result.awards) && result.awards.length ? result.awards : result.awarded
+        );
+      }
       window.CumuloPoints?.refresh?.();
     } catch (error) {
       if (sessionId !== signupSessionId || !currentEvent) return;

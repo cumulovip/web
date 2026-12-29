@@ -10,6 +10,12 @@
   const isProductVisible = (product) => !product || product.visible !== false;
   const isEditingMode = () => Boolean(window.CumuloAdmin && window.CumuloAdmin.enabled);
   const isProductImageUrl = (value) => !value || /^https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com)\/\S+$/i.test(value);
+  const normalizeSearchText = (value) => String(value || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+  const getSearchTokens = (value) => normalizeSearchText(value).split(/\s+/).filter(Boolean);
 
   const getProductPhotoUrl = (item) => {
     if (typeof item === "string") return item.trim();
@@ -113,6 +119,7 @@
     if (!grid || !section) return;
 
     const sortSelect = document.getElementById("astrochazaSort");
+    const searchInput = document.getElementById("astrochazaSearch");
     const cartCount = document.getElementById("astrochazaCartCount");
     const cartPanel = document.getElementById("astrochazaCartPanel");
     const cartOverlay = document.getElementById("astrochazaCartOverlay");
@@ -141,7 +148,18 @@
     const getCartTotal = () => getCartItems().reduce((total, item) => total + (item.product.precio * item.quantity), 0);
     const renderProducts = () => {
       const visibleProducts = isEditingMode() ? products : products.filter(isProductVisible);
-      const sortedProducts = [...visibleProducts];
+      const tokens = getSearchTokens(searchInput ? searchInput.value : "");
+      const searchedProducts = tokens.length
+        ? visibleProducts.filter((product) => {
+            const haystack = normalizeSearchText([
+              product.nombre,
+              product.descripcion,
+              product.caracteristicas
+            ].join(" "));
+            return tokens.every((token) => haystack.includes(token));
+          })
+        : visibleProducts;
+      const sortedProducts = [...searchedProducts];
       const compareNames = (a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" });
       const sortValue = sortSelect ? sortSelect.value : "name-asc";
       if (sortValue === "price-asc") {
@@ -152,6 +170,16 @@
         sortedProducts.sort((a, b) => compareNames(b, a));
       } else {
         sortedProducts.sort(compareNames);
+      }
+
+      if (!sortedProducts.length) {
+        renderState(grid, {
+          title: tokens.length ? "Sin productos para tu búsqueda" : "Sin productos disponibles",
+          message: tokens.length
+            ? "Prueba con otro término."
+            : "Pronto agregaremos nuevos productos al catálogo."
+        });
+        return;
       }
 
       const fragment = document.createDocumentFragment();
@@ -496,6 +524,11 @@
       event.preventDefault();
       openProductDialog(getProduct(card.dataset.productId));
     });
+    if (searchInput) {
+      const updateSearch = () => renderProducts();
+      searchInput.addEventListener("input", updateSearch);
+      searchInput.addEventListener("search", updateSearch);
+    }
     if (sortSelect) {
       sortSelect.addEventListener("change", () => {
         renderProducts();

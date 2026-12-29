@@ -8,6 +8,12 @@
   const normalizeCategory = (category) => (
     TARGET_CATEGORIES.includes(category) ? category : "Divulgación"
   );
+  const normalizeSearchText = (value) => String(value || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+  const getSearchTokens = (value) => normalizeSearchText(value).split(/\s+/).filter(Boolean);
 
   const isYouTubeData = (data) => Boolean(
     data && Array.isArray(data.videos) && data.videos.length > 0 &&
@@ -57,95 +63,13 @@
     return String(a.titulo || "").localeCompare(String(b.titulo || ""), "es");
   });
 
-  const getElementText = (parent, tagName) => {
-    const byName = parent.getElementsByTagName(tagName);
-    if (byName && byName.length) return byName[0].textContent.trim();
-    const byNs = parent.getElementsByTagNameNS("*", tagName);
-    if (byNs && byNs.length) return byNs[0].textContent.trim();
-    return "";
-  };
-
-  const parseXMLFeed = (xmlText) => {
-    const doc = new DOMParser().parseFromString(xmlText, "application/xml");
-    if (doc.querySelector("parsererror")) {
-      throw new Error("El feed RSS no contiene XML válido.");
-    }
-    const entries = Array.from(doc.getElementsByTagName("entry"));
-    return entries.map((entry) => {
-      let id = getElementText(entry, "videoId");
-      if (!id) {
-        const rawId = getElementText(entry, "id");
-        const match = rawId.match(/yt:video:([\w-]+)/);
-        if (match) id = match[1];
-      }
-      const title = getElementText(entry, "title");
-      const published = getElementText(entry, "published") || getElementText(entry, "updated");
-      const date = /^\d{4}-\d{2}-\d{2}/.test(published) ? published.slice(0, 10) : "";
-      return {
-        id,
-        titulo: title,
-        fecha: date
-      };
-    }).filter((item) => item.id && item.titulo);
-  };
-
-  const parseJSONFeed = (json) => {
-    const items = Array.isArray(json)
-      ? json
-      : (Array.isArray(json?.items) ? json.items : (Array.isArray(json?.videos) ? json.videos : (Array.isArray(json?.entries) ? json.entries : [])));
-    return items.map((item) => {
-      let id = item.id || item.videoId || item.guid || item.link || "";
-      if (typeof id === "string") {
-        const match = id.match(/(?:yt:video:|v=|\/shorts\/|\/live\/|\/)([\w-]{11})/);
-        if (match) id = match[1];
-      }
-      const title = item.titulo || item.title || "";
-      const rawDate = item.fecha || item.published || item.publishedAt || item.uploadDate || item.pubDate || "";
-      const dateMatch = String(rawDate).match(/^\d{4}-\d{2}-\d{2}/);
-      return {
-        id,
-        titulo: title,
-        fecha: dateMatch ? dateMatch[0] : "",
-        categoria: item.categoria || ""
-      };
-    }).filter((item) => item.id && item.titulo);
-  };
-
-  const fetchFeedItems = async (data) => {
-    const feedUrl = String(data.feedUrl || "").trim();
-    if (!feedUrl) return [];
-    const proxy = String(data.feedProxyUrl || "").trim();
-    const fallback = String(data.feedFallbackUrl || "").trim();
-    const candidates = [feedUrl];
-    if (/^https?:\/\//i.test(feedUrl)) {
-      [proxy, fallback].forEach((template) => {
-        if (!template) return;
-        const candidate = template.includes("{url}") ? template.replace("{url}", encodeURIComponent(feedUrl)) : `${template}${encodeURIComponent(feedUrl)}`;
-        if (!candidates.includes(candidate)) candidates.push(candidate);
-      });
-    }
-    for (const candidate of candidates) {
-      try {
-        const response = await fetch(candidate, { cache: "no-store" });
-        if (!response.ok) continue;
-        const text = await response.text();
-        const trimmed = text.trim();
-        if (!trimmed) continue;
-        const items = trimmed.startsWith("<") ? parseXMLFeed(trimmed) : parseJSONFeed(JSON.parse(trimmed));
-        if (items.length) return items;
-      } catch (error) {
-        console.warn("No se pudo leer el feed de YouTube:", candidate, error.message);
-      }
-    }
-    return [];
-  };
-
   const initYouTube = () => {
     const grid = document.getElementById("youtubeGrid");
     const featured = document.getElementById("youtubeFeatured");
     const player = document.getElementById("youtubePlayer");
     const categoriesContainer = document.getElementById("youtubeCategories");
     const count = document.getElementById("youtubeCount");
+    const searchInput = document.getElementById("youtubeSearch");
     const section = document.getElementById("charlas");
     if (!grid || !featured || !player || !section) return;
 
@@ -154,13 +78,7 @@
     let activeCategory = "Conferencias";
     let selectedId = null;
     const channelUrl = section.dataset.youtubeChannelUrl || CONFIG.links.youtube.url;
-    const feedConfig = {
-      channelId: section.dataset.youtubeChannelId || "",
-      feedUrl: section.dataset.youtubeFeedUrl || "",
-      feedProxyUrl: section.dataset.youtubeFeedProxyUrl || "",
-      feedFallbackUrl: section.dataset.youtubeFeedFallbackUrl || "",
-      maxVideos: Number(section.dataset.youtubeMaxVideos || 0)
-    };
+    const maxVideos = Number(section.dataset.youtubeMaxVideos || 0);
 
     const channelButton = document.querySelector("[data-youtube-channel]");
     if (channelButton) channelButton.href = channelUrl;
@@ -334,16 +252,25 @@
 
     const renderGallery = () => {
       inlinePlayer = null;
-      const filtered = videos.filter((video) => video.categoria === activeCategory);
+      const tokens = getSearchTokens(searchInput ? searchInput.value : "");
+      const filtered = videos.filter((video) => {
+        if (video.categoria !== activeCategory) return false;
+        if (!tokens.length) return true;
+        const haystack = normalizeSearchText([video.titulo, video.descripcion, video.fecha].join(" "));
+        return tokens.every((token) => haystack.includes(token));
+      });
 
       if (count) {
         count.textContent = `${filtered.length} ${filtered.length === 1 ? "video" : "videos"}`;
       }
 
       if (!filtered.length) {
+        const hasSearch = tokens.length > 0;
         renderState(grid, {
-          title: "Sin videos en esta categoría",
-          message: "Selecciona otra categoría para explorar más contenidos."
+          title: hasSearch ? "Sin videos para tu búsqueda" : "Sin videos en esta categoría",
+          message: hasSearch
+            ? "Prueba con otro término o cambia de categoría."
+            : "Selecciona otra categoría para explorar más contenidos."
         });
         return;
       }
@@ -397,37 +324,16 @@
       observeReveals(grid);
     };
 
+    if (searchInput) {
+      const updateSearch = () => renderGallery();
+      searchInput.addEventListener("input", updateSearch);
+      searchInput.addEventListener("search", updateSearch);
+    }
+
     const rebuildCategories = () => {
       categories = [...TARGET_CATEGORIES];
       if (!categories.includes(activeCategory)) {
         activeCategory = "Conferencias";
-      }
-    };
-
-    const applyFeedItems = (feedItems) => {
-      if (!feedItems.length) return;
-      const byId = new Map(videos.map((video) => [video.id, video]));
-      let updated = false;
-      feedItems.forEach((item) => {
-        if (!item.id) return;
-        const existing = byId.get(item.id);
-        if (!existing) return;
-        if (!existing.fecha && item.fecha) {
-          existing.fecha = item.fecha;
-          updated = true;
-        }
-      });
-
-      if (!updated) return;
-      renderGallery();
-    };
-
-    const loadFeed = async () => {
-      try {
-        const feedItems = await fetchFeedItems(feedConfig);
-        applyFeedItems(feedItems);
-      } catch (error) {
-        console.warn("No se pudo actualizar el listado de YouTube con el feed:", error.message);
       }
     };
 
@@ -443,13 +349,11 @@
         })));
         categories = [...TARGET_CATEGORIES];
         activeCategory = "Conferencias";
-        const maxVideos = Number(feedConfig.maxVideos || 0);
         if (maxVideos > 0) videos = videos.slice(0, maxVideos);
         rebuildCategories();
         renderCategories();
         renderGallery();
         grid.setAttribute("aria-busy", "false");
-        loadFeed();
       } catch (error) {
         grid.setAttribute("aria-busy", "false");
         renderState(grid, {

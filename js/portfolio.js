@@ -29,6 +29,17 @@
     const match = String(event.fechaTexto || "").match(/\b(19|20)\d{2}\b/);
     return match ? match[0] : "";
   };
+  const normalizeSearchText = (value) => String(value || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+  const getSearchTokens = (value) => normalizeSearchText(value).split(/\s+/).filter(Boolean);
+  const matchesSearchTokens = (values, tokens) => {
+    if (!tokens.length) return true;
+    const haystack = normalizeSearchText(values.join(" "));
+    return tokens.every((token) => haystack.includes(token));
+  };
 
   const EVENT_MONTHS = {
     enero: 0, febrero: 1, marzo: 2, abril: 3, mayo: 4, junio: 5,
@@ -318,7 +329,8 @@
     const typeSelect = document.getElementById("cvType");
     const count = document.getElementById("cvCount");
     const clearButton = document.getElementById("cvClearFilters");
-    const filters = { city: "", year: "", category: "", type: "externos" };
+    const searchInput = document.getElementById("cvSearch");
+    const filters = { city: "", year: "", category: "", type: "externos", search: "" };
     let events = [];
     let eventSourceData = null;
     let eventDialog = null;
@@ -379,6 +391,13 @@
     };
 
     const matchesRegion = (value, event) => !value || getRegion(event) === value;
+    const matchesEventSearch = (event, value) => matchesSearchTokens([
+      event.nombre,
+      event.lugar,
+      event.descripcion,
+      event.fechaTexto,
+      ...(Array.isArray(event.categorias) ? event.categorias : [])
+    ], getSearchTokens(value));
     const TYPE_OPTIONS = [
       { value: "externos", label: "Eventos externos" },
       { value: "semillero", label: "Actividades del semillero" }
@@ -468,7 +487,8 @@
       (excludedFilter === "type" || matchesType(event, filters.type)) &&
       (excludedFilter === "city" || matchesRegion(filters.city, event)) &&
       (excludedFilter === "year" || !filters.year || getEventYear(event) === filters.year) &&
-      (excludedFilter === "category" || matchesCategory(event))
+      (excludedFilter === "category" || matchesCategory(event)) &&
+      (excludedFilter === "search" || matchesEventSearch(event, filters.search))
     );
     const syncFilterOptions = () => {
       const availableTypes = TYPE_OPTIONS.filter((option) => (
@@ -541,8 +561,10 @@
       if (yearSelect) yearSelect.value = filters.year;
       if (categorySelect) categorySelect.value = filters.category;
       if (typeSelect) typeSelect.value = filters.type;
+      if (searchInput && searchInput.value !== filters.search) searchInput.value = filters.search;
       if (clearButton) {
-        clearButton.disabled = !filters.city && !filters.year && !filters.category && filters.type === "externos";
+        clearButton.disabled = !filters.city && !filters.year && !filters.category &&
+          !normalizeSearchText(filters.search) && filters.type === "externos";
       }
     };
 
@@ -553,16 +575,18 @@
         const cityMatch = matchesRegion(filters.city, event);
         const yearMatch = !filters.year || getEventYear(event) === filters.year;
         const categoryMatch = matchesCategory(event);
-        return semilleroMatch && cityMatch && yearMatch && categoryMatch;
+        const searchMatch = matchesEventSearch(event, filters.search);
+        return semilleroMatch && cityMatch && yearMatch && categoryMatch && searchMatch;
       });
       if (count) {
         count.textContent = `Se muestran ${filtered.length} eventos:`;
       }
       syncControls();
       if (!filtered.length) {
+        const hasSearch = Boolean(normalizeSearchText(filters.search));
         renderState(grid, {
-          title: "Sin eventos para estos filtros",
-          message: "Prueba seleccionando otra ciudad, año o categoría."
+          title: hasSearch ? "Sin eventos para tu búsqueda" : "Sin eventos para estos filtros",
+          message: hasSearch ? "Prueba con otro término o limpia los filtros." : "Prueba seleccionando otra ciudad, año o categoría."
         });
         return;
       }
@@ -604,12 +628,21 @@
         }
       });
     }
+    if (searchInput) {
+      const updateSearch = () => {
+        filters.search = searchInput.value;
+        renderEvents();
+      };
+      searchInput.addEventListener("input", updateSearch);
+      searchInput.addEventListener("search", updateSearch);
+    }
     if (clearButton) {
       clearButton.addEventListener("click", () => {
         filters.city = "";
         filters.year = "";
         filters.category = "";
         filters.type = "externos";
+        filters.search = "";
         renderEvents();
       });
     }

@@ -14,7 +14,7 @@
     ],
     youtube: [
       { name: "titulo", label: "Título", required: true },
-      { name: "fecha", label: "Fecha del evento", type: "date" },
+      { name: "fecha", label: "Fecha que se muestra en la ficha", type: "date" },
       { name: "descripcion", label: "Descripción del video", type: "textarea" },
       { name: "categoria", label: "Categoría", type: "select", options: ["Conferencias", "Astrolecturas", "Divulgación"], required: true }
     ],

@@ -115,19 +115,37 @@
     return cached === null ? 0 : Number(cached) || 0;
   };
 
-  const notifyAwarded = (points) => {
-    const amount = Math.round(Number(points));
-    if (!Number.isFinite(amount) || amount <= 0) return;
-    const toast = document.createElement("div");
-    toast.className = "points-toast";
-    toast.setAttribute("role", "status");
-    toast.textContent = `¡Ganaste ${amount} ${amount === 1 ? "punto" : "puntos"}!`;
-    toastStack.appendChild(toast);
-    window.requestAnimationFrame(() => toast.classList.add("is-visible"));
-    window.setTimeout(() => {
-      toast.classList.remove("is-visible");
-      window.setTimeout(() => toast.remove(), 240);
-    }, 3200);
+  const notifyAwarded = (pointsOrAwards, fallbackReason = "") => {
+    const awards = Array.isArray(pointsOrAwards)
+      ? pointsOrAwards.map((item) => ({
+          points: item && (item.puntos != null ? item.puntos : item.points),
+          reason: item ? String(item.motivo || item.reason || "").trim() : ""
+        }))
+      : [{ points: pointsOrAwards, reason: String(fallbackReason || "").trim() }];
+    awards.forEach((award) => {
+      const amount = Math.round(Number(award.points));
+      if (!Number.isFinite(amount) || amount <= 0) return;
+      const reason = (award.reason || "participar en la página").replace(/[.!?]+$/, "");
+      const toast = document.createElement("div");
+      toast.className = "points-toast";
+      toast.setAttribute("role", "status");
+      toast.textContent = `Ganaste ${amount} ${amount === 1 ? "punto" : "puntos"} por ${reason}. Sigue navegando para ganar más.`;
+      toastStack.appendChild(toast);
+      window.requestAnimationFrame(() => toast.classList.add("is-visible"));
+      window.setTimeout(() => {
+        toast.classList.remove("is-visible");
+        window.setTimeout(() => toast.remove(), 240);
+      }, 3200);
+    });
+  };
+
+  const notifyAwardResult = (result) => {
+    if (!result) return;
+    if (Array.isArray(result.awards) && result.awards.length) {
+      notifyAwarded(result.awards);
+    } else if (result.awarded) {
+      notifyAwarded(result.awarded);
+    }
   };
 
   const syncClaimedNavigation = () => {
@@ -394,7 +412,7 @@
           if (currentProfile && currentProfile.email === email) showWelcome();
         }, 3600);
       }
-      if (result && result.awarded) notifyAwarded(result.awarded);
+      notifyAwardResult(result);
     } catch (error) {
       console.error("No se pudieron sincronizar los puntos del perfil.", error);
       if (serial === requestSerial && !summary && currentProfile && currentProfile.email === email) {
@@ -508,9 +526,7 @@
         errorMessage = "";
         render();
       }
-      if (result && result.awarded && currentProfile && currentProfile.email === email) {
-        notifyAwarded(result.awarded);
-      }
+      if (currentProfile && currentProfile.email === email) notifyAwardResult(result);
       return result;
     } catch (error) {
       if (onceKey) awardedOnce.delete(onceKey);

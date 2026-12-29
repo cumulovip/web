@@ -72,6 +72,35 @@ const NAVIGATION_POINT_ACTIONS = {
   ranking_abrir: "Abrió el ranking",
   whatsapp_abrir: "Abrió el botón de WhatsApp"
 };
+const NAVIGATION_NOTIFICATION_REASONS = {
+  portafolio_visitar: "visitar el portafolio de servicios",
+  portafolio_final: "llegar al final del portafolio",
+  hoja_vida_visitar: "visitar la Hoja de vida",
+  hoja_vida_ficha: "abrir una ficha de la Hoja de vida",
+  hoja_vida_semillero: "cambiar al filtro Actividades del semillero",
+  hoja_vida_semillero_girar: "girar una carta de actividades del semillero",
+  hoja_vida_ciudad: "cambiar el filtro de ciudades",
+  hoja_vida_anio: "cambiar el filtro de años",
+  eventos_visitar: "visitar los próximos eventos",
+  eventos_girar: "girar una carta de próximo evento",
+  grabaciones_visitar: "visitar el catálogo de grabaciones",
+  grabaciones_reproducir: "reproducir un video",
+  grabaciones_layout: "cambiar la vista de listado o cuadrícula",
+  grabaciones_playlist_astrolecturas: "abrir la playlist de Astrolecturas",
+  grabaciones_playlist_divulgacion: "abrir la playlist de Divulgación",
+  productos_visitar: "visitar el catálogo de productos",
+  productos_agregar: "agregar un producto al carrito",
+  productos_carrito: "abrir el carrito",
+  productos_ordenar: "ordenar los productos",
+  productos_abrir: "abrir un producto",
+  libreria_visitar: "visitar la librería virtual",
+  libreria_pagina: "pasar la primera página del libro",
+  perfil_abrir: "abrir tu perfil",
+  pasaporte_abrir: "abrir tu pasaporte",
+  puntos_abrir: "abrir tu puntaje",
+  ranking_abrir: "abrir el ranking",
+  whatsapp_abrir: "abrir el botón de WhatsApp"
+};
 const NAVIGATION_CATEGORY_LABELS = {
   festival: "Festival",
   conferencias: "Conferencias",
@@ -143,7 +172,7 @@ const CONTENT_SHEETS = {
   admins: "admins"
 };
 const YOUTUBE_SHEET_NAME = "youtube";
-const YOUTUBE_HEADERS = ["id", "titulo", "descripcion", "fecha", "categoria", "visualizaciones", "miniatura", "enlace", "duracion"];
+const YOUTUBE_HEADERS = ["id", "titulo", "descripcion", "fecha", "categoria", "visualizaciones", "miniatura", "enlace", "duracion", "fecha_subida"];
 const YOUTUBE_CATEGORIES = ["Conferencias", "Astrolecturas", "Divulgación"];
 const YOUTUBE_PLAYLISTS = [
   { categoria: "Conferencias", id: "PLZjIIckpV_cr1EC7rW2wH-6rA80LyMjA9" },
@@ -804,9 +833,11 @@ function submitRegistration_(payload) {
       terminos: "Sí"
     });
     let awarded = 0;
+    const awards = [];
     try {
-      awarded = awardEventActivityPoint_(email, nombre, "inscripcion", payload.eventId, actividad, fecha) || 0;
+      awarded = awardEventActivityPoint_(email, nombre, "inscripcion", payload.eventId, actividad, fecha, awards) || 0;
     } catch (error) {
+      awards.length = 0;
       console.error("No se pudieron registrar los puntos de la inscripción:", error);
     }
     return {
@@ -814,6 +845,7 @@ function submitRegistration_(payload) {
       message: "Inscripción registrada.",
       row,
       awarded,
+      awards,
       cuposDisponibles: availableSpots == null ? null : availableSpots - 1
     };
   } finally {
@@ -842,12 +874,14 @@ function submitAttendance_(payload) {
       palabraClave
     });
     let awarded = 0;
+    const awards = [];
     try {
-      awarded = awardEventActivityPoint_(email, "", "asistencia", payload.eventId, actividad, fecha) || 0;
+      awarded = awardEventActivityPoint_(email, "", "asistencia", payload.eventId, actividad, fecha, awards) || 0;
     } catch (error) {
+      awards.length = 0;
       console.error("No se pudieron registrar los puntos de la asistencia:", error);
     }
-    return { ok: true, message: "Asistencia registrada.", row, awarded };
+    return { ok: true, message: "Asistencia registrada.", row, awarded, awards };
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
@@ -863,9 +897,10 @@ function registerPointAction_(payload) {
     const fallbackName = String(payload.usuario || payload.nombre || "").trim().slice(0, 80);
     let awarded = 0;
     let firstLogin = false;
+    const awards = [];
 
     if (["perfil", "sincronizar perfil", "sincronizar_perfil", "sincronizacion perfil"].indexOf(type) >= 0) {
-      const syncResult = syncProfilePoints_(email, fallbackName);
+      const syncResult = syncProfilePoints_(email, fallbackName, awards);
       awarded = syncResult.awarded;
       firstLogin = syncResult.firstLogin;
     } else if (type === "navegacion") {
@@ -880,7 +915,7 @@ function registerPointAction_(payload) {
         navigation.detalle,
         { username }
       );
-      if (result.added) awarded += result.points;
+      if (collectPointAward_(awards, result, navigation.motivo)) awarded += result.points;
     } else if (type === "video") {
       const videoId = String(payload.videoId || payload.id || "").trim();
       if (!videoId || videoId.length > 100 || !/^[\w-]+$/.test(videoId)) {
@@ -896,8 +931,8 @@ function registerPointAction_(payload) {
         title ? `Video reproducido: ${title}` : "Video reproducido",
         { username }
       );
-      if (result.added) awarded += result.points;
-      awarded += evaluateVideoAchievements_(email, username);
+      if (collectPointAward_(awards, result, "reproducir un video")) awarded += result.points;
+      awarded += evaluateVideoAchievements_(email, username, awards);
     } else if (type === "libro") {
       const username = resolvePointUsername_(email, fallbackName);
       const result = recordPoint_(
@@ -908,7 +943,7 @@ function registerPointAction_(payload) {
         "Descargó el libro Astronomía al viento",
         { username }
       );
-      if (result.added) awarded += result.points;
+      if (collectPointAward_(awards, result, "descargar el libro Astronomía al viento")) awarded += result.points;
     } else if (["compra whatsapp", "compra_whatsapp", "compra"].indexOf(type) >= 0) {
       const username = resolvePointUsername_(email, fallbackName);
       const reference = `compra_whatsapp:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`;
@@ -920,12 +955,12 @@ function registerPointAction_(payload) {
         "Compró productos por WhatsApp",
         { username }
       );
-      if (result.added) awarded += result.points;
+      if (collectPointAward_(awards, result, "comprar productos por WhatsApp")) awarded += result.points;
     } else {
       throw new Error("Tipo de punto no válido.");
     }
 
-    return { ok: true, puntos: getPointsSummary_(email), awarded, firstLogin };
+    return { ok: true, puntos: getPointsSummary_(email), awarded, awards, firstLogin };
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
@@ -935,27 +970,53 @@ function resolveNavigationReward_(rawKey) {
   const key = String(rawKey == null ? "" : rawKey).trim().toLowerCase().slice(0, 120);
   if (!key) return null;
   if (Object.prototype.hasOwnProperty.call(NAVIGATION_POINT_ACTIONS, key)) {
-    return { clave: key, detalle: NAVIGATION_POINT_ACTIONS[key] };
+    return {
+      clave: key,
+      detalle: NAVIGATION_POINT_ACTIONS[key],
+      motivo: NAVIGATION_NOTIFICATION_REASONS[key] || "navegar por la página"
+    };
   }
   let match = /^hoja_vida_categoria:([a-z0-9-]+)$/.exec(key);
   if (match && Object.prototype.hasOwnProperty.call(NAVIGATION_CATEGORY_LABELS, match[1])) {
-    return { clave: key, detalle: `Cambió el filtro de categoría: ${NAVIGATION_CATEGORY_LABELS[match[1]]}` };
+    const label = NAVIGATION_CATEGORY_LABELS[match[1]];
+    return {
+      clave: key,
+      detalle: `Cambió el filtro de categoría: ${label}`,
+      motivo: `cambiar al filtro de categoría: ${label}`
+    };
   }
   match = /^hoja_vida_categoria_final:([a-z0-9-]+)$/.exec(key);
   if (match && Object.prototype.hasOwnProperty.call(NAVIGATION_CATEGORY_LABELS, match[1])) {
-    return { clave: key, detalle: `Llegó al final de la categoría: ${NAVIGATION_CATEGORY_LABELS[match[1]]}` };
+    const label = NAVIGATION_CATEGORY_LABELS[match[1]];
+    return {
+      clave: key,
+      detalle: `Llegó al final de la categoría: ${label}`,
+      motivo: `llegar al final de la categoría: ${label}`
+    };
   }
   match = /^social:([a-z0-9_-]+)$/.exec(key);
   if (match) {
     const label = Object.prototype.hasOwnProperty.call(NAVIGATION_SOCIAL_LABELS, match[1])
       ? NAVIGATION_SOCIAL_LABELS[match[1]]
       : match[1];
-    return { clave: key, detalle: `Abrió la red social: ${label}` };
+    return {
+      clave: key,
+      detalle: `Abrió la red social: ${label}`,
+      motivo: `abrir ${label}`
+    };
   }
   return null;
 }
 
-function awardEventActivityPoint_(email, fallbackName, action, eventId, actividad, fecha) {
+function collectPointAward_(awards, result, reason) {
+  if (!result || !result.added) return false;
+  if (Array.isArray(awards)) {
+    awards.push({ puntos: result.points, motivo: String(reason || "").trim() });
+  }
+  return true;
+}
+
+function awardEventActivityPoint_(email, fallbackName, action, eventId, actividad, fecha, awards) {
   const normalizedEmail = normalizeEmail_(email);
   if (!normalizedEmail || !isValidEmail_(normalizedEmail)) return 0;
   const safeEventId = String(eventId == null ? "" : eventId).trim();
@@ -965,6 +1026,9 @@ function awardEventActivityPoint_(email, fallbackName, action, eventId, activida
   const isAttendance = action === "asistencia";
   const points = isAttendance ? POINTS_VALUES.attendance : POINTS_VALUES.registration;
   const label = isAttendance ? "Asistencia" : "Inscripción";
+  const reason = isAttendance
+    ? `asistir a ${safeActivity || "un evento"}`
+    : `inscribirte a ${safeActivity || "un evento"}`;
   const username = resolvePointUsername_(normalizedEmail, fallbackName);
   const result = recordPoint_(
     normalizedEmail,
@@ -974,25 +1038,32 @@ function awardEventActivityPoint_(email, fallbackName, action, eventId, activida
     `${label}: ${safeActivity} (${safeDate})`,
     { username }
   );
-  let awarded = result.added ? result.points : 0;
-  if (isAttendance) awarded += evaluateAttendanceAchievements_(normalizedEmail, username);
+  let awarded = collectPointAward_(awards, result, reason) ? result.points : 0;
+  if (isAttendance) awarded += evaluateAttendanceAchievements_(normalizedEmail, username, awards);
   return awarded;
 }
 
-function syncProfilePoints_(email, fallbackName) {
+function syncProfilePoints_(email, fallbackName, awards) {
   const normalizedEmail = normalizeEmail_(email);
   const profile = findProfileByEmail_(normalizedEmail);
   const username = (profile && profile.nombre) || resolvePointUsername_(normalizedEmail, fallbackName);
   const today = getPointDateKey_();
   let awarded = 0;
   let firstLogin = false;
-  const addPoint = (action, points, reference, detail) => {
+  const addPoint = (action, points, reference, detail, reason) => {
     const result = recordPoint_(normalizedEmail, action, points, reference, detail, { username });
-    if (result.added) awarded += result.points;
-    return result.added;
+    if (!collectPointAward_(awards, result, reason)) return false;
+    awarded += result.points;
+    return true;
   };
 
-  addPoint("inicio_sesion", POINTS_VALUES.dailyLogin, `inicio_sesion:${today}`, "Inicio de sesión diario");
+  addPoint(
+    "inicio_sesion",
+    POINTS_VALUES.dailyLogin,
+    `inicio_sesion:${today}`,
+    "Inicio de sesión diario",
+    "iniciar sesión hoy"
+  );
 
   const rows = getPointRows_();
   const hasFirstLogin = rows.some((row) => (
@@ -1000,19 +1071,31 @@ function syncProfilePoints_(email, fallbackName) {
     (row.accion === "primer_inicio_sesion" || row.referencia === "primer_inicio_sesion")
   ));
   if (!hasFirstLogin) {
-    firstLogin = addPoint("primer_inicio_sesion", POINTS_VALUES.firstLogin, "primer_inicio_sesion", "Primer inicio de sesión");
+    firstLogin = addPoint(
+      "primer_inicio_sesion",
+      POINTS_VALUES.firstLogin,
+      "primer_inicio_sesion",
+      "Primer inicio de sesión",
+      "iniciar sesión por primera vez"
+    );
   }
 
   const phone = profile ? String(profile.telefono || "").trim() : "";
   if (phone) {
-    addPoint("telefono", POINTS_VALUES.phone, "telefono_registrado", "Teléfono agregado al perfil");
+    addPoint(
+      "telefono",
+      POINTS_VALUES.phone,
+      "telefono_registrado",
+      "Teléfono agregado al perfil",
+      "agregar tu teléfono al perfil"
+    );
   }
 
-  awarded += evaluateStreakAchievements_(normalizedEmail, username);
+  awarded += evaluateStreakAchievements_(normalizedEmail, username, awards);
   return { awarded, firstLogin };
 }
 
-function evaluateAttendanceAchievements_(email, username) {
+function evaluateAttendanceAchievements_(email, username, awards) {
   const normalizedEmail = normalizeEmail_(email);
   const rows = getPointRows_();
   const count = countUniquePointReferences_(rows, normalizedEmail, "asistencia");
@@ -1030,13 +1113,13 @@ function evaluateAttendanceAchievements_(email, username) {
       `Logro: ${meta} eventos asistidos`,
       { username }
     );
-    if (result.added) awarded += result.points;
+    if (collectPointAward_(awards, result, `desbloquear el logro: ${meta} eventos asistidos`)) awarded += result.points;
     existing.add(reference);
   });
   return awarded;
 }
 
-function evaluateVideoAchievements_(email, username) {
+function evaluateVideoAchievements_(email, username, awards) {
   const normalizedEmail = normalizeEmail_(email);
   const rows = getPointRows_();
   const count = countUniquePointReferences_(rows, normalizedEmail, "video");
@@ -1054,13 +1137,13 @@ function evaluateVideoAchievements_(email, username) {
       `Logro: ${meta} videos reproducidos`,
       { username }
     );
-    if (result.added) awarded += result.points;
+    if (collectPointAward_(awards, result, `desbloquear el logro: ${meta} videos reproducidos`)) awarded += result.points;
     existing.add(reference);
   });
   return awarded;
 }
 
-function evaluateStreakAchievements_(email, username) {
+function evaluateStreakAchievements_(email, username, awards) {
   const normalizedEmail = normalizeEmail_(email);
   const rows = getPointRows_();
   const longest = getLongestLoginStreak_(getLoginDayKeys_(rows, normalizedEmail));
@@ -1078,7 +1161,7 @@ function evaluateStreakAchievements_(email, username) {
       `Logro: racha de ${meta} días seguidos`,
       { username }
     );
-    if (result.added) awarded += result.points;
+    if (collectPointAward_(awards, result, `desbloquear el logro: racha de ${meta} días seguidos`)) awarded += result.points;
     existing.add(reference);
   });
   return awarded;
@@ -1603,6 +1686,7 @@ function getContentSheetData_(sheetName) {
         titulo: String(row.titulo),
         descripcion: String(row.descripcion || ""),
         fecha: String(row.fecha || ""),
+        fecha_subida: String(row.fecha_subida || ""),
         categoria: String(row.categoria || "Divulgación"),
         visualizaciones: String(row.visualizaciones || ""),
         miniatura: String(row.miniatura || ""),
@@ -2478,7 +2562,7 @@ function validateContentField_(sheetName, field, value) {
   }
   const limits = {
     titulo: 180, categoria: 100, descripcion: 4000, idealPara: 300, duracion: 120,
-    fecha: 80, nombre: 180, lugar: 200, miniatura: 2000
+    fecha: 80, fecha_subida: 80, nombre: 180, lugar: 200, miniatura: 2000
   };
   const text = String(value == null ? "" : value).trim();
   if (sheetName === "youtube" && field === "titulo" && text.length > 100) {
@@ -2490,9 +2574,11 @@ function validateContentField_(sheetName, field, value) {
   if (sheetName === "youtube" && field === "miniatura" && text && !/^https:\/\/[^\s]+$/i.test(text)) {
     throw new Error("La miniatura debe tener un enlace público HTTPS directo a una imagen.");
   }
-  if (sheetName === "youtube" && field === "fecha") {
+  if (sheetName === "youtube" && (field === "fecha" || field === "fecha_subida")) {
     if (!text) return "";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) throw new Error("La fecha de la grabación no es válida.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
+      throw new Error(field === "fecha_subida" ? "La fecha de subida no es válida." : "La fecha de la grabación no es válida.");
+    }
     return text;
   }
   const label = field === "idealPara" ? "Ideal para" : field;
@@ -2538,7 +2624,7 @@ function appendVideoFromFeed_(rawId, updates, preservedValues) {
     const table = getContentTable_("youtube");
     const row = new Array(table.headers.length).fill("");
     const preserved = {};
-    ["titulo", "descripcion", "fecha", "categoria", "visualizaciones", "miniatura", "duracion"].forEach((field) => {
+    ["titulo", "descripcion", "fecha", "fecha_subida", "categoria", "visualizaciones", "miniatura", "duracion"].forEach((field) => {
       if (preservedValues && Object.prototype.hasOwnProperty.call(preservedValues, field)) {
         preserved[field] = preservedValues[field];
       }
@@ -2547,6 +2633,7 @@ function appendVideoFromFeed_(rawId, updates, preservedValues) {
       titulo: "Video de Cúmulo",
       descripcion: "",
       fecha: "",
+      fecha_subida: "",
       categoria: "Divulgación",
       visualizaciones: "",
       miniatura: youtubeThumbnailUrl_(id),
@@ -2569,6 +2656,11 @@ function appendVideoFromFeed_(rawId, updates, preservedValues) {
     }
     normalized.visualizaciones = normalizeYouTubeViewCount_(youtubeDetails.viewCount || values.visualizaciones);
     normalized.duracion = formatYouTubeDuration_(youtubeDetails.duration) || formatYouTubeDuration_(values.duracion);
+    const detailsUploadDate = String(youtubeDetails.publishedAt || "").trim().slice(0, 10);
+    const uploadDate = /^\d{4}-\d{2}-\d{2}$/.test(detailsUploadDate)
+      ? detailsUploadDate
+      : String(values.fecha_subida || "").trim();
+    normalized.fecha_subida = validateContentField_("youtube", "fecha_subida", uploadDate);
     Object.keys(normalized).forEach((key) => {
       const column = table.headers.indexOf(key);
       if (column < 0) throw new Error(`Falta la columna ${key} en la hoja youtube.`);
@@ -2622,40 +2714,44 @@ function sincronizarYouTube() {
       if (!id || !/^[\w-]{11}$/.test(id) || merged[id]) return;
       const existing = existingById[id] || {};
       const details = youtubeDetails[id] || {};
-      const existingDate = String(existing.fecha || "").trim();
-      const detailsDate = String(details.publishedAt || "").trim().slice(0, 10);
-      const fecha = /^\d{4}-\d{2}-\d{2}$/.test(existingDate)
-        ? existingDate
-        : (/^\d{4}-\d{2}-\d{2}$/.test(detailsDate) ? detailsDate : item.fecha || YOUTUBE_KNOWN_DATES[id] || "");
+      const detailsUploadDate = String(details.publishedAt || "").trim().slice(0, 10);
+      const existingUploadDate = String(existing.fecha_subida || "").trim();
+      const fechaSubida = /^\d{4}-\d{2}-\d{2}$/.test(detailsUploadDate)
+        ? detailsUploadDate
+        : (/^\d{4}-\d{2}-\d{2}$/.test(existingUploadDate)
+          ? existingUploadDate
+          : YOUTUBE_KNOWN_DATES[id] || "");
       merged[id] = {
         id,
         titulo: String(details.title || item.titulo || existing.titulo || "Video de Cúmulo").trim(),
         descripcion: Object.prototype.hasOwnProperty.call(details, "description")
           ? String(details.description || "")
           : String(existing.descripcion || ""),
-        fecha,
+        fecha: String(existing.fecha || "").trim(),
+        fecha_subida: fechaSubida,
         categoria: resolveYouTubeCategory_(existing.categoria, item),
         visualizaciones: normalizeYouTubeViewCount_(details.viewCount || existing.visualizaciones),
         miniatura: String(existing.miniatura || "").trim() || youtubeThumbnailUrl_(id),
         enlace: youtubeVideoUrl_(id),
-        duracion: formatYouTubeDuration_(details.duration) || formatYouTubeDuration_(existing.duracion)
+        duracion: formatYouTubeDuration_(details.duration) || formatYouTubeDuration_(existing.duracion),
+        _playlistDate: String(item.fecha || "").trim()
       };
     });
 
-    const missingDates = Object.keys(merged).filter((id) => !/^\d{4}-\d{2}-\d{2}$/.test(merged[id].fecha));
+    const missingDates = Object.keys(merged).filter((id) => !/^\d{4}-\d{2}-\d{2}$/.test(merged[id].fecha_subida));
     if (missingDates.length) {
       const fetchedDates = fetchYouTubeWatchDates_(missingDates);
       missingDates.forEach((id) => {
-        if (fetchedDates[id]) merged[id].fecha = fetchedDates[id];
+        merged[id].fecha_subida = fetchedDates[id] || merged[id]._playlistDate || "";
       });
     }
 
     const rows = Object.keys(merged)
       .map((id) => merged[id])
       .sort((a, b) => {
-        if (a.fecha && b.fecha && a.fecha !== b.fecha) return b.fecha.localeCompare(a.fecha);
-        if (a.fecha && !b.fecha) return -1;
-        if (!a.fecha && b.fecha) return 1;
+        if (a.fecha_subida && b.fecha_subida && a.fecha_subida !== b.fecha_subida) return b.fecha_subida.localeCompare(a.fecha_subida);
+        if (a.fecha_subida && !b.fecha_subida) return -1;
+        if (!a.fecha_subida && b.fecha_subida) return 1;
         return 0;
       })
       .map((row) => layout.headers.map((header) => row[header] != null ? row[header] : ""));
