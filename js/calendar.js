@@ -667,6 +667,7 @@
       }
       setFormStatus(registrationStatus, "Tu inscripción quedó registrada. ¡Gracias!", "success");
       registrationSubmit.textContent = "Inscripción enviada";
+      if (result && result.awarded) window.CumuloPoints?.notifyAwarded?.(result.awarded);
       window.CumuloPoints?.refresh?.();
     } catch (error) {
       if (sessionId !== signupSessionId || !currentEvent) return;
@@ -711,11 +712,12 @@
     attendanceSubmit.textContent = "Enviando…";
     setFormStatus(attendanceStatus, "");
     try {
-      await submitAttendance({ values });
+      const result = await submitAttendance({ values });
       if (sessionId !== signupSessionId || !currentEvent) return;
       attendancePending = false;
       attendanceSubmitted = true;
       closeSignupDialog();
+      if (result && result.awarded) window.CumuloPoints?.notifyAwarded?.(result.awarded);
       window.CumuloPoints?.refresh?.();
     } catch (error) {
       if (sessionId !== signupSessionId || !currentEvent) return;
@@ -749,6 +751,7 @@
 
   const toggleCardFlip = (card) => {
     setCardFlipped(card, !card.classList.contains("is-flipped"));
+    window.CumuloPoints?.awardNavigation?.("eventos_girar");
   };
 
   const updateCardRecord = (record) => {

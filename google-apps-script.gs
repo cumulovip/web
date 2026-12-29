@@ -40,8 +40,91 @@ const POINTS_VALUES = {
   registration: 10,
   video: 1,
   book: 10,
-  cartPurchase: 1
+  cartPurchase: 1,
+  navigation: 1
 };
+const NAVIGATION_POINT_ACTIONS = {
+  portafolio_visitar: "Visitó el portafolio",
+  portafolio_final: "Llegó al final del portafolio",
+  hoja_vida_visitar: "Visitó la hoja de vida",
+  hoja_vida_ficha: "Abrió una ficha de la hoja de vida",
+  hoja_vida_semillero: "Cambió al filtro Actividades del semillero",
+  hoja_vida_semillero_girar: "Giró una carta de actividades del semillero",
+  hoja_vida_ciudad: "Cambió el filtro de ciudades",
+  hoja_vida_anio: "Cambió el filtro de años",
+  eventos_visitar: "Visitó los próximos eventos",
+  eventos_girar: "Giró una carta de próximo evento",
+  grabaciones_visitar: "Visitó el catálogo de grabaciones",
+  grabaciones_reproducir: "Reprodujo un video",
+  grabaciones_layout: "Cambió la forma de listado o cuadrícula",
+  grabaciones_playlist_astrolecturas: "Cambió a la playlist de Astrolecturas",
+  grabaciones_playlist_divulgacion: "Cambió a la playlist de Divulgación",
+  productos_visitar: "Visitó el catálogo de productos",
+  productos_agregar: "Agregó un producto al carrito",
+  productos_carrito: "Abrió el carrito",
+  productos_ordenar: "Ordenó los productos de otra forma",
+  productos_abrir: "Abrió un producto",
+  libreria_visitar: "Visitó la librería virtual",
+  libreria_pagina: "Pasó la primera página del libro",
+  perfil_abrir: "Abrió el perfil",
+  pasaporte_abrir: "Abrió el pasaporte",
+  puntos_abrir: "Abrió el puntaje",
+  ranking_abrir: "Abrió el ranking",
+  whatsapp_abrir: "Abrió el botón de WhatsApp"
+};
+const NAVIGATION_CATEGORY_LABELS = {
+  festival: "Festival",
+  conferencias: "Conferencias",
+  talleres: "Talleres",
+  "eventos-astronomicos": "Eventos astronómicos",
+  "observacion-por-telescopio": "Observación por telescopio",
+  "visitas-colegios": "Visitas a colegios",
+  "visitas-universidades": "Visitas a universidades",
+  "visitas-a-observatorios": "Visitas a observatorios",
+  "domo-planetario": "Domo planetario",
+  astrolecturas: "Astrolecturas",
+  capacitaciones: "Capacitaciones",
+  astrocine: "Astrocine"
+};
+const NAVIGATION_SOCIAL_LABELS = {
+  instagram: "Instagram",
+  x: "X / Twitter",
+  threads: "Threads",
+  youtube: "YouTube",
+  canal: "Canal de Cúmulo",
+  email: "Correo",
+  whatsapp: "WhatsApp"
+};
+const NAVIGATION_ACHIEVEMENT_NAMES = {
+  portafolio_visitar: "Visitar el portafolio de servicios",
+  portafolio_final: "Llegar al final del portafolio",
+  hoja_vida_visitar: "Entrar a la hoja de vida",
+  hoja_vida_ficha: "Abrir una ficha de la hoja de vida",
+  hoja_vida_semillero: "Cambiar al filtro Actividades del semillero",
+  hoja_vida_semillero_girar: "Girar una carta de actividades del semillero",
+  hoja_vida_ciudad: "Cambiar el filtro de ciudad",
+  hoja_vida_anio: "Cambiar el filtro de año",
+  eventos_visitar: "Entrar a próximos eventos",
+  eventos_girar: "Girar una carta de próximo evento",
+  grabaciones_visitar: "Entrar al catálogo de grabaciones",
+  grabaciones_reproducir: "Reproducir un video",
+  grabaciones_layout: "Cambiar la presentación de lista o cuadrícula",
+  grabaciones_playlist_astrolecturas: "Abrir la playlist de Astrolecturas",
+  grabaciones_playlist_divulgacion: "Abrir la playlist de Divulgación",
+  productos_visitar: "Entrar al catálogo de productos",
+  productos_agregar: "Agregar un producto al carrito",
+  productos_carrito: "Abrir el carrito",
+  productos_ordenar: "Cambiar el orden de los productos",
+  productos_abrir: "Abrir la ficha de un producto",
+  libreria_visitar: "Entrar a la librería virtual",
+  libreria_pagina: "Pasar de la primera página del libro",
+  perfil_abrir: "Abrir tu perfil",
+  pasaporte_abrir: "Abrir tu pasaporte virtual",
+  puntos_abrir: "Abrir tu puntaje",
+  ranking_abrir: "Abrir el ranking",
+  whatsapp_abrir: "Abrir el botón de WhatsApp"
+};
+const NAVIGATION_ACHIEVEMENT_SOCIAL_KEYS = ["instagram", "x", "threads", "youtube", "canal", "email"];
 const PASSPORT_YEAR = 2027;
 const PASSPORT_SEMILLERO_CATEGORY = "Actividades del semillero";
 const PASSPORT_EXTERNAL_CATEGORY = "Eventos externos";
@@ -720,8 +803,9 @@ function submitRegistration_(payload) {
       fecha,
       terminos: "Sí"
     });
+    let awarded = 0;
     try {
-      awardEventActivityPoint_(email, nombre, "inscripcion", payload.eventId, actividad, fecha);
+      awarded = awardEventActivityPoint_(email, nombre, "inscripcion", payload.eventId, actividad, fecha) || 0;
     } catch (error) {
       console.error("No se pudieron registrar los puntos de la inscripción:", error);
     }
@@ -729,6 +813,7 @@ function submitRegistration_(payload) {
       ok: true,
       message: "Inscripción registrada.",
       row,
+      awarded,
       cuposDisponibles: availableSpots == null ? null : availableSpots - 1
     };
   } finally {
@@ -756,12 +841,13 @@ function submitAttendance_(payload) {
       actividad,
       palabraClave
     });
+    let awarded = 0;
     try {
-      awardEventActivityPoint_(email, "", "asistencia", payload.eventId, actividad, fecha);
+      awarded = awardEventActivityPoint_(email, "", "asistencia", payload.eventId, actividad, fecha) || 0;
     } catch (error) {
       console.error("No se pudieron registrar los puntos de la asistencia:", error);
     }
-    return { ok: true, message: "Asistencia registrada.", row };
+    return { ok: true, message: "Asistencia registrada.", row, awarded };
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
@@ -775,9 +861,26 @@ function registerPointAction_(payload) {
     if (!email || !isValidEmail_(email)) throw new Error("Ingresa un correo válido.");
     const type = normalizeKey_(payload.tipo || payload.type || "perfil");
     const fallbackName = String(payload.usuario || payload.nombre || "").trim().slice(0, 80);
+    let awarded = 0;
+    let firstLogin = false;
 
     if (["perfil", "sincronizar perfil", "sincronizar_perfil", "sincronizacion perfil"].indexOf(type) >= 0) {
-      syncProfilePoints_(email, fallbackName);
+      const syncResult = syncProfilePoints_(email, fallbackName);
+      awarded = syncResult.awarded;
+      firstLogin = syncResult.firstLogin;
+    } else if (type === "navegacion") {
+      const navigation = resolveNavigationReward_(payload.clave || payload.key || "");
+      if (!navigation) throw new Error("Acción de navegación no válida.");
+      const username = resolvePointUsername_(email, fallbackName);
+      const result = recordPoint_(
+        email,
+        "navegacion",
+        POINTS_VALUES.navigation,
+        `nav:${navigation.clave}`,
+        navigation.detalle,
+        { username }
+      );
+      if (result.added) awarded += result.points;
     } else if (type === "video") {
       const videoId = String(payload.videoId || payload.id || "").trim();
       if (!videoId || videoId.length > 100 || !/^[\w-]+$/.test(videoId)) {
@@ -785,7 +888,7 @@ function registerPointAction_(payload) {
       }
       const title = String(payload.titulo || "").trim().slice(0, 180);
       const username = resolvePointUsername_(email, fallbackName);
-      recordPoint_(
+      const result = recordPoint_(
         email,
         "video",
         POINTS_VALUES.video,
@@ -793,10 +896,11 @@ function registerPointAction_(payload) {
         title ? `Video reproducido: ${title}` : "Video reproducido",
         { username }
       );
-      evaluateVideoAchievements_(email, username);
+      if (result.added) awarded += result.points;
+      awarded += evaluateVideoAchievements_(email, username);
     } else if (type === "libro") {
       const username = resolvePointUsername_(email, fallbackName);
-      recordPoint_(
+      const result = recordPoint_(
         email,
         "libro",
         POINTS_VALUES.book,
@@ -804,10 +908,11 @@ function registerPointAction_(payload) {
         "Descargó el libro Astronomía al viento",
         { username }
       );
+      if (result.added) awarded += result.points;
     } else if (["compra whatsapp", "compra_whatsapp", "compra"].indexOf(type) >= 0) {
       const username = resolvePointUsername_(email, fallbackName);
       const reference = `compra_whatsapp:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`;
-      recordPoint_(
+      const result = recordPoint_(
         email,
         "compra_whatsapp",
         POINTS_VALUES.cartPurchase,
@@ -815,19 +920,44 @@ function registerPointAction_(payload) {
         "Compró productos por WhatsApp",
         { username }
       );
+      if (result.added) awarded += result.points;
     } else {
       throw new Error("Tipo de punto no válido.");
     }
 
-    return { ok: true, puntos: getPointsSummary_(email) };
+    return { ok: true, puntos: getPointsSummary_(email), awarded, firstLogin };
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
 }
 
+function resolveNavigationReward_(rawKey) {
+  const key = String(rawKey == null ? "" : rawKey).trim().toLowerCase().slice(0, 120);
+  if (!key) return null;
+  if (Object.prototype.hasOwnProperty.call(NAVIGATION_POINT_ACTIONS, key)) {
+    return { clave: key, detalle: NAVIGATION_POINT_ACTIONS[key] };
+  }
+  let match = /^hoja_vida_categoria:([a-z0-9-]+)$/.exec(key);
+  if (match && Object.prototype.hasOwnProperty.call(NAVIGATION_CATEGORY_LABELS, match[1])) {
+    return { clave: key, detalle: `Cambió el filtro de categoría: ${NAVIGATION_CATEGORY_LABELS[match[1]]}` };
+  }
+  match = /^hoja_vida_categoria_final:([a-z0-9-]+)$/.exec(key);
+  if (match && Object.prototype.hasOwnProperty.call(NAVIGATION_CATEGORY_LABELS, match[1])) {
+    return { clave: key, detalle: `Llegó al final de la categoría: ${NAVIGATION_CATEGORY_LABELS[match[1]]}` };
+  }
+  match = /^social:([a-z0-9_-]+)$/.exec(key);
+  if (match) {
+    const label = Object.prototype.hasOwnProperty.call(NAVIGATION_SOCIAL_LABELS, match[1])
+      ? NAVIGATION_SOCIAL_LABELS[match[1]]
+      : match[1];
+    return { clave: key, detalle: `Abrió la red social: ${label}` };
+  }
+  return null;
+}
+
 function awardEventActivityPoint_(email, fallbackName, action, eventId, actividad, fecha) {
   const normalizedEmail = normalizeEmail_(email);
-  if (!normalizedEmail || !isValidEmail_(normalizedEmail)) return;
+  if (!normalizedEmail || !isValidEmail_(normalizedEmail)) return 0;
   const safeEventId = String(eventId == null ? "" : eventId).trim();
   const safeActivity = String(actividad == null ? "" : actividad).trim();
   const safeDate = String(fecha == null ? "" : fecha).trim();
@@ -836,7 +966,7 @@ function awardEventActivityPoint_(email, fallbackName, action, eventId, activida
   const points = isAttendance ? POINTS_VALUES.attendance : POINTS_VALUES.registration;
   const label = isAttendance ? "Asistencia" : "Inscripción";
   const username = resolvePointUsername_(normalizedEmail, fallbackName);
-  recordPoint_(
+  const result = recordPoint_(
     normalizedEmail,
     action,
     points,
@@ -844,7 +974,9 @@ function awardEventActivityPoint_(email, fallbackName, action, eventId, activida
     `${label}: ${safeActivity} (${safeDate})`,
     { username }
   );
-  if (isAttendance) evaluateAttendanceAchievements_(normalizedEmail, username);
+  let awarded = result.added ? result.points : 0;
+  if (isAttendance) awarded += evaluateAttendanceAchievements_(normalizedEmail, username);
+  return awarded;
 }
 
 function syncProfilePoints_(email, fallbackName) {
@@ -852,15 +984,15 @@ function syncProfilePoints_(email, fallbackName) {
   const profile = findProfileByEmail_(normalizedEmail);
   const username = (profile && profile.nombre) || resolvePointUsername_(normalizedEmail, fallbackName);
   const today = getPointDateKey_();
+  let awarded = 0;
+  let firstLogin = false;
+  const addPoint = (action, points, reference, detail) => {
+    const result = recordPoint_(normalizedEmail, action, points, reference, detail, { username });
+    if (result.added) awarded += result.points;
+    return result.added;
+  };
 
-  recordPoint_(
-    normalizedEmail,
-    "inicio_sesion",
-    POINTS_VALUES.dailyLogin,
-    `inicio_sesion:${today}`,
-    "Inicio de sesión diario",
-    { username }
-  );
+  addPoint("inicio_sesion", POINTS_VALUES.dailyLogin, `inicio_sesion:${today}`, "Inicio de sesión diario");
 
   const rows = getPointRows_();
   const hasFirstLogin = rows.some((row) => (
@@ -868,29 +1000,16 @@ function syncProfilePoints_(email, fallbackName) {
     (row.accion === "primer_inicio_sesion" || row.referencia === "primer_inicio_sesion")
   ));
   if (!hasFirstLogin) {
-    recordPoint_(
-      normalizedEmail,
-      "primer_inicio_sesion",
-      POINTS_VALUES.firstLogin,
-      "primer_inicio_sesion",
-      "Primer inicio de sesión",
-      { username }
-    );
+    firstLogin = addPoint("primer_inicio_sesion", POINTS_VALUES.firstLogin, "primer_inicio_sesion", "Primer inicio de sesión");
   }
 
   const phone = profile ? String(profile.telefono || "").trim() : "";
   if (phone) {
-    recordPoint_(
-      normalizedEmail,
-      "telefono",
-      POINTS_VALUES.phone,
-      "telefono_registrado",
-      "Teléfono agregado al perfil",
-      { username }
-    );
+    addPoint("telefono", POINTS_VALUES.phone, "telefono_registrado", "Teléfono agregado al perfil");
   }
 
-  evaluateStreakAchievements_(normalizedEmail, username);
+  awarded += evaluateStreakAchievements_(normalizedEmail, username);
+  return { awarded, firstLogin };
 }
 
 function evaluateAttendanceAchievements_(email, username) {
@@ -898,11 +1017,12 @@ function evaluateAttendanceAchievements_(email, username) {
   const rows = getPointRows_();
   const count = countUniquePointReferences_(rows, normalizedEmail, "asistencia");
   const existing = new Set(rows.filter((row) => row.correo === normalizedEmail).map((row) => row.referencia));
+  let awarded = 0;
   POINTS_ACHIEVEMENTS.asistencia.forEach(({ meta, puntos }) => {
     if (count < meta) return;
     const reference = `logro_asistencia_${meta}`;
     if (existing.has(reference)) return;
-    recordPoint_(
+    const result = recordPoint_(
       normalizedEmail,
       "logro",
       puntos,
@@ -910,8 +1030,10 @@ function evaluateAttendanceAchievements_(email, username) {
       `Logro: ${meta} eventos asistidos`,
       { username }
     );
+    if (result.added) awarded += result.points;
     existing.add(reference);
   });
+  return awarded;
 }
 
 function evaluateVideoAchievements_(email, username) {
@@ -919,11 +1041,12 @@ function evaluateVideoAchievements_(email, username) {
   const rows = getPointRows_();
   const count = countUniquePointReferences_(rows, normalizedEmail, "video");
   const existing = new Set(rows.filter((row) => row.correo === normalizedEmail).map((row) => row.referencia));
+  let awarded = 0;
   POINTS_ACHIEVEMENTS.videos.forEach(({ meta, puntos }) => {
     if (count < meta) return;
     const reference = `logro_video_${meta}`;
     if (existing.has(reference)) return;
-    recordPoint_(
+    const result = recordPoint_(
       normalizedEmail,
       "logro",
       puntos,
@@ -931,8 +1054,10 @@ function evaluateVideoAchievements_(email, username) {
       `Logro: ${meta} videos reproducidos`,
       { username }
     );
+    if (result.added) awarded += result.points;
     existing.add(reference);
   });
+  return awarded;
 }
 
 function evaluateStreakAchievements_(email, username) {
@@ -940,11 +1065,12 @@ function evaluateStreakAchievements_(email, username) {
   const rows = getPointRows_();
   const longest = getLongestLoginStreak_(getLoginDayKeys_(rows, normalizedEmail));
   const existing = new Set(rows.filter((row) => row.correo === normalizedEmail).map((row) => row.referencia));
+  let awarded = 0;
   POINTS_ACHIEVEMENTS.racha.forEach(({ meta, puntos }) => {
     if (longest < meta) return;
     const reference = `logro_racha_${meta}`;
     if (existing.has(reference)) return;
-    recordPoint_(
+    const result = recordPoint_(
       normalizedEmail,
       "logro",
       puntos,
@@ -952,8 +1078,10 @@ function evaluateStreakAchievements_(email, username) {
       `Logro: racha de ${meta} días seguidos`,
       { username }
     );
+    if (result.added) awarded += result.points;
     existing.add(reference);
   });
+  return awarded;
 }
 
 function recordPoint_(email, action, points, reference, detail, options) {
@@ -969,7 +1097,7 @@ function recordPoint_(email, action, points, reference, detail, options) {
 
   const rows = getPointRows_();
   if (safeReference && rows.some((row) => row.correo === normalizedEmail && row.referencia === safeReference)) {
-    return { added: false, row: null };
+    return { added: false, row: null, points: 0 };
   }
 
   const username = (options && options.username) || resolvePointUsername_(normalizedEmail, "");
@@ -984,7 +1112,7 @@ function recordPoint_(email, action, points, reference, detail, options) {
     referencia: safeReference,
     detalle: String(detail == null ? "" : detail).trim().slice(0, 240)
   });
-  return { added: true, row };
+  return { added: true, row, points: safePoints };
 }
 
 function getPointRows_() {
@@ -1073,12 +1201,24 @@ function getPointsSummary_(email) {
     puntos: entry.puntos,
     esActual: entry.correo === normalizedEmail
   }));
+  const navegacion = [];
+  const seenNavigation = {};
+  userRows.forEach((row) => {
+    if (row.accion !== "navegacion") return;
+    const reference = String(row.referencia || "");
+    if (reference.indexOf("nav:") !== 0) return;
+    const key = reference.slice(4);
+    if (!key || seenNavigation[key]) return;
+    seenNavigation[key] = true;
+    navegacion.push(key);
+  });
 
   return {
     usuario: names[normalizedEmail],
     total,
     historial,
     historialTotal: userRows.length,
+    navegacion,
     logros: buildPointsAchievements_(rows, normalizedEmail),
     ranking: {
       top,
@@ -1133,8 +1273,58 @@ function buildPointsAchievements_(rows, email) {
       desbloqueado: streak >= meta
     });
   });
+  buildNavigationAchievements_(rows, email).forEach((achievement) => logros.push(achievement));
 
   return logros;
+}
+
+function buildNavigationAchievements_(rows, email) {
+  const claimed = {};
+  rows.forEach((row) => {
+    if (row.correo !== email || row.accion !== "navegacion") return;
+    const reference = String(row.referencia || "");
+    if (reference.indexOf("nav:") === 0) claimed[reference.slice(4)] = true;
+  });
+  const definitions = [];
+  Object.keys(NAVIGATION_POINT_ACTIONS).forEach((key) => {
+    const name = Object.prototype.hasOwnProperty.call(NAVIGATION_ACHIEVEMENT_NAMES, key)
+      ? NAVIGATION_ACHIEVEMENT_NAMES[key]
+      : NAVIGATION_POINT_ACTIONS[key];
+    definitions.push({ key, name });
+  });
+  Object.keys(NAVIGATION_CATEGORY_LABELS).forEach((category) => {
+    const label = NAVIGATION_CATEGORY_LABELS[category];
+    definitions.push({
+      key: `hoja_vida_categoria:${category}`,
+      name: `Filtrar la categoría: ${label}`
+    });
+    definitions.push({
+      key: `hoja_vida_categoria_final:${category}`,
+      name: `Llegar al final de la categoría: ${label}`
+    });
+  });
+  NAVIGATION_ACHIEVEMENT_SOCIAL_KEYS.forEach((key) => {
+    const label = Object.prototype.hasOwnProperty.call(NAVIGATION_SOCIAL_LABELS, key)
+      ? NAVIGATION_SOCIAL_LABELS[key]
+      : key;
+    definitions.push({
+      key: `social:${key}`,
+      name: `Abrir la red social: ${label}`
+    });
+  });
+  return definitions.map(({ key, name }) => {
+    const unlocked = Boolean(claimed[key]);
+    return {
+      id: `navegacion_${key.replace(/[^a-z0-9]+/g, "_")}`,
+      grupo: "Navegación",
+      nombre: name,
+      meta: 1,
+      puntos: POINTS_VALUES.navigation,
+      progreso: unlocked ? 1 : 0,
+      unidad: "vez",
+      desbloqueado: unlocked
+    };
+  });
 }
 
 function countUniquePointReferences_(rows, email, action) {

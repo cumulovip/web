@@ -184,6 +184,7 @@
         cartToggle.setAttribute("aria-pressed", String(open));
       }
       if (open) {
+        window.CumuloPoints?.awardNavigation?.("productos_carrito");
         lastFocused = document.activeElement;
         if (cartClose) cartClose.focus();
       } else if (lastFocused && typeof lastFocused.focus === "function") {
@@ -263,6 +264,7 @@
       if (!product || !isProductVisible(product)) return;
       cart.set(id, (cart.get(id) || 0) + 1);
       renderCart();
+      window.CumuloPoints?.awardNavigation?.("productos_agregar");
     };
 
     const productDialog = document.createElement("dialog");
@@ -373,6 +375,7 @@
 
     const openProductDialog = (product) => {
       if (!product) return;
+      window.CumuloPoints?.awardNavigation?.("productos_abrir");
       productDialogTitle.textContent = product.nombre || "Producto";
       productDialogPrice.textContent = formatPrice(product.precio, "COP");
       productDialogDescription.textContent = product.descripcion || "";
@@ -493,7 +496,12 @@
       event.preventDefault();
       openProductDialog(getProduct(card.dataset.productId));
     });
-    if (sortSelect) sortSelect.addEventListener("change", renderProducts);
+    if (sortSelect) {
+      sortSelect.addEventListener("change", () => {
+        renderProducts();
+        window.CumuloPoints?.awardNavigation?.("productos_ordenar");
+      });
+    }
 
     if (cartItems) {
       cartItems.addEventListener("click", (event) => {

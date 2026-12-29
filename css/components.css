@@ -328,41 +328,48 @@
 
 .points-menu__toggle {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  min-width: 58px;
-  height: 44px;
-  padding: 0 0.65rem;
-  border: 1px solid rgba(250, 204, 21, 0.38);
-  border-radius: var(--radius-pill);
-  background: rgba(250, 204, 21, 0.1);
-  color: var(--yellow);
+  align-items: baseline;
+  gap: 0.25rem;
+  min-width: 0;
+  height: auto;
+  padding: 0.35rem 0.15rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #fff;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.9rem;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
-  transition: color var(--transition), background var(--transition), border-color var(--transition);
+  transition: opacity var(--transition);
 }
 
 .points-menu__toggle:hover,
 .points-menu__toggle:focus-visible,
 .points-menu__toggle[aria-expanded="true"] {
-  border-color: rgba(250, 204, 21, 0.68);
-  background: rgba(250, 204, 21, 0.18);
-  color: var(--yellow-soft);
+  color: #fff;
+  opacity: 0.82;
 }
 
-.points-menu__toggle svg {
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
+.points-menu__toggle:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.7);
+  outline-offset: 3px;
 }
 
 .points-menu__value {
-  color: var(--yellow);
+  color: #fff;
+  font-size: 1.55rem;
+  font-weight: 800;
+  line-height: 0.85;
   font-variant-numeric: tabular-nums;
+}
+
+.points-menu__unit {
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .points-menu__dropdown {
@@ -394,6 +401,13 @@
   border-bottom: 1px solid var(--border);
 }
 
+.points-panel__title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.15rem;
+}
+
 .points-panel__eyebrow {
   margin: 0 0 0.15rem;
   color: var(--muted);
@@ -401,6 +415,38 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.points-panel__title-row .points-panel__eyebrow {
+  margin: 0;
+}
+
+.points-panel__ranking-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  border-radius: 50%;
+  background: rgba(250, 204, 21, 0.08);
+  color: var(--yellow);
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+.points-panel__ranking-icon:hover,
+.points-panel__ranking-icon:focus-visible {
+  border-color: rgba(250, 204, 21, 0.7);
+  background: rgba(250, 204, 21, 0.18);
+  color: var(--yellow-soft);
+}
+
+.points-panel__ranking-icon svg {
+  width: 15px;
+  height: 15px;
 }
 
 .points-panel__total {
@@ -664,6 +710,40 @@
 
 .points-panel__ranking-button {
   width: 100%;
+}
+
+.points-toasts {
+  position: fixed;
+  top: calc(var(--header-h) + 1rem);
+  right: 1rem;
+  z-index: 1400;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  width: min(320px, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.points-toast {
+  max-width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  border-radius: 14px;
+  background: #0b1024;
+  color: #fff;
+  box-shadow: var(--shadow-md);
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.35;
+  opacity: 0;
+  transform: translateY(-0.5rem);
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.points-toast.is-visible {
+  opacity: 1;
+  transform: none;
 }
 
 .profile-dialog {
@@ -1826,7 +1906,8 @@ body.view-productos .floating-cart {
     right: auto;
     left: 50%;
     width: min(380px, calc(100vw - 1.5rem));
-    max-height: calc(100vh - var(--header-h) - 1.5rem);
+    max-height: min(640px, calc(100vh - var(--header-h) - 5.5rem));
+    max-height: min(640px, calc(100dvh - var(--header-h) - 5.5rem));
     transform: translateX(-50%);
   }
 
@@ -1915,9 +1996,28 @@ body.view-productos .floating-cart {
 
 @media (max-width: 760px) {
   .points-menu__toggle {
-    min-width: 54px;
-    padding: 0 0.55rem;
-    font-size: 0.74rem;
+    padding: 0.3rem 0;
+    font-size: 0.78rem;
+  }
+
+  .points-menu__value {
+    font-size: 1.35rem;
+  }
+
+  .points-menu__unit {
+    font-size: 0.78rem;
+  }
+
+  .points-toasts {
+    right: 0;
+    left: 0;
+    align-items: center;
+    width: 100%;
+    padding: 0 1rem;
+  }
+
+  .points-toast {
+    text-align: center;
   }
 
   .profile-menu__toggle {
@@ -1939,4 +2039,51 @@ body.view-productos .floating-cart {
     max-width: 130px;
     font-size: 0.58rem;
   }
+}
+
+.points-welcome {
+  width: min(540px, calc(100vw - 2rem));
+}
+
+.points-welcome__panel {
+  max-height: min(720px, 86vh);
+  max-height: min(720px, 86dvh);
+}
+
+.points-welcome__body {
+  display: grid;
+  gap: 0.85rem;
+  color: var(--text-soft);
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+
+.points-welcome__body p {
+  margin: 0;
+}
+
+.points-welcome__lead {
+  color: #fff;
+  font-size: 1.02rem;
+}
+
+.points-welcome__lead strong,
+.points-welcome__body strong {
+  color: var(--yellow);
+}
+
+.points-welcome__list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--text-soft);
+}
+
+.points-welcome__list li::marker {
+  color: var(--yellow);
+}
+
+.points-welcome__body .btn {
+  margin-top: 0.35rem;
 }

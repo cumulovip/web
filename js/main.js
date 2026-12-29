@@ -235,7 +235,7 @@
     return payload.puntos;
   };
 
-  const registerPoint = async ({ email, usuario = "", tipo = "perfil", videoId = "", titulo = "" }) => {
+  const registerPoint = async ({ email, usuario = "", tipo = "perfil", videoId = "", titulo = "", clave = "" }) => {
     if (!email) throw new Error("Inicia sesión para registrar puntos.");
     const payload = await postAppsScript({
       action: "registrarPunto",
@@ -244,6 +244,7 @@
       tipo,
       videoId,
       titulo,
+      clave,
       operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
     });
     if (!payload || payload.ok !== true || !payload.puntos) {
@@ -692,6 +693,7 @@
         }
         anchor.title = link.label;
         anchor.setAttribute("aria-label", link.label);
+        anchor.dataset.socialKey = key;
         const label = compact ? (link.short || link.label) : link.label;
         const iconOnly = variant === "contact" || variant === "footer";
         anchor.innerHTML = iconOnly
@@ -829,6 +831,7 @@
         window.scrollTo({ top: previousScrollY, behavior: "auto" });
       }
       observeReveals(target);
+      window.dispatchEvent(new CustomEvent("cumulo:view-change", { detail: { id: target.id } }));
     };
 
     const scrollToHashTarget = (id) => {
@@ -1062,6 +1065,7 @@
     document.querySelectorAll("[data-layout-controls]").forEach((controls) => {
       const target = document.getElementById(controls.dataset.layoutTarget || "");
       if (!target) return;
+      const isVideosLayout = controls.dataset.layoutTarget === "youtubeGrid";
       const buttons = Array.from(controls.querySelectorAll("[data-layout-option]"));
       const setLayout = (layout) => {
         const isList = layout === "list";
@@ -1074,7 +1078,13 @@
         });
       };
       buttons.forEach((button) => {
-        button.addEventListener("click", () => setLayout(button.dataset.layoutOption));
+        button.addEventListener("click", () => {
+          const changed = !button.classList.contains("is-active");
+          setLayout(button.dataset.layoutOption);
+          if (changed && isVideosLayout) {
+            window.CumuloPoints?.awardNavigation?.("grabaciones_layout");
+          }
+        });
       });
       const isMobile = typeof window.matchMedia === "function" &&
         window.matchMedia("(max-width: 760px)").matches;

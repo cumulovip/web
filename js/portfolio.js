@@ -250,6 +250,8 @@
       const setFlipped = (flipped) => {
         card.classList.toggle("is-flipped", flipped);
         card.setAttribute("aria-expanded", String(flipped));
+        window.CumuloPoints?.awardNavigation?.("hoja_vida_ficha");
+        window.CumuloPoints?.awardNavigation?.("hoja_vida_semillero_girar");
       };
       card.addEventListener("click", (clickEvent) => {
         const target = clickEvent.target instanceof Element ? clickEvent.target : null;
@@ -574,24 +576,32 @@
       citySelect.addEventListener("change", () => {
         filters.city = citySelect.value;
         renderEvents();
+        if (citySelect.value) window.CumuloPoints?.awardNavigation?.("hoja_vida_ciudad");
       });
     }
     if (yearSelect) {
       yearSelect.addEventListener("change", () => {
         filters.year = yearSelect.value;
         renderEvents();
+        if (yearSelect.value) window.CumuloPoints?.awardNavigation?.("hoja_vida_anio");
       });
     }
     if (categorySelect) {
       categorySelect.addEventListener("change", () => {
         filters.category = categorySelect.value;
         renderEvents();
+        if (categorySelect.value) {
+          window.CumuloPoints?.awardNavigation?.(`hoja_vida_categoria:${categorySelect.value}`);
+        }
       });
     }
     if (typeSelect) {
       typeSelect.addEventListener("change", () => {
         filters.type = typeSelect.value === "semillero" ? "semillero" : "externos";
         renderEvents();
+        if (filters.type === "semillero") {
+          window.CumuloPoints?.awardNavigation?.("hoja_vida_semillero");
+        }
       });
     }
     if (clearButton) {
@@ -613,6 +623,7 @@
       const selectedEvent = events.find((item) => getEventTitle(item) === eventTitle);
       if (!selectedEvent) return;
       event.preventDefault();
+      window.CumuloPoints?.awardNavigation?.("hoja_vida_ficha");
       openEventDialog(selectedEvent);
     });
 

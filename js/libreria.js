@@ -100,6 +100,7 @@
   const goToPage = async (target, direction) => {
     if (!pdf || busy) return;
     if (target < 1 || target > pdf.numPages) return;
+    if (currentPage === 1 && target > 1) window.CumuloPoints?.awardNavigation?.("libreria_pagina");
     busy = true;
     const turnClass = direction > 0 ? "is-turning-next" : "is-turning-prev";
     stage.classList.remove("is-turning-next", "is-turning-prev");

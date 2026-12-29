@@ -248,6 +248,7 @@
         grid.querySelectorAll(".video-card.is-active").forEach((activeCard) => activeCard.classList.remove("is-active"));
         playingCard.classList.add("is-active");
         window.CumuloPoints?.awardPoint?.({ tipo: "video", videoId: video.id, titulo: video.titulo });
+        window.CumuloPoints?.awardNavigation?.("grabaciones_reproducir");
       };
       if (expandToFullWidth) window.requestAnimationFrame(startPlayback);
       else startPlayback();
@@ -277,6 +278,7 @@
         player.replaceChildren(iframe, closeButton);
         requestPlay();
         window.CumuloPoints?.awardPoint?.({ tipo: "video", videoId: video.id, titulo: video.titulo });
+        window.CumuloPoints?.awardNavigation?.("grabaciones_reproducir");
       } else {
         const thumb = video.miniatura || `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/hqdefault.jpg`;
         player.innerHTML = `
@@ -312,9 +314,18 @@
         button.textContent = category;
         button.setAttribute("aria-pressed", String(category === activeCategory));
         button.addEventListener("click", () => {
+          const changed = activeCategory !== category;
           activeCategory = category;
           renderCategories();
           renderGallery();
+          if (changed) {
+            const navigation = category === "Astrolecturas"
+              ? "grabaciones_playlist_astrolecturas"
+              : category === "Divulgación"
+                ? "grabaciones_playlist_divulgacion"
+                : "";
+            if (navigation) window.CumuloPoints?.awardNavigation?.(navigation);
+          }
         });
         fragment.appendChild(button);
       });
