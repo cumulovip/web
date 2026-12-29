@@ -525,7 +525,12 @@
       openProductDialog(getProduct(card.dataset.productId));
     });
     if (searchInput) {
-      const updateSearch = () => renderProducts();
+      const updateSearch = () => {
+        renderProducts();
+        if (String(searchInput.value || "").trim()) {
+          window.CumuloPoints?.awardNavigation?.("productos_buscar");
+        }
+      };
       searchInput.addEventListener("input", updateSearch);
       searchInput.addEventListener("search", updateSearch);
     }

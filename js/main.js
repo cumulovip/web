@@ -54,8 +54,7 @@
       }
     },
     profile: {
-      appsScriptUrl: "https://script.google.com/macros/s/AKfycbzXLTWIy8mi1amvpGCp4l2IYY_iLodRqGlU6jalXvATqwlcbTV8iJUDs4ZpL1cc1yAq7A/exec",
-      passportUrl: "pasaporte.html"
+      appsScriptUrl: "https://script.google.com/macros/s/AKfycbzXLTWIy8mi1amvpGCp4l2IYY_iLodRqGlU6jalXvATqwlcbTV8iJUDs4ZpL1cc1yAq7A/exec"
     },
     cv: {
       canvaUrl: "https://canva.link/39stqt8iw43altp"

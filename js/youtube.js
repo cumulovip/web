@@ -325,7 +325,12 @@
     };
 
     if (searchInput) {
-      const updateSearch = () => renderGallery();
+      const updateSearch = () => {
+        renderGallery();
+        if (String(searchInput.value || "").trim()) {
+          window.CumuloPoints?.awardNavigation?.("grabaciones_buscar");
+        }
+      };
       searchInput.addEventListener("input", updateSearch);
       searchInput.addEventListener("search", updateSearch);
     }

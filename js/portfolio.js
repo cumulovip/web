@@ -6,7 +6,6 @@
     fetchSheet,
     fetchEvents,
     escapeHTML,
-    advanceImageVariant,
     renderState,
     renderSkeletons,
     observeReveals
@@ -188,15 +187,6 @@
       });
     }
   };
-
-  const activitiesGrid = document.getElementById("activitiesGrid");
-  if (activitiesGrid) {
-    activitiesGrid.addEventListener("click", (event) => {
-      const card = event.target.closest(".activity-card");
-      if (!card || !activitiesGrid.contains(card)) return;
-      advanceImageVariant(card.querySelector("img"));
-    });
-  }
 
     const OTHER_CITIES = [
       "Palmira", "Fómeque", "Villa de Leyva", "Cajicá", "Mosquera",
@@ -483,12 +473,17 @@
     const matchesType = (event, type) => (
       type === "semillero" ? hasSemilleroMarker(event) : !hasSemilleroMarker(event)
     );
+    const matchesActiveFilters = (event) => (
+      matchesType(event, filters.type) &&
+      matchesRegion(filters.city, event) &&
+      (!filters.year || getEventYear(event) === filters.year) &&
+      matchesCategory(event)
+    );
     const matchesOtherFilters = (event, excludedFilter) => (
       (excludedFilter === "type" || matchesType(event, filters.type)) &&
       (excludedFilter === "city" || matchesRegion(filters.city, event)) &&
       (excludedFilter === "year" || !filters.year || getEventYear(event) === filters.year) &&
-      (excludedFilter === "category" || matchesCategory(event)) &&
-      (excludedFilter === "search" || matchesEventSearch(event, filters.search))
+      (excludedFilter === "category" || matchesCategory(event))
     );
     const syncFilterOptions = () => {
       const availableTypes = TYPE_OPTIONS.filter((option) => (
@@ -570,23 +565,18 @@
 
     const renderEvents = () => {
       syncFilterOptions();
-      const filtered = events.filter((event) => {
-        const semilleroMatch = matchesType(event, filters.type);
-        const cityMatch = matchesRegion(filters.city, event);
-        const yearMatch = !filters.year || getEventYear(event) === filters.year;
-        const categoryMatch = matchesCategory(event);
-        const searchMatch = matchesEventSearch(event, filters.search);
-        return semilleroMatch && cityMatch && yearMatch && categoryMatch && searchMatch;
-      });
+      const hasSearch = Boolean(normalizeSearchText(filters.search));
+      const filtered = events.filter((event) => (
+        hasSearch ? matchesEventSearch(event, filters.search) : matchesActiveFilters(event)
+      ));
       if (count) {
         count.textContent = `Se muestran ${filtered.length} eventos:`;
       }
       syncControls();
       if (!filtered.length) {
-        const hasSearch = Boolean(normalizeSearchText(filters.search));
         renderState(grid, {
           title: hasSearch ? "Sin eventos para tu búsqueda" : "Sin eventos para estos filtros",
-          message: hasSearch ? "Prueba con otro término o limpia los filtros." : "Prueba seleccionando otra ciudad, año o categoría."
+          message: hasSearch ? "Prueba con otro término o limpia la búsqueda." : "Prueba seleccionando otra ciudad, año o categoría."
         });
         return;
       }
@@ -632,6 +622,9 @@
       const updateSearch = () => {
         filters.search = searchInput.value;
         renderEvents();
+        if (normalizeSearchText(filters.search)) {
+          window.CumuloPoints?.awardNavigation?.("hoja_vida_buscar");
+        }
       };
       searchInput.addEventListener("input", updateSearch);
       searchInput.addEventListener("search", updateSearch);

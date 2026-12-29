@@ -540,20 +540,15 @@
     }
   };
 
-  const passportUrl = String(CONFIG.profile && CONFIG.profile.passportUrl || "").trim();
-  if (passportUrl) {
-    try {
-      const url = new URL(passportUrl, window.location.href);
-      if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("La URL debe usar HTTP o HTTPS.");
-      passportLink.href = url.toString();
-      passportLink.removeAttribute("aria-disabled");
-      passportLink.removeAttribute("tabindex");
-      passportLink.removeAttribute("title");
-    } catch (error) {
-      passportLink.title = "Configura una URL válida en CONFIG.profile.passportUrl";
-      console.error("La URL del pasaporte virtual no es válida.", error);
+  passportLink.addEventListener("click", (event) => {
+    event.preventDefault();
+    setDropdownOpen(false);
+    if (window.CumuloPassport && typeof window.CumuloPassport.open === "function") {
+      window.CumuloPassport.open();
+      return;
     }
-  }
+    console.error("No se pudo abrir el pasaporte virtual.");
+  });
 
   menu.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;

@@ -35,34 +35,26 @@
     <button class="points-menu__toggle" id="pointsMenuToggle" type="button" aria-label="Ver tus puntos" aria-expanded="false" aria-controls="pointsMenuDropdown">
       <span class="points-menu__value" data-points-value>0</span>
       <span class="points-menu__unit">pts</span>
+      <span class="points-menu__delta" data-points-delta hidden></span>
     </button>
     <div class="points-menu__dropdown" id="pointsMenuDropdown" hidden>
       <div class="points-panel__head">
-        <div>
-          <div class="points-panel__title-row">
-            <p class="points-panel__eyebrow">Tus puntos</p>
-            <button class="points-panel__ranking-icon" type="button" data-points-ranking aria-label="Ver ranking" title="Ver ranking">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M4 20v-9h4v9"/>
-                <path d="M10 20V4h4v16"/>
-                <path d="M16 20v-6h4v6"/>
-                <path d="M2 20h20"/>
-              </svg>
-            </button>
-          </div>
-          <p class="points-panel__total"><strong data-points-total>0</strong> pts</p>
+        <div class="points-tabs" role="tablist" aria-label="Información de puntos">
+          <button class="points-tab is-active" type="button" role="tab" id="pointsTabHistory" data-points-view="history" aria-selected="true" aria-controls="pointsPanelBody">Historial</button>
+          <button class="points-tab" type="button" role="tab" id="pointsTabAchievements" data-points-view="achievements" aria-selected="false" aria-controls="pointsPanelBody" tabindex="-1">Logros</button>
+          <button class="points-tab" type="button" role="tab" id="pointsTabRanking" data-points-view="ranking" aria-selected="false" aria-controls="pointsPanelBody" tabindex="-1">Ranking</button>
         </div>
         <button class="points-panel__close" type="button" data-points-close aria-label="Cerrar">×</button>
       </div>
-      <div class="points-panel__body" data-points-content></div>
+      <div class="points-panel__body" id="pointsPanelBody" role="tabpanel" aria-labelledby="pointsTabHistory" data-points-content></div>
     </div>
   `;
-  profileMenu.parentNode.insertBefore(wrapper, profileMenu);
+  profileMenu.parentNode.insertBefore(wrapper, profileMenu.nextSibling);
 
   const toggle = wrapper.querySelector("#pointsMenuToggle");
   const valueEl = wrapper.querySelector("[data-points-value]");
+  const deltaEl = wrapper.querySelector("[data-points-delta]");
   const dropdown = wrapper.querySelector("#pointsMenuDropdown");
-  const totalEl = wrapper.querySelector("[data-points-total]");
   const content = wrapper.querySelector("[data-points-content]");
 
   const toastStack = document.createElement("div");
@@ -75,13 +67,18 @@
   let summary = null;
   let loading = false;
   let errorMessage = "";
-  let view = "points";
+  let view = "history";
   let requestSerial = 0;
   let syncingEmail = "";
   let pendingSync = null;
   let welcomeDialog = null;
   let welcomeTimer = 0;
   let scrollScheduled = false;
+  let displayedTotalOverride = null;
+  let displayedTotalFloor = null;
+  let pendingDelta = 0;
+  let deltaFadeTimer = 0;
+  let deltaFinalTimer = 0;
   const awardedOnce = new Set();
   const claimedNavigation = new Set();
 
@@ -108,11 +105,68 @@
     return `${match[3]}/${match[2]}/${match[1]}`;
   };
 
-  const getTotalForDisplay = () => {
-    if (summary) return summary.total;
+  const getActualTotal = () => {
+    if (summary) return Number(summary.total) || 0;
     if (!currentProfile) return 0;
     const cached = readCachedTotal(currentProfile.email);
     return cached === null ? 0 : Number(cached) || 0;
+  };
+
+  const getTotalForDisplay = () => {
+    if (displayedTotalOverride !== null) return displayedTotalOverride;
+    const actual = getActualTotal();
+    if (displayedTotalFloor !== null) {
+      if (actual >= displayedTotalFloor) displayedTotalFloor = null;
+      else return displayedTotalFloor;
+    }
+    return actual;
+  };
+
+  const resetPointsDelta = () => {
+    if (deltaFadeTimer) window.clearTimeout(deltaFadeTimer);
+    if (deltaFinalTimer) window.clearTimeout(deltaFinalTimer);
+    deltaFadeTimer = 0;
+    deltaFinalTimer = 0;
+    displayedTotalOverride = null;
+    displayedTotalFloor = null;
+    pendingDelta = 0;
+    if (deltaEl) {
+      deltaEl.hidden = true;
+      deltaEl.textContent = "";
+      deltaEl.classList.remove("is-visible");
+    }
+  };
+
+  const showPointsDelta = (amount) => {
+    const value = Math.round(Number(amount));
+    if (!Number.isFinite(value) || value <= 0 || !currentProfile) return;
+    if (displayedTotalOverride === null) {
+      const shown = Number(valueEl.textContent);
+      displayedTotalOverride = Number.isFinite(shown) ? shown : getActualTotal();
+    }
+    pendingDelta += value;
+    displayedTotalFloor = displayedTotalOverride + pendingDelta;
+    if (deltaFadeTimer) window.clearTimeout(deltaFadeTimer);
+    if (deltaFinalTimer) window.clearTimeout(deltaFinalTimer);
+    deltaEl.textContent = `+${pendingDelta}`;
+    deltaEl.hidden = false;
+    deltaEl.classList.remove("is-visible");
+    void deltaEl.offsetWidth;
+    deltaEl.classList.add("is-visible");
+    render();
+    deltaFadeTimer = window.setTimeout(() => {
+      deltaFadeTimer = 0;
+      deltaEl.classList.remove("is-visible");
+    }, 1450);
+    deltaFinalTimer = window.setTimeout(() => {
+      deltaFinalTimer = 0;
+      displayedTotalOverride = null;
+      pendingDelta = 0;
+      deltaEl.hidden = true;
+      deltaEl.textContent = "";
+      deltaEl.classList.remove("is-visible");
+      render();
+    }, 1750);
   };
 
   const notifyAwarded = (pointsOrAwards, fallbackReason = "") => {
@@ -122,14 +176,19 @@
           reason: item ? String(item.motivo || item.reason || "").trim() : ""
         }))
       : [{ points: pointsOrAwards, reason: String(fallbackReason || "").trim() }];
+    let totalAmount = 0;
     awards.forEach((award) => {
       const amount = Math.round(Number(award.points));
       if (!Number.isFinite(amount) || amount <= 0) return;
+      totalAmount += amount;
       const reason = (award.reason || "participar en la página").replace(/[.!?]+$/, "");
       const toast = document.createElement("div");
       toast.className = "points-toast";
       toast.setAttribute("role", "status");
-      toast.textContent = `Ganaste ${amount} ${amount === 1 ? "punto" : "puntos"} por ${reason}. Sigue navegando para ganar más.`;
+      toast.innerHTML = `
+        <span class="points-toast__message">Ganaste ${escapeHTML(amount)} ${amount === 1 ? "punto" : "puntos"} por ${escapeHTML(reason)}.</span>
+        <span class="points-toast__sub">Sigue navegando para ganar más.</span>
+      `;
       toastStack.appendChild(toast);
       window.requestAnimationFrame(() => toast.classList.add("is-visible"));
       window.setTimeout(() => {
@@ -137,6 +196,7 @@
         window.setTimeout(() => toast.remove(), 240);
       }, 3200);
     });
+    if (totalAmount > 0) showPointsDelta(totalAmount);
   };
 
   const notifyAwardResult = (result) => {
@@ -250,24 +310,8 @@
     if (key) awardNavigation(key);
   };
 
-  const renderPointsView = () => {
-    if (loading && !summary) {
-      return '<p class="points-state">Cargando tus puntos…</p>';
-    }
-    if (errorMessage && !summary) {
-      return `
-        <div class="points-state points-state--error">
-          <p>${escapeHTML(errorMessage)}</p>
-          <button class="btn btn--ghost btn--sm" type="button" data-points-retry>Reintentar</button>
-        </div>
-      `;
-    }
-    if (!summary) {
-      return '<p class="points-state">Cargando tus puntos…</p>';
-    }
-
+  const renderHistoryView = () => {
     const history = Array.isArray(summary.historial) ? summary.historial : [];
-    const achievements = Array.isArray(summary.logros) ? summary.logros : [];
     const historyHTML = history.length
       ? `<ul class="points-history">${history.map((item) => `
           <li class="points-history__item">
@@ -283,6 +327,17 @@
     const historyNote = summary.historialTotal > history.length
       ? `<p class="points-note">Mostrando los últimos ${history.length} de ${summary.historialTotal} movimientos.</p>`
       : "";
+
+    return `
+      <section class="points-section">
+        ${historyHTML}
+        ${historyNote}
+      </section>
+    `;
+  };
+
+  const renderAchievementsView = () => {
+    const achievements = Array.isArray(summary.logros) ? summary.logros : [];
     const achievementsHTML = achievements.length
       ? `<ul class="points-achievements">${achievements.map((achievement) => `
           <li class="points-achievement${achievement.desbloqueado ? " is-unlocked" : ""}">
@@ -298,19 +353,12 @@
 
     return `
       <section class="points-section">
-        <h3 class="points-section__title">Historial</h3>
-        ${historyHTML}
-        ${historyNote}
-      </section>
-      <section class="points-section">
-        <h3 class="points-section__title">Logros</h3>
         ${achievementsHTML}
       </section>
     `;
   };
 
   const renderRankingView = () => {
-    if (!summary) return renderPointsView();
     const ranking = summary.ranking || {};
     const top = Array.isArray(ranking.top) ? ranking.top : [];
     const current = ranking.usuario || null;
@@ -340,20 +388,47 @@
         <ol class="points-ranking-list">${rowsHTML}</ol>
         ${currentHTML}
       </section>
-      <div class="points-panel__footer">
-        <button class="btn btn--ghost btn--sm points-panel__ranking-button" type="button" data-points-back>Volver a mis puntos</button>
-      </div>
     `;
+  };
+
+  const renderPointsView = () => {
+    if (loading && !summary) {
+      return '<p class="points-state">Cargando tus puntos…</p>';
+    }
+    if (errorMessage && !summary) {
+      return `
+        <div class="points-state points-state--error">
+          <p>${escapeHTML(errorMessage)}</p>
+          <button class="btn btn--ghost btn--sm" type="button" data-points-retry>Reintentar</button>
+        </div>
+      `;
+    }
+    if (!summary) {
+      return '<p class="points-state">Cargando tus puntos…</p>';
+    }
+    if (view === "achievements") return renderAchievementsView();
+    if (view === "ranking") return renderRankingView();
+    return renderHistoryView();
+  };
+
+  const renderTabs = () => {
+    wrapper.querySelectorAll("[data-points-view]").forEach((tab) => {
+      const active = tab.dataset.pointsView === view;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      if (active && tab.id) content.setAttribute("aria-labelledby", tab.id);
+    });
   };
 
   const render = () => {
     if (!currentProfile) return;
     const total = getTotalForDisplay();
     valueEl.textContent = String(total);
-    totalEl.textContent = String(total);
     if (summary) writeCachedTotal(currentProfile.email, summary.total);
     syncClaimedNavigation();
-    content.innerHTML = view === "ranking" ? renderRankingView() : renderPointsView();
+    renderTabs();
+    content.innerHTML = renderPointsView();
     toggle.setAttribute("aria-label", `Ver tus puntos: ${total}`);
   };
 
@@ -437,7 +512,7 @@
     toggle.setAttribute("aria-expanded", String(open));
     wrapper.classList.toggle("is-open", open);
     if (open) {
-      view = "points";
+      view = "history";
       render();
       refreshPoints();
     }
@@ -456,11 +531,12 @@
       summary = null;
       loading = false;
       errorMessage = "";
-      view = "points";
+      view = "history";
       pendingSync = null;
       requestSerial += 1;
       awardedOnce.clear();
       claimedNavigation.clear();
+      resetPointsDelta();
       if (welcomeTimer) {
         window.clearTimeout(welcomeTimer);
         welcomeTimer = 0;
@@ -477,10 +553,11 @@
       summary = null;
       errorMessage = "";
       loading = false;
-      view = "points";
+      view = "history";
       requestSerial += 1;
       awardedOnce.clear();
       claimedNavigation.clear();
+      resetPointsDelta();
       if (welcomeTimer) {
         window.clearTimeout(welcomeTimer);
         welcomeTimer = 0;
@@ -520,13 +597,14 @@
         titulo: payload.titulo || "",
         clave: payload.clave || ""
       });
-      if (result && result.puntos && currentProfile && currentProfile.email === email) {
+      const isCurrent = Boolean(currentProfile && currentProfile.email === email);
+      if (result && result.puntos && isCurrent) {
         summary = result.puntos;
         loading = false;
         errorMessage = "";
-        render();
       }
-      if (currentProfile && currentProfile.email === email) notifyAwardResult(result);
+      if (isCurrent) notifyAwardResult(result);
+      if (result && result.puntos && isCurrent) render();
       return result;
     } catch (error) {
       if (onceKey) awardedOnce.delete(onceKey);
@@ -570,19 +648,13 @@
       toggle.focus();
       return;
     }
-    if (target.closest("[data-points-ranking]")) {
-      view = "ranking";
-      awardNavigation("ranking_abrir");
+    const tab = target.closest("[data-points-view]");
+    if (tab) {
+      const nextView = tab.dataset.pointsView;
+      if (!nextView || nextView === view) return;
+      view = nextView;
+      if (view === "ranking") awardNavigation("ranking_abrir");
       render();
-      const backButton = dropdown.querySelector("[data-points-back]");
-      if (backButton) backButton.focus();
-      return;
-    }
-    if (target.closest("[data-points-back]")) {
-      view = "points";
-      render();
-      const rankingButton = dropdown.querySelector("[data-points-ranking]");
-      if (rankingButton) rankingButton.focus();
       return;
     }
     if (target.closest("[data-points-retry]")) {
