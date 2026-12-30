@@ -3505,8 +3505,108 @@ function migrarCategoriasEventos() {
   }
 }
 
+const EVENT_CATEGORY_AFICHE_SLUGS = {
+  "Festival": ["festival"],
+  "Conferencias": ["conferencias"],
+  "Talleres": ["talleres"],
+  "Eventos astronómicos": ["eventos-astronomicos"],
+  "Observación por telescopio": ["observacion-por-telescopio", "observacion-telescopio", "observaciones-por-telescopio"],
+  "Visitas a colegios": ["visitas-colegios", "visitas-a-colegios", "visita-a-colegios"],
+  "Visitas a universidades": ["visitas-universidades", "visitas-a-universidades"],
+  "Visitas a observatorios": ["visitas-a-observatorios", "visitas-observatorios", "visitas-a-observatorio"],
+  "Domo planetario": ["domo-planetario", "domo"],
+  "Actividades del semillero": ["actividades-del-semillero", "actividades-semillero", "semillero"],
+  "Astrolecturas": ["astrolecturas"],
+  "Capacitaciones": ["capacitaciones"],
+  "Astrocine": ["astrocine"]
+};
+
+function eventAficheSlugs_(category) {
+  const label = resolveEventCategory_(category);
+  const configured = EVENT_CATEGORY_AFICHE_SLUGS[label];
+  if (configured) return configured;
+  const generic = driveImageSlug_(category);
+  return generic ? [generic] : [];
+}
+
+function eventAficheDate_(value) {
+  try {
+    return formatImageDate_(String(value || "").trim());
+  } catch (error) {
+    return "";
+  }
+}
+
+function getEventAficheUrls_(events) {
+  const urls = events.map(() => "");
+  const candidates = {};
+  events.forEach((event) => {
+    const date = eventAficheDate_(event.fechaTexto);
+    if (!date) return;
+    const categories = Array.isArray(event.categorias) ? event.categorias : [];
+    categories.forEach((category) => {
+      eventAficheSlugs_(category).forEach((slug) => {
+        candidates[`${date}_${slug}.webp`] = true;
+      });
+    });
+  });
+  const pending = Object.keys(candidates);
+  if (!pending.length) return urls;
+  const found = {};
+  let remaining = pending.length;
+
+  const visit = (folder) => {
+    const files = folder.getFiles();
+    while (remaining > 0 && files.hasNext()) {
+      const file = files.next();
+      if (file.isTrashed()) continue;
+      const key = normalizeKey_(file.getName());
+      if (candidates[key] && !found[key]) {
+        found[key] = file;
+        remaining -= 1;
+      }
+    }
+    if (remaining <= 0) return;
+    const subfolders = folder.getFolders();
+    while (remaining > 0 && subfolders.hasNext()) {
+      const subfolder = subfolders.next();
+      if (subfolder.isTrashed()) continue;
+      visit(subfolder);
+    }
+  };
+
+  try {
+    visit(DriveApp.getFolderById(AFICHES_FOLDER_ID));
+  } catch (error) {
+    console.error("No se pudieron consultar los afiches de eventos:", error);
+    return urls;
+  }
+
+  events.forEach((event, index) => {
+    const date = eventAficheDate_(event.fechaTexto);
+    if (!date) return;
+    const categories = Array.isArray(event.categorias) ? event.categorias : [];
+    for (let categoryIndex = 0; categoryIndex < categories.length; categoryIndex += 1) {
+      const slugs = eventAficheSlugs_(categories[categoryIndex]);
+      for (let slugIndex = 0; slugIndex < slugs.length; slugIndex += 1) {
+        const key = normalizeKey_(`${date}_${slugs[slugIndex]}.webp`);
+        if (found[key]) {
+          urls[index] = driveImageUrl_(found[key]);
+          return;
+        }
+      }
+    }
+  });
+  return urls;
+}
+
 function getEvents_() {
-  return getEventsFromLayout_(getEventLayout_(getEventSheet_()));
+  const events = getEventsFromLayout_(getEventLayout_(getEventSheet_()));
+  const afiches = getEventAficheUrls_(events);
+  events.forEach((event, index) => {
+    event.afiche = afiches[index] || "";
+  });
+  return events;
 }
 
 function createCalendarEvent_(payload, lock) {

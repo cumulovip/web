@@ -20,7 +20,6 @@
     canje: "Canje"
   };
   const POINT_FILTERS = [
-    { value: "all", label: "Todos" },
     { value: "navegacion", label: "Navegación" },
     { value: "participacion", label: "Participación" },
     { value: "retos", label: "Retos" }
@@ -51,7 +50,7 @@
           <button class="points-tab is-active" type="button" role="tab" id="pointsTabHistory" data-points-view="history" aria-selected="true" aria-controls="pointsPanelBody">Historial</button>
           <button class="points-tab" type="button" role="tab" id="pointsTabAchievements" data-points-view="achievements" aria-selected="false" aria-controls="pointsPanelBody" tabindex="-1">Pendientes</button>
           <button class="points-tab" type="button" role="tab" id="pointsTabRanking" data-points-view="ranking" aria-selected="false" aria-controls="pointsPanelBody" tabindex="-1">Ranking</button>
-          <button class="points-tab points-tab--redeem" type="button" role="tab" id="pointsTabRedeem" data-points-view="redeem" aria-selected="false" aria-controls="pointsPanelBody" tabindex="-1">Redimir</button>
+          <button class="points-tab" type="button" role="tab" id="pointsTabRedeem" data-points-view="redeem" aria-selected="false" aria-controls="pointsPanelBody" tabindex="-1">Redimir</button>
         </div>
         <button class="points-panel__close" type="button" data-points-close aria-label="Cerrar">×</button>
       </div>
@@ -77,8 +76,8 @@
   let loading = false;
   let errorMessage = "";
   let view = "history";
-  let historyFilter = "all";
-  let achievementFilter = "all";
+  let historyFilter = "navegacion";
+  let achievementFilter = "navegacion";
   let requestSerial = 0;
   let syncingEmail = "";
   let pendingSync = null;
@@ -377,14 +376,14 @@
       <div class="points-filters" role="group" aria-label="${label}">
         ${POINT_FILTERS.map((filter) => `
           <button class="points-filter${filter.value === activeFilter ? " is-active" : ""}" type="button" data-points-filter-kind="${kind}" data-points-filter="${filter.value}" aria-pressed="${filter.value === activeFilter}">${filter.label}</button>
-        `).join("")}
+        `).join('<span class="points-filters__separator" aria-hidden="true">|</span>')}
       </div>
     `;
   };
 
   const renderHistoryView = () => {
     const history = Array.isArray(summary.historial) ? summary.historial : [];
-    const filteredHistory = history.filter((item) => historyFilter === "all" || getHistoryCategory(item) === historyFilter);
+    const filteredHistory = history.filter((item) => getHistoryCategory(item) === historyFilter);
     const historyHTML = filteredHistory.length
       ? `<ul class="points-history">${filteredHistory.map((item) => {
           const isRedeem = String(item.accion || "").trim().toLowerCase() === "canje";
@@ -400,9 +399,9 @@
             </li>
           `;
         }).join("")}</ul>`
-      : `<p class="points-empty">${historyFilter === "all"
-          ? "Aún no tienes movimientos. Inicia sesión cada día, participa en eventos y abre grabaciones para sumar puntos."
-          : "No tienes movimientos en esta categoría."}</p>`;
+      : `<p class="points-empty">${history.length
+          ? "No tienes movimientos en esta categoría."
+          : "Aún no tienes movimientos. Inicia sesión cada día, participa en eventos y abre grabaciones para sumar puntos."}</p>`;
     const historyNote = summary.historialTotal > history.length
       ? `<p class="points-note">Mostrando los últimos ${history.length} de ${summary.historialTotal} movimientos.</p>`
       : "";
@@ -418,9 +417,9 @@
 
   const renderAchievementsView = () => {
     const achievements = Array.isArray(summary.logros) ? summary.logros : [];
-    const pendingAchievements = achievements
-      .filter((achievement) => !achievement.desbloqueado)
-      .filter((achievement) => achievementFilter === "all" || getAchievementCategory(achievement) === achievementFilter)
+    const pendingAll = achievements.filter((achievement) => !achievement.desbloqueado);
+    const pendingAchievements = pendingAll
+      .filter((achievement) => getAchievementCategory(achievement) === achievementFilter)
       .sort((a, b) => Number(getAchievementCategory(b) === "navegacion") - Number(getAchievementCategory(a) === "navegacion"));
     const achievementsHTML = pendingAchievements.length
       ? `<ul class="points-achievements">${pendingAchievements.map((achievement) => `
@@ -433,9 +432,9 @@
             <span class="points-achievement__points">+${escapeHTML(formatPoints(achievement.puntos))}</span>
           </li>
         `).join("")}</ul>`
-      : `<p class="points-empty">${achievementFilter === "all"
-          ? "No tienes logros pendientes por ahora."
-          : "No tienes logros pendientes en esta categoría."}</p>`;
+      : `<p class="points-empty">${pendingAll.length
+          ? "No tienes logros pendientes en esta categoría."
+          : "No tienes logros pendientes por ahora."}</p>`;
 
     return `
       <section class="points-section">
@@ -449,22 +448,26 @@
     const ranking = summary.ranking || {};
     const top = Array.isArray(ranking.top) ? ranking.top.slice(0, 5) : [];
     const current = ranking.usuario || null;
+    const currentInTop = top.some((entry) => entry.esActual);
+    const currentPosition = current ? Number(current.posicion) || 0 : 0;
+    const extraCurrentRow = current && !currentInTop && currentPosition > 5
+      ? `
+          <li class="points-ranking-row is-current points-ranking-row--extra">
+            <span class="points-ranking-row__position">#${escapeHTML(current.posicion)}</span>
+            <span class="points-ranking-row__name">${escapeHTML(current.usuario)}<span class="points-ranking-row__you">Tú</span></span>
+            <span class="points-ranking-row__points">${escapeHTML(formatPoints(current.puntos))} pts</span>
+          </li>
+        `
+      : "";
     const rowsHTML = top.length
-      ? top.map((entry) => `
+      ? `${top.map((entry) => `
           <li class="points-ranking-row${entry.esActual ? " is-current" : ""}">
             <span class="points-ranking-row__position">#${escapeHTML(entry.posicion)}</span>
             <span class="points-ranking-row__name">${escapeHTML(entry.usuario)}${entry.esActual ? '<span class="points-ranking-row__you">Tú</span>' : ""}</span>
             <span class="points-ranking-row__points">${escapeHTML(formatPoints(entry.puntos))} pts</span>
           </li>
-        `).join("")
-      : '<li class="points-empty">Aún no hay participantes en el ranking.</li>';
-    const currentHTML = current
-      ? `<div class="points-ranking-current">
-          <span>Tu posición global</span>
-          <strong>#${escapeHTML(current.posicion)} · ${escapeHTML(current.usuario)}</strong>
-          <span>${escapeHTML(formatPoints(current.puntos))} pts</span>
-        </div>`
-      : '<div class="points-ranking-current"><span>Tu posición global</span><strong>Aún sin posición</strong></div>';
+        `).join("")}${extraCurrentRow}`
+      : `${extraCurrentRow || '<li class="points-empty">Aún no hay participantes en el ranking.</li>'}`;
 
     return `
       <section class="points-section">
@@ -473,27 +476,20 @@
           <p class="points-section__hint">Top 5</p>
         </div>
         <ol class="points-ranking-list">${rowsHTML}</ol>
-        ${currentHTML}
       </section>
     `;
   };
 
-  const renderRedeemView = () => {
-    const available = Math.max(0, Math.floor(getActualTotal()));
-    const value = formatCOP(available);
-    return `
-      <section class="points-section">
-        <div class="points-redeem">
-          <span class="points-redeem__badge" aria-hidden="true">${REDEEM_ICON}</span>
-          <h3 class="points-redeem__title">Canjea tus puntos</h3>
-          <p class="points-redeem__lead">Cada punto equivale a <strong>1 peso colombiano</strong>.</p>
-          <p class="points-redeem__balance">Tienes <strong>${escapeHTML(formatPoints(available))} puntos</strong> para un descuento de hasta <strong>${escapeHTML(value)}</strong> en productos de Astrochaza.</p>
-          <p class="points-redeem__hint">Agrega productos al carrito y los puntos disponibles se aplicarán automáticamente como descuento. El total a pagar se calcula antes de enviar el pedido por WhatsApp.</p>
-          <button class="btn btn--primary btn--block" type="button" data-points-go-store>Ir a Astrochaza</button>
-        </div>
-      </section>
-    `;
-  };
+  const renderRedeemView = () => `
+    <section class="points-section">
+      <div class="points-redeem">
+        <span class="points-redeem__badge" aria-hidden="true">${REDEEM_ICON}</span>
+        <h3 class="points-redeem__title">Canjea tus puntos</h3>
+        <p class="points-redeem__lead">Cada punto equivale a <strong>1 peso colombiano</strong>.</p>
+        <p class="points-redeem__hint">Agrega productos al carrito y los puntos disponibles se aplicarán automáticamente como descuento. El total a pagar se calcula antes de enviar el pedido por WhatsApp.</p>
+      </div>
+    </section>
+  `;
 
   const renderPointsView = () => {
     if (loading && !summary) {
@@ -649,8 +645,8 @@
     wrapper.classList.toggle("is-open", open);
     if (open) {
       view = "history";
-      historyFilter = "all";
-      achievementFilter = "all";
+    historyFilter = "navegacion";
+    achievementFilter = "navegacion";
       render();
       refreshPoints();
     }
@@ -834,11 +830,6 @@
       render();
       return;
     }
-    if (target.closest("[data-points-go-store]")) {
-      setOpen(false);
-      window.location.hash = "#astrochaza";
-      return;
-    }
     if (target.closest("[data-points-retry]")) {
       errorMessage = "";
       refreshPoints();
@@ -847,7 +838,9 @@
 
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
-    if (!dropdown.hidden && !wrapper.contains(event.target)) setOpen(false);
+    const path = typeof event.composedPath === "function" ? event.composedPath() : [];
+    const clickInside = path.includes(wrapper) || wrapper.contains(event.target);
+    if (!dropdown.hidden && !clickInside) setOpen(false);
     if (!target || !currentProfile) return;
     if (target.closest("#profileMenuToggle")) awardNavigation("perfil_abrir");
     if (target.closest("#profilePassportLink")) awardNavigation("pasaporte_abrir");

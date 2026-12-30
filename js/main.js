@@ -558,12 +558,17 @@
     const imagen = /^https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com)\//i.test(imageUrl)
       ? imageUrl
       : "";
+    const aficheUrl = String(item.afiche || "").trim();
+    const afiche = /^https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com)\//i.test(aficheUrl)
+      ? aficheUrl
+      : "";
     return {
       nombre,
       fechaTexto,
       lugar: String(item.lugar || "").trim(),
       categorias,
       imagen,
+      afiche,
       descripcion: String(item.descripcion || "").trim(),
       fotos: item.fotos || [],
       carpetaDrive: String(item.carpetaDrive || "").trim(),

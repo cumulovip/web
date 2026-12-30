@@ -10,6 +10,12 @@
   const ALL_COLLECTIONS = "Todas";
   const COLLECTIONS = ["Astronomía para dummies", "Terror y astronomía", "Navidad y astronomía", "Otras lecturas"];
   const isAdminMode = () => Boolean(window.CumuloAdmin && window.CumuloAdmin.enabled);
+  const isAdminUser = () => Boolean(
+    window.Cumulo &&
+    typeof window.Cumulo.isCurrentUserAdmin === "function" &&
+    window.Cumulo.isCurrentUserAdmin()
+  );
+  const canViewAdminCategories = () => isAdminMode() || isAdminUser();
   const normalizeCategory = (category) => (
     PUBLIC_CATEGORIES.concat(ADMIN_CATEGORIES).includes(category) ? category : ""
   );
@@ -294,7 +300,7 @@
     const getAvailableCategories = () => [
       ALL_CATEGORY,
       ...PUBLIC_CATEGORIES,
-      ...(isAdminMode() ? ADMIN_CATEGORIES : [])
+      ...(canViewAdminCategories() ? ADMIN_CATEGORIES : [])
     ];
 
     const rebuildCategories = () => {
@@ -363,7 +369,7 @@
       if (inlinePlayer) closeInlinePlayer();
       const tokens = getSearchTokens(searchInput ? searchInput.value : "");
       const sort = sortSelect ? sortSelect.value : "views-desc";
-      const visibleVideos = videos.filter((video) => isAdminMode() || PUBLIC_CATEGORIES.includes(video.categoria));
+      const visibleVideos = videos.filter((video) => canViewAdminCategories() || PUBLIC_CATEGORIES.includes(video.categoria));
       const filtered = sortVideos(visibleVideos.filter((video) => {
         if (activeCategory !== ALL_CATEGORY && video.categoria !== activeCategory) return false;
         if (
@@ -429,7 +435,7 @@
             <span class="video-card__title">${escapeHTML(video.titulo)}</span>
             <span class="video-card__meta">${meta}</span>
             ${video.descripcion ? `<span class="video-card__description">${escapeHTML(video.descripcion)}</span>` : ""}
-            <button class="video-card__quiz" type="button" data-video-quiz="${escapeHTML(video.id)}"${video.id === playingId ? "" : " hidden"}>Responde y gana puntos</button>
+            <button class="video-card__quiz" type="button" data-video-quiz="${escapeHTML(video.id)}"${video.id === playingId ? "" : " hidden"}>Responde el cuestionario y gana puntos</button>
             <span class="video-card__quiz-message" data-video-quiz-message role="status" hidden>Cuestionario no disponible aún</span>
           </span>
         `;
@@ -522,17 +528,20 @@
     window.addEventListener("cumulo:content-updated", (event) => {
       if (event.detail && event.detail.sheet === "youtube") load();
     });
-    window.addEventListener("cumulo:admin-mode-changed", () => {
+    const refreshAdminVisibility = () => {
       const activeVideo = videos.find((video) => video.id === (playingId || selectedId));
-      if (!isAdminMode() && activeVideo && ADMIN_CATEGORIES.includes(activeVideo.categoria)) {
+      if (!canViewAdminCategories() && activeVideo && ADMIN_CATEGORIES.includes(activeVideo.categoria)) {
         if (inlinePlayer) closeInlinePlayer();
         else closeFeaturedPlayer();
       }
       rebuildCategories();
       renderCategories();
       renderCollections();
-      renderGallery();
-    });
+      if (videos.length) renderGallery();
+    };
+    window.addEventListener("cumulo:admin-mode-changed", refreshAdminVisibility);
+    window.addEventListener("cumulo:admin-status-changed", refreshAdminVisibility);
+    window.addEventListener("cumulo:profile-change", refreshAdminVisibility);
     load();
   };
 

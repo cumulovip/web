@@ -472,10 +472,6 @@
   background: rgba(250, 204, 21, 0.14);
 }
 
-.points-tab--redeem {
-  color: var(--yellow-soft);
-}
-
 .points-panel__close {
   flex-shrink: 0;
   width: 32px;
@@ -516,34 +512,44 @@
 .points-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  align-items: center;
+  gap: 0.3rem;
   margin-bottom: 0.75rem;
 }
 
+.points-filters__separator {
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1;
+}
+
 .points-filter {
-  padding: 0.36rem 0.62rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: rgba(129, 140, 248, 0.06);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--muted);
   font: inherit;
   font-size: 0.7rem;
-  font-weight: 700;
-  line-height: 1;
+  font-weight: 400;
+  line-height: 1.3;
   cursor: pointer;
-  transition: color var(--transition), border-color var(--transition), background var(--transition);
+  transition: color var(--transition);
 }
 
 .points-filter:hover,
 .points-filter:focus-visible {
   color: #fff;
-  border-color: var(--border-strong);
+}
+
+.points-filter:focus-visible {
+  outline: 1px solid var(--border-strong);
+  outline-offset: 2px;
 }
 
 .points-filter.is-active {
-  border-color: rgba(250, 204, 21, 0.4);
-  background: rgba(250, 204, 21, 0.14);
-  color: var(--yellow-soft);
+  color: var(--text);
+  font-weight: 700;
 }
 
 .points-redeem {
@@ -577,26 +583,20 @@
 }
 
 .points-redeem__lead,
-.points-redeem__balance,
 .points-redeem__hint {
   margin: 0;
   color: var(--text-soft);
-  font-size: 0.8rem;
+  font-size: 0.84rem;
   line-height: 1.45;
 }
 
-.points-redeem__lead strong,
-.points-redeem__balance strong {
-  color: var(--yellow-soft);
+.points-redeem__lead strong {
+  color: inherit;
 }
 
 .points-redeem__hint {
   color: var(--muted);
-  font-size: 0.74rem;
-}
-
-.points-redeem .btn {
-  margin-top: 0.35rem;
+  font-size: 0.8rem;
 }
 
 .points-section__head {
@@ -841,7 +841,7 @@
   padding: 0.55rem 0.6rem;
   border: 1px solid rgba(250, 204, 21, 0.34);
   border-radius: 12px;
-  background: rgba(250, 204, 21, 0.07);
+  background: #1c1a13;
   color: #fff;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42);
   text-align: left;
@@ -852,7 +852,7 @@
 
 .points-toast.is-achievement {
   border-color: rgba(250, 204, 21, 0.5);
-  background: rgba(250, 204, 21, 0.1);
+  background: #241f12;
 }
 
 .points-toast__badge {
@@ -861,7 +861,7 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: rgba(250, 204, 21, 0.16);
+  background: #352c10;
   color: var(--yellow);
   font-size: 0.82rem;
   line-height: 1;

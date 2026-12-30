@@ -201,12 +201,28 @@
     }
   };
 
-  const renderEvent = (event, photos, driveUrl, container, updateTitle = true) => {
+  const renderExternalTabs = (container, hasPoster) => {
+    if (!hasPoster) return;
+    const tabs = Array.from(container.querySelectorAll("[data-event-media-tab]"));
+    const photosPanel = container.querySelector("[data-event-photos]");
+    const posterPanel = container.querySelector("[data-event-poster]");
+    const selectTab = (name) => {
+      tabs.forEach((tab) => {
+        const active = tab.dataset.eventMediaTab === name;
+        tab.classList.toggle("is-active", active);
+        tab.setAttribute("aria-selected", String(active));
+      });
+      if (photosPanel) photosPanel.hidden = name !== "fotos";
+      if (posterPanel) posterPanel.hidden = name !== "afiches";
+    };
+    tabs.forEach((tab) => tab.addEventListener("click", () => selectTab(tab.dataset.eventMediaTab)));
+  };
+
+  const renderEvent = (event, photos, driveUrl, container, updateTitle = true, poster = null) => {
     if (!container) return;
     const title = getEventTitle(event);
     const dateText = formatEventDate(event.fechaTexto || "");
     const place = event.lugar || "";
-    const tags = Array.isArray(event.categorias) ? event.categorias.filter(Boolean) : [];
     const isSemillero = isSemilleroEvent(event);
     const imageMarkup = event.imagen
       ? `<img src="${escapeHTML(event.imagen)}" alt="${isSemillero ? "Afiche de " : ""}${escapeHTML(title)}" width="${isSemillero ? "800" : "1400"}" height="${isSemillero ? "1200" : "900"}" onerror="this.remove();">`
@@ -229,30 +245,37 @@
       renderSemilleroGallery(container, event, photos, driveUrl);
       return;
     }
+    const hasPoster = Boolean(poster && poster.url);
     container.innerHTML = `
       <article class="event-detail__card">
-        <div class="event-detail__media">
-          ${imageMarkup}
+        <div class="event-detail__media event-detail__media--external">
+          ${hasPoster ? `
+            <div class="event-detail__media-tabs" role="tablist" aria-label="Contenido visual del evento">
+              <button class="event-detail__media-tab is-active" type="button" role="tab" data-event-media-tab="fotos" aria-selected="true">Fotos</button>
+              <button class="event-detail__media-tab" type="button" role="tab" data-event-media-tab="afiches" aria-selected="false">Afiches</button>
+            </div>
+          ` : ""}
+          <div class="event-detail__media-panel" data-event-photos>
+            <div data-event-carousel></div>
+          </div>
+          ${hasPoster ? `
+            <div class="event-detail__media-panel event-detail__media-panel--poster" data-event-poster role="tabpanel" hidden>
+              <img src="${escapeHTML(poster.url)}" alt="Afiche de ${escapeHTML(title)}" loading="eager">
+            </div>
+          ` : ""}
         </div>
         <div class="event-detail__body">
+          <h1 class="event-detail__title">${escapeHTML(title)}</h1>
+          ${place ? `<p class="event-detail__place">${escapeHTML(place)}</p>` : ""}
           <div class="event-detail__meta">
             <span>${escapeHTML(dateText)}</span>
           </div>
-          <h1 class="event-detail__title">${escapeHTML(title)}</h1>
-          ${place ? `<p class="event-detail__place">${escapeHTML(place)}</p>` : ""}
-          ${tags.length ? `<div class="event-detail__tags" aria-label="Etiquetas del evento">${tags.map((tag) => `<span class="event-tag">${escapeHTML(tag)}</span>`).join("")}</div>` : ""}
           ${event.descripcion ? `<p class="event-detail__description">${escapeHTML(event.descripcion)}</p>` : ""}
-          <section class="event-detail__section" aria-label="Más imágenes">
-            <div class="event-detail__section-head">
-              <h2 class="event-detail__section-title">Más imágenes</h2>
-              ${driveUrl ? `<a class="btn btn--ghost btn--sm" href="${escapeHTML(driveUrl)}" target="_blank" rel="noopener noreferrer">Abrir carpeta de Google Drive</a>` : ""}
-            </div>
-            <div data-event-carousel></div>
-          </section>
         </div>
       </article>
     `;
     renderCarousel(container.querySelector("[data-event-carousel]"), event, photos);
+    renderExternalTabs(container, hasPoster);
   };
 
   const renderSemilleroGallery = (container, event, photos, driveUrl) => {
@@ -279,7 +302,8 @@
     if (!container || !event) return;
     const driveUrl = normalizeExternalUrl(event.carpetaDrive);
     const photos = normalizePhotos(event);
-    renderEvent(event, photos, driveUrl, container, updateTitle);
+    const poster = normalizePhotos({ fotos: event.afiche ? [event.afiche] : [] })[0] || null;
+    renderEvent(event, photos, driveUrl, container, updateTitle, poster);
     if (!data) return;
     const drivePhotos = await loadDrivePhotos(data, event);
     if (!drivePhotos.length || !isActive() || !container.isConnected) return;
@@ -289,7 +313,7 @@
     if (isSemilleroEvent(event)) {
       renderSemilleroGallery(container, event, merged, driveUrl);
     } else {
-      renderCarousel(container.querySelector("[data-event-carousel]"), event, merged);
+      renderCarousel(container.querySelector("[data-event-photos] [data-event-carousel]"), event, merged);
     }
   };
 

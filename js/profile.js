@@ -126,7 +126,9 @@
       phone: String(profile.phone || profile.telefono || "").trim()
     };
   };
+  const isCurrentAdmin = () => Boolean(currentProfile && adminEmails.has(normalizeEmail(currentProfile.email)));
   window.Cumulo.getCurrentProfile = () => currentProfile;
+  window.Cumulo.isCurrentUserAdmin = isCurrentAdmin;
   const isAdminData = (data) => Boolean(
     data &&
     Array.isArray(data.admins) &&
@@ -142,7 +144,7 @@
   };
   const isEditingMode = () => Boolean(window.CumuloAdmin && window.CumuloAdmin.enabled);
   const updateAdminControls = () => {
-    const isAdmin = Boolean(currentProfile && adminEmails.has(normalizeEmail(currentProfile.email)));
+    const isAdmin = isCurrentAdmin();
     adminModeButton.hidden = !isAdmin;
     [createEventButton, createCalendarEventButton, createActivityButton, createProductButton].forEach((button) => {
       if (!button) return;
@@ -189,6 +191,9 @@
       const data = await window.Cumulo.fetchSheet("admins", isAdminData);
       adminEmails = new Set(data.admins.map(normalizeEmail).filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)));
       updateAdminControls();
+      window.dispatchEvent(new CustomEvent("cumulo:admin-status-changed", {
+        detail: { isAdmin: isCurrentAdmin() }
+      }));
     } catch (error) {
       console.error("No se pudo cargar la lista de administradores; el enlace de edición queda oculto.", error);
     }

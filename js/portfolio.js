@@ -124,13 +124,32 @@
     return Number.isNaN(parsed) ? null : parsed;
   };
 
-  const compareEventsNewestFirst = (a, b) => {
+  const compareEventsByDate = (a, b, newestFirst) => {
     const aTime = getEventTimestamp(a);
     const bTime = getEventTimestamp(b);
     if (aTime === null && bTime === null) return getEventTitle(a).localeCompare(getEventTitle(b), "es");
     if (aTime === null) return 1;
     if (bTime === null) return -1;
-    return bTime - aTime || getEventTitle(a).localeCompare(getEventTitle(b), "es");
+    const difference = newestFirst ? bTime - aTime : aTime - bTime;
+    return difference || getEventTitle(a).localeCompare(getEventTitle(b), "es");
+  };
+  const compareEventsNewestFirst = (a, b) => compareEventsByDate(a, b, true);
+  const sortEvents = (list, sort) => {
+    const sorted = list.slice();
+    if (sort === "date-asc") return sorted.sort((a, b) => compareEventsByDate(a, b, false));
+    if (sort === "name-asc") {
+      return sorted.sort((a, b) => (
+        getEventTitle(a).localeCompare(getEventTitle(b), "es", { sensitivity: "base" }) ||
+        compareEventsByDate(a, b, true)
+      ));
+    }
+    if (sort === "name-desc") {
+      return sorted.sort((a, b) => (
+        getEventTitle(b).localeCompare(getEventTitle(a), "es", { sensitivity: "base" }) ||
+        compareEventsByDate(a, b, true)
+      ));
+    }
+    return sorted.sort(compareEventsNewestFirst);
   };
 
   const createActivityCard = (activity, index) => {
@@ -316,10 +335,11 @@
     const citySelect = document.getElementById("cvCity");
     const yearSelect = document.getElementById("cvYear");
     const categorySelect = document.getElementById("cvCategory");
-    const typeSelect = document.getElementById("cvType");
+    const typeButtons = Array.from(document.querySelectorAll("[data-cv-type]"));
     const count = document.getElementById("cvCount");
     const clearButton = document.getElementById("cvClearFilters");
     const searchInput = document.getElementById("cvSearch");
+    const sortSelect = document.getElementById("cvSort");
     const filters = { city: "", year: "", category: "", type: "externos", search: "" };
     let events = [];
     let eventSourceData = null;
@@ -388,69 +408,18 @@
       event.fechaTexto,
       ...(Array.isArray(event.categorias) ? event.categorias : [])
     ], getSearchTokens(value));
-    const TYPE_OPTIONS = [
-      { value: "externos", label: "Eventos externos" },
-      { value: "semillero", label: "Actividades del semillero" }
-    ];
-    const filterSelects = [citySelect, yearSelect, categorySelect, typeSelect].filter(Boolean);
-    const supportsSelectOpen = window.CSS && CSS.supports("selector(select:open)");
-
-    const setExpandedOptionCounts = (select, expanded) => {
+    const populateOptions = (select, placeholderLabel, options, selectedValue) => {
       if (!select) return;
-      select.dataset.optionsExpanded = String(expanded);
-      Array.from(select.options).forEach((option) => {
-        const label = expanded ? option.dataset.expandedLabel : option.dataset.displayLabel;
-        if (label !== undefined && option.textContent !== label) option.textContent = label;
-      });
-    };
-    const syncExpandedOptionCounts = (select) => {
-      if (!supportsSelectOpen) return;
-      window.requestAnimationFrame(() => {
-        setExpandedOptionCounts(select, select.matches(":open"));
-      });
-    };
-    filterSelects.forEach((select) => {
-      select.addEventListener("pointerdown", () => setExpandedOptionCounts(select, true));
-      select.addEventListener("pointerup", () => syncExpandedOptionCounts(select));
-      select.addEventListener("click", () => syncExpandedOptionCounts(select));
-      select.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") {
-          setExpandedOptionCounts(select, false);
-        } else if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) {
-          setExpandedOptionCounts(select, true);
-          syncExpandedOptionCounts(select);
-        }
-      });
-      select.addEventListener("blur", () => setExpandedOptionCounts(select, false));
-    });
-    document.addEventListener("pointerdown", (event) => {
-      filterSelects.forEach((select) => {
-        if (!select.contains(event.target)) setExpandedOptionCounts(select, false);
-      });
-    }, true);
-
-    const populateOptions = (select, placeholderLabel, options, selectedValue, placeholderCount) => {
-      if (!select) return;
-      const createOption = (value, displayLabel, expandedLabel) => (
-        `<option value="${escapeHTML(value)}" data-display-label="${escapeHTML(displayLabel)}" data-expanded-label="${escapeHTML(expandedLabel)}">${escapeHTML(displayLabel)}</option>`
-      );
-      const placeholder = placeholderLabel
-        ? createOption(
-          "",
-          selectedValue ? `${placeholderLabel} (${placeholderCount})` : placeholderLabel,
-          `${placeholderLabel} (${placeholderCount})`
-        )
+      const placeholder = `<option value="" hidden>${escapeHTML(placeholderLabel)}</option>`;
+      const clearOption = selectedValue
+        ? '<option value="">Quitar filtro</option>'
         : "";
       const rendered = options.map((option) => (
-        createOption(
-          option.value,
-          option.value === selectedValue ? option.label : `${option.label} (${option.count})`,
-          `${option.label} (${option.count})`
-        )
+        `<option value="${escapeHTML(option.value)}">${escapeHTML(option.label)}</option>`
       )).join("");
-      select.innerHTML = `${placeholder}${rendered}`;
+      select.innerHTML = `${placeholder}${clearOption}${rendered}`;
       select.disabled = !options.length;
-      if (select.dataset.optionsExpanded === "true") setExpandedOptionCounts(select, true);
+      select.value = selectedValue || "";
     };
     const matchesCategoryValue = (event, category) => {
       if (!category) return true;
@@ -479,83 +448,33 @@
       (!filters.year || getEventYear(event) === filters.year) &&
       matchesCategory(event)
     );
-    const matchesOtherFilters = (event, excludedFilter) => (
-      (excludedFilter === "type" || matchesType(event, filters.type)) &&
-      (excludedFilter === "city" || matchesRegion(filters.city, event)) &&
-      (excludedFilter === "year" || !filters.year || getEventYear(event) === filters.year) &&
-      (excludedFilter === "category" || matchesCategory(event))
-    );
     const syncFilterOptions = () => {
-      const availableTypes = TYPE_OPTIONS.filter((option) => (
-        events.some((event) => matchesType(event, option.value))
-      ));
-      if (!availableTypes.some((option) => option.value === filters.type)) {
-        filters.type = availableTypes.length ? availableTypes[0].value : "externos";
-      }
-
-      const typeOptions = TYPE_OPTIONS.map((option) => ({
-        ...option,
-        count: events.filter((event) => (
-          matchesOtherFilters(event, "type") && matchesType(event, option.value)
-        )).length
-      }));
-      const cityOptions = CV_REGIONS.map((region) => ({
-        ...region,
-        count: events.filter((event) => (
-          matchesOtherFilters(event, "city") && getRegion(event) === region.value
-        )).length
-      }));
-
+      const cityOptions = CV_REGIONS.map((region) => ({ ...region }));
       const years = new Set(events.map(getEventYear).filter(Boolean));
       const yearOptions = Array.from(years)
         .sort((a, b) => Number(b) - Number(a))
-        .map((year) => ({
-          value: year,
-          label: year,
-          count: events.filter((event) => (
-            matchesOtherFilters(event, "year") && getEventYear(event) === year
-          )).length
-        }));
-
+        .map((year) => ({ value: year, label: year }));
       const categories = filters.type === "semillero" ? CV_SEMILLERO_CATEGORIES : CV_EXTERNAL_CATEGORIES;
       if (!categories.some((category) => category.value === filters.category)) filters.category = "";
       const categoryOptions = categories.map((category) => ({
         value: category.value,
-        label: category.label,
-        count: events.filter((event) => (
-          matchesOtherFilters(event, "category") && matchesCategoryValue(event, category)
-        )).length
+        label: category.label
       }));
 
-      populateOptions(typeSelect, null, typeOptions, filters.type);
-      populateOptions(
-        citySelect,
-        "Todas las ciudades",
-        cityOptions,
-        filters.city,
-        events.filter((event) => matchesOtherFilters(event, "city")).length
-      );
-      populateOptions(
-        yearSelect,
-        "Todos los años",
-        yearOptions,
-        filters.year,
-        events.filter((event) => matchesOtherFilters(event, "year")).length
-      );
-      populateOptions(
-        categorySelect,
-        "Todas las categorías",
-        categoryOptions,
-        filters.category,
-        events.filter((event) => matchesOtherFilters(event, "category")).length
-      );
+      populateOptions(citySelect, "Ciudades", cityOptions, filters.city);
+      populateOptions(yearSelect, "Años", yearOptions, filters.year);
+      populateOptions(categorySelect, "Categorías", categoryOptions, filters.category);
       syncControls();
     };
     const syncControls = () => {
       if (citySelect) citySelect.value = filters.city;
       if (yearSelect) yearSelect.value = filters.year;
       if (categorySelect) categorySelect.value = filters.category;
-      if (typeSelect) typeSelect.value = filters.type;
+      typeButtons.forEach((button) => {
+        const active = button.dataset.cvType === filters.type;
+        button.classList.toggle("is-active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
       if (searchInput && searchInput.value !== filters.search) searchInput.value = filters.search;
       if (clearButton) {
         clearButton.disabled = !filters.city && !filters.year && !filters.category &&
@@ -566,9 +485,10 @@
     const renderEvents = () => {
       syncFilterOptions();
       const hasSearch = Boolean(normalizeSearchText(filters.search));
-      const filtered = events.filter((event) => (
+      const sort = sortSelect ? sortSelect.value : "date-desc";
+      const filtered = sortEvents(events.filter((event) => (
         hasSearch ? matchesEventSearch(event, filters.search) : matchesActiveFilters(event)
-      ));
+      )), sort);
       if (count) {
         count.textContent = `Se muestran ${filtered.length} eventos:`;
       }
@@ -609,14 +529,17 @@
         }
       });
     }
-    if (typeSelect) {
-      typeSelect.addEventListener("change", () => {
-        filters.type = typeSelect.value === "semillero" ? "semillero" : "externos";
+    typeButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        filters.type = button.dataset.cvType === "semillero" ? "semillero" : "externos";
         renderEvents();
         if (filters.type === "semillero") {
           window.CumuloPoints?.awardNavigation?.("hoja_vida_semillero");
         }
       });
+    });
+    if (sortSelect) {
+      sortSelect.addEventListener("change", renderEvents);
     }
     if (searchInput) {
       const updateSearch = () => {
