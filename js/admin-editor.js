@@ -16,7 +16,8 @@
       { name: "titulo", label: "Título", required: true },
       { name: "fecha", label: "Fecha que se muestra en la ficha", type: "date" },
       { name: "descripcion", label: "Descripción del video", type: "textarea" },
-      { name: "categoria", label: "Categoría", type: "select", options: ["Conferencias", "Astrolecturas", "Divulgación"], required: true }
+      { name: "categoria", label: "Categoría", type: "select", options: ["Conferencias", "Astrolecturas", "Domo", "VIP"], required: true },
+      { name: "coleccion", label: "Colección (Astrolecturas)", type: "select", emptyLabel: "Sin colección", options: ["Astronomía para dummies", "Terror y astronomía", "Navidad y astronomía", "Otras lecturas"] }
     ],
     astrochaza: [
       { name: "nombre", label: "Nombre", required: true },
@@ -101,7 +102,10 @@
       return `<label class="profile-form__field">${escapeHTML(field.label)}<textarea name="${field.name}"${required}>${escapeHTML(value)}</textarea></label>`;
     }
     if (field.type === "select") {
-      return `<label class="profile-form__field">${escapeHTML(field.label)}<select name="${field.name}"${required}>${field.options.map((option) => `<option value="${escapeHTML(option)}"${option === value ? " selected" : ""}>${escapeHTML(option)}</option>`).join("")}</select></label>`;
+      const emptyOption = field.emptyLabel
+        ? `<option value=""${value === "" ? " selected" : ""}>${escapeHTML(field.emptyLabel)}</option>`
+        : "";
+      return `<label class="profile-form__field">${escapeHTML(field.label)}<select name="${escapeHTML(field.name)}"${required}>${emptyOption}${field.options.map((option) => `<option value="${escapeHTML(option)}"${option === value ? " selected" : ""}>${escapeHTML(option)}</option>`).join("")}</select></label>`;
     }
     const type = field.type || "text";
     const min = field.min === undefined ? "" : ` min="${field.min}"`;

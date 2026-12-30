@@ -234,7 +234,7 @@
     return payload.puntos;
   };
 
-  const registerPoint = async ({ email, usuario = "", tipo = "perfil", videoId = "", titulo = "", clave = "" }) => {
+  const registerPoint = async ({ email, usuario = "", tipo = "perfil", videoId = "", titulo = "", clave = "", puntos = 0, detalle = "" }) => {
     if (!email) throw new Error("Inicia sesión para registrar puntos.");
     const payload = await postAppsScript({
       action: "registrarPunto",
@@ -244,6 +244,8 @@
       videoId,
       titulo,
       clave,
+      puntos,
+      detalle,
       operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
     });
     if (!payload || payload.ok !== true || !payload.puntos) {

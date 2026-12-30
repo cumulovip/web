@@ -5,7 +5,6 @@
   const STORAGE_KEY = "cumulo-profile-session";
   const PASSPORT_YEAR = 2027;
   const DEFAULT_POSTER = "assets/img/afiche-default.svg";
-  const inlineContainer = document.getElementById("passportContent");
 
   let modal = null;
   let modalContent = null;
@@ -330,10 +329,6 @@
   const closeModal = () => {
     if (modal && modal.open) modal.close();
   };
-
-  if (inlineContainer) {
-    loadPassportInto(inlineContainer);
-  }
 
   window.CumuloPassport = { open: openModal, close: closeModal };
 })();

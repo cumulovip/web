@@ -46,6 +46,26 @@
     return [...new Set(photos)];
   };
 
+  const getDefaultProductCharacteristics = (product) => {
+    const text = normalizeSearchText(`${product.nombre || ""} ${product.descripcion || ""}`);
+    if (/(libro|revista|guia|cuaderno|cuadernillo|libreta|edicion|lectura)/.test(text)) {
+      return "Tamaño: 14 × 21 cm\nMaterial: papel\nPáginas: según edición";
+    }
+    if (/(camiseta|playera|buzo|sudadera|ropa|tela)/.test(text)) {
+      return "Tamaño: S, M, L, XL\nMaterial: algodón";
+    }
+    if (/(taza|mug)/.test(text)) {
+      return "Capacidad: 330 ml\nMaterial: cerámica";
+    }
+    if (/(sticker|calcoman|pegatina)/.test(text)) {
+      return "Tamaño: 8 × 8 cm\nMaterial: vinilo";
+    }
+    if (/(poster|afiche|lamina)/.test(text)) {
+      return "Tamaño: 30 × 45 cm\nMaterial: papel";
+    }
+    return "Tamaño: estándar\nMaterial: según diseño\nAcabado: alta calidad";
+  };
+
   const isAstrochazaData = (data) => Boolean(
     data && Array.isArray(data.Astrochaza) && data.Astrochaza.length > 0 &&
     data.Astrochaza.every((product) => (
@@ -126,11 +146,17 @@
     const cartClose = document.getElementById("astrochazaCartClose");
     const cartItems = document.getElementById("astrochazaCartItems");
     const cartTotal = document.getElementById("astrochazaCartTotal");
+    const cartSubtotal = document.getElementById("astrochazaCartSubtotal");
+    const cartDiscount = document.getElementById("astrochazaCartDiscount");
+    const cartDiscountPoints = document.getElementById("astrochazaCartDiscountPoints");
+    const cartStatus = document.getElementById("astrochazaCartStatus");
     const buyButton = document.getElementById("astrochazaCartBuy");
     const cartToggle = document.querySelector(".floating-cart");
     const adminStatus = document.getElementById("astrochazaAdminStatus");
     const cart = new Map();
     let products = [];
+    let pointsAvailable = 0;
+    let redeeming = false;
     const whatsappNumber = section.dataset.whatsappNumber;
     let lastFocused = null;
 
@@ -140,12 +166,25 @@
       adminStatus.dataset.type = type;
       adminStatus.hidden = !message;
     };
+
+    const setCartStatus = (message, type = "error") => {
+      if (!cartStatus) return;
+      cartStatus.textContent = message;
+      cartStatus.dataset.type = type;
+      cartStatus.hidden = !message;
+    };
+
+    const syncPoints = () => {
+      pointsAvailable = Math.max(0, Math.floor(Number(window.CumuloPoints?.getAvailablePoints?.()) || 0));
+      renderCart();
+    };
     const getProduct = (id) => products.find((product) => product.id == id);
     const getCartItems = () => [...cart.entries()]
       .map(([id, quantity]) => ({ product: getProduct(id), quantity }))
       .filter((item) => item.product && item.quantity > 0 && isProductVisible(item.product));
     const getCartCount = () => getCartItems().reduce((total, item) => total + item.quantity, 0);
     const getCartTotal = () => getCartItems().reduce((total, item) => total + (item.product.precio * item.quantity), 0);
+    const getRedeemPoints = (subtotal) => Math.min(pointsAvailable, Math.max(0, Math.floor(subtotal)));
     const renderProducts = () => {
       const visibleProducts = isEditingMode() ? products : products.filter(isProductVisible);
       const tokens = getSearchTokens(searchInput ? searchInput.value : "");
@@ -213,6 +252,13 @@
       }
       if (open) {
         window.CumuloPoints?.awardNavigation?.("productos_carrito");
+        const refresh = window.CumuloPoints?.refresh?.();
+        if (refresh && typeof refresh.then === "function") {
+          refresh.then(syncPoints).catch(() => {});
+        } else {
+          syncPoints();
+        }
+        setCartStatus("");
         lastFocused = document.activeElement;
         if (cartClose) cartClose.focus();
       } else if (lastFocused && typeof lastFocused.focus === "function") {
@@ -240,6 +286,9 @@
       });
       if (!items.length) {
         cartItems.innerHTML = '<p class="cart-panel__empty">Tu carrito está vacío. Agrega productos de Cúmulo para armar tu pedido.</p>';
+        if (cartSubtotal) cartSubtotal.textContent = formatPrice(0, "COP");
+        if (cartDiscount) cartDiscount.textContent = "−$ 0";
+        if (cartDiscountPoints) cartDiscountPoints.textContent = "(0 pts)";
         if (cartTotal) cartTotal.textContent = formatPrice(0, "COP");
         if (buyButton) {
           buyButton.classList.add("is-disabled");
@@ -271,15 +320,27 @@
         `;
       }).join("");
 
-      const total = formatPrice(getCartTotal(), "COP");
-      if (cartTotal) cartTotal.textContent = total;
+      const subtotalAmount = getCartTotal();
+      const discountAmount = getRedeemPoints(subtotalAmount);
+      const finalAmount = subtotalAmount - discountAmount;
+      const subtotalText = formatPrice(subtotalAmount, "COP");
+      const discountText = formatPrice(discountAmount, "COP");
+      const totalText = formatPrice(finalAmount, "COP");
+      if (cartSubtotal) cartSubtotal.textContent = subtotalText;
+      if (cartDiscount) cartDiscount.textContent = `−${discountText}`;
+      if (cartDiscountPoints) {
+        cartDiscountPoints.textContent = `(${discountAmount.toLocaleString("es-CO")} pts)`;
+      }
+      if (cartTotal) cartTotal.textContent = totalText;
 
       if (buyButton) {
         const lines = items.map(({ product, quantity }) => {
           const subtotal = formatPrice(product.precio * quantity, product.moneda);
           return `- ${quantity} x ${product.nombre}: ${subtotal}`;
         });
-        const message = `Hola Cúmulo, quiero hacer este pedido de Astrochaza:\n${lines.join("\n")}\nTotal: ${total}`;
+        const message = discountAmount > 0
+          ? `Hola Cúmulo, quiero hacer este pedido de Astrochaza:\n${lines.join("\n")}\nSubtotal: ${subtotalText}\nDescuento con puntos (${discountAmount.toLocaleString("es-CO")} pts): -${discountText}\nTotal a pagar: ${totalText}`
+          : `Hola Cúmulo, quiero hacer este pedido de Astrochaza:\n${lines.join("\n")}\nTotal a pagar: ${totalText}`;
         buyButton.classList.remove("is-disabled");
         buyButton.removeAttribute("aria-disabled");
         buyButton.removeAttribute("tabindex");
@@ -312,8 +373,8 @@
           <div class="product-dialog__info">
             <p class="product-dialog__price" data-product-dialog-price></p>
             <p class="product-dialog__description" data-product-dialog-description></p>
-            <div class="product-dialog__characteristics" data-product-dialog-characteristics hidden>
-              <p class="product-dialog__characteristics-title">Características:</p>
+            <div class="product-dialog__characteristics" data-product-dialog-characteristics>
+              <p class="product-dialog__characteristics-title">Características</p>
               <p class="product-dialog__characteristics-text" data-product-dialog-characteristics-text></p>
             </div>
             <div class="product-dialog__actions" data-product-dialog-actions></div>
@@ -387,6 +448,7 @@
       };
       if (prevButton) prevButton.addEventListener("click", () => goTo(current - 1));
       if (nextButton) nextButton.addEventListener("click", () => goTo(current + 1));
+      if (track) track.addEventListener("click", () => goTo(current + 1));
       dotButtons.forEach((dot, index) => dot.addEventListener("click", () => goTo(index)));
       if (carousel) {
         carousel.addEventListener("keydown", (keyEvent) => {
@@ -407,8 +469,8 @@
       productDialogTitle.textContent = product.nombre || "Producto";
       productDialogPrice.textContent = formatPrice(product.precio, "COP");
       productDialogDescription.textContent = product.descripcion || "";
-      const characteristics = String(product.caracteristicas || "").trim();
-      productDialogCharacteristics.hidden = !characteristics;
+      const characteristics = String(product.caracteristicas || "").trim() || getDefaultProductCharacteristics(product);
+      productDialogCharacteristics.hidden = false;
       productDialogCharacteristicsText.textContent = characteristics;
       productDialogActions.innerHTML = isProductVisible(product)
         ? `<button class="btn btn--primary btn--block" type="button" data-product-dialog-add="${escapeHTML(product.id)}">Agregar al carrito</button>`
@@ -554,8 +616,54 @@
     if (cartClose) cartClose.addEventListener("click", () => setCartOpen(false));
     if (cartOverlay) cartOverlay.addEventListener("click", () => setCartOpen(false));
     if (buyButton) {
-      buyButton.addEventListener("click", (event) => {
-        if (buyButton.getAttribute("aria-disabled") === "true") event.preventDefault();
+      buyButton.addEventListener("click", async (event) => {
+        if (buyButton.getAttribute("aria-disabled") === "true") {
+          event.preventDefault();
+          return;
+        }
+        const items = getCartItems();
+        const subtotalAmount = getCartTotal();
+        const discountAmount = getRedeemPoints(subtotalAmount);
+        if (discountAmount <= 0) {
+          window.CumuloPoints?.awardPoint?.({ tipo: "compra_whatsapp" });
+          return;
+        }
+        event.preventDefault();
+        if (redeeming) return;
+        const lines = items.map(({ product, quantity }) => {
+          const subtotal = formatPrice(product.precio * quantity, product.moneda);
+          return `- ${quantity} x ${product.nombre}: ${subtotal}`;
+        });
+        const subtotalText = formatPrice(subtotalAmount, "COP");
+        const discountText = formatPrice(discountAmount, "COP");
+        const totalText = formatPrice(subtotalAmount - discountAmount, "COP");
+        const message = `Hola Cúmulo, quiero hacer este pedido de Astrochaza:\n${lines.join("\n")}\nSubtotal: ${subtotalText}\nDescuento con puntos (${discountAmount.toLocaleString("es-CO")} pts): -${discountText}\nTotal a pagar: ${totalText}`;
+        const url = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+        const pendingWindow = window.open("about:blank", "_blank");
+        redeeming = true;
+        buyButton.classList.add("is-disabled");
+        buyButton.setAttribute("aria-disabled", "true");
+        setCartStatus("Aplicando tus puntos como descuento…", "info");
+        try {
+          await window.CumuloPoints?.redeemPoints?.(discountAmount, `Canje en Astrochaza (${discountAmount.toLocaleString("es-CO")} pts)`);
+          setCartStatus("Puntos canjeados. Abriendo WhatsApp…", "success");
+          try {
+            await window.CumuloPoints?.awardPoint?.({ tipo: "compra_whatsapp" });
+          } catch (awardError) {
+            console.error("No se pudieron registrar los puntos de la compra.", awardError);
+          }
+          syncPoints();
+          if (pendingWindow) pendingWindow.location.href = url;
+          else window.location.href = url;
+        } catch (error) {
+          if (pendingWindow) pendingWindow.close();
+          setCartStatus(error && error.message ? error.message : "No se pudieron canjear los puntos.", "error");
+          renderCart();
+        } finally {
+          redeeming = false;
+          buyButton.classList.remove("is-disabled");
+          buyButton.removeAttribute("aria-disabled");
+        }
       });
     }
     if (cartToggle) {
@@ -604,8 +712,10 @@
       renderProducts();
       renderCart();
     });
+    window.addEventListener("cumulo:points-change", syncPoints);
+    window.addEventListener("cumulo:profile-change", syncPoints);
 
-    renderCart();
+    syncPoints();
     load();
   };
 

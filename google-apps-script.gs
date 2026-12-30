@@ -1,8 +1,8 @@
 const SHEET_NAME = "perfiles";
 const PROFILE_HEADERS = ["nombre", "correo", "telefono"];
-const EVENT_SHEET_NAME = "eventos";
+const EVENT_SHEET_NAME = "hoja_de_vida";
 const EVENT_HEADERS = ["nombre", "fecha", "lugar", "descripcion", "categorias", "imagen", "fotos", "carpetaDrive"];
-const UPCOMING_EVENT_SHEET_NAME = "calendario";
+const UPCOMING_EVENT_SHEET_NAME = "eventos";
 const UPCOMING_EVENT_HEADERS = ["idEvento", "titulo", "fecha", "hora", "horaFin", "lugar", "categorias", "descripcion", "cupos", "imagen"];
 const INSCRIPTION_SHEET_NAME = "inscripciones";
 const INSCRIPTION_HEADERS = ["nombre", "correo", "telefono", "actividad", "fecha", "terminos"];
@@ -12,36 +12,36 @@ const POINTS_SHEET_NAME = "puntos";
 const POINTS_HEADERS = ["fecha", "correo", "usuario", "accion", "puntos", "referencia", "detalle"];
 const POINTS_ACHIEVEMENTS = {
   asistencia: [
-    { meta: 5, puntos: 50 },
-    { meta: 10, puntos: 100 }
+    { meta: 5, puntos: 500 },
+    { meta: 10, puntos: 1000 }
   ],
   videos: [
-    { meta: 5, puntos: 5 },
-    { meta: 10, puntos: 10 },
-    { meta: 20, puntos: 20 },
-    { meta: 50, puntos: 50 },
-    { meta: 100, puntos: 100 }
+    { meta: 5, puntos: 50 },
+    { meta: 10, puntos: 100 },
+    { meta: 20, puntos: 200 },
+    { meta: 50, puntos: 500 },
+    { meta: 100, puntos: 1000 }
   ],
   racha: [
-    { meta: 5, puntos: 5 },
-    { meta: 10, puntos: 10 },
-    { meta: 20, puntos: 20 },
-    { meta: 50, puntos: 50 },
-    { meta: 100, puntos: 100 },
-    { meta: 200, puntos: 200 },
-    { meta: 300, puntos: 300 }
+    { meta: 5, puntos: 50 },
+    { meta: 10, puntos: 100 },
+    { meta: 20, puntos: 200 },
+    { meta: 50, puntos: 500 },
+    { meta: 100, puntos: 1000 },
+    { meta: 200, puntos: 2000 },
+    { meta: 300, puntos: 3000 }
   ]
 };
 const POINTS_VALUES = {
-  dailyLogin: 1,
-  firstLogin: 100,
-  phone: 5,
-  attendance: 10,
-  registration: 10,
-  video: 1,
-  book: 10,
-  cartPurchase: 1,
-  navigation: 1
+  dailyLogin: 10,
+  firstLogin: 1000,
+  phone: 50,
+  attendance: 100,
+  registration: 100,
+  video: 10,
+  book: 100,
+  cartPurchase: 10,
+  navigation: 10
 };
 const NAVIGATION_POINT_ACTIONS = {
   portafolio_visitar: "Visitó el portafolio",
@@ -57,10 +57,8 @@ const NAVIGATION_POINT_ACTIONS = {
   eventos_girar: "Giró una carta de próximo evento",
   grabaciones_visitar: "Visitó el catálogo de grabaciones",
   grabaciones_buscar: "Usó el buscador de grabaciones",
-  grabaciones_reproducir: "Reprodujo un video",
   grabaciones_layout: "Cambió la forma de listado o cuadrícula",
   grabaciones_playlist_astrolecturas: "Cambió a la playlist de Astrolecturas",
-  grabaciones_playlist_divulgacion: "Cambió a la playlist de Divulgación",
   productos_visitar: "Visitó el catálogo de productos",
   productos_buscar: "Usó el buscador de productos",
   productos_agregar: "Agregó un producto al carrito",
@@ -89,10 +87,8 @@ const NAVIGATION_NOTIFICATION_REASONS = {
   eventos_girar: "girar una carta de próximo evento",
   grabaciones_visitar: "visitar el catálogo de grabaciones",
   grabaciones_buscar: "usar el buscador de grabaciones",
-  grabaciones_reproducir: "reproducir un video",
   grabaciones_layout: "cambiar la vista de listado o cuadrícula",
   grabaciones_playlist_astrolecturas: "abrir la playlist de Astrolecturas",
-  grabaciones_playlist_divulgacion: "abrir la playlist de Divulgación",
   productos_visitar: "visitar el catálogo de productos",
   productos_buscar: "usar el buscador de productos",
   productos_agregar: "agregar un producto al carrito",
@@ -144,10 +140,8 @@ const NAVIGATION_ACHIEVEMENT_NAMES = {
   eventos_girar: "Girar una carta de próximo evento",
   grabaciones_visitar: "Entrar al catálogo de grabaciones",
   grabaciones_buscar: "Usar el buscador de grabaciones",
-  grabaciones_reproducir: "Reproducir un video",
   grabaciones_layout: "Cambiar la presentación de lista o cuadrícula",
   grabaciones_playlist_astrolecturas: "Abrir la playlist de Astrolecturas",
-  grabaciones_playlist_divulgacion: "Abrir la playlist de Divulgación",
   productos_visitar: "Entrar al catálogo de productos",
   productos_buscar: "Usar el buscador de productos",
   productos_agregar: "Agregar un producto al carrito",
@@ -175,19 +169,29 @@ const DRIVE_IMAGE_FOLDERS = {
 };
 const AFICHES_FOLDER_ID = "1ax6xarVC9Idry1KmhEOBxK1sDcgXnars";
 const CONTENT_SHEETS = {
-  actividades: "actividades",
-  youtube: "youtube",
-  astrochaza: "astrochaza",
+  actividades: "portafolio",
+  youtube: "grabaciones",
+  astrochaza: "productos",
   admins: "admins"
 };
-const YOUTUBE_SHEET_NAME = "youtube";
-const YOUTUBE_HEADERS = ["id", "titulo", "descripcion", "fecha", "categoria", "visualizaciones", "miniatura", "enlace", "duracion", "fecha_subida"];
-const YOUTUBE_CATEGORIES = ["Conferencias", "Astrolecturas", "Divulgación"];
+const YOUTUBE_SHEET_NAME = "grabaciones";
+const LEGACY_SHEET_RENAMES = [
+  ["eventos", "hoja_de_vida"],
+  ["actividades", "portafolio"],
+  ["astrochaza", "productos"],
+  ["youtube", "grabaciones"],
+  ["calendario", "eventos"]
+];
+let legacySheetNamesChecked = false;
+const YOUTUBE_HEADERS = ["id", "titulo", "descripcion", "fecha", "categoria", "coleccion", "visualizaciones", "miniatura", "enlace", "duracion", "fecha_subida"];
+const YOUTUBE_CATEGORIES = ["Conferencias", "Astrolecturas", "Domo", "VIP"];
 const YOUTUBE_PLAYLISTS = [
   { categoria: "Conferencias", id: "PLZjIIckpV_cr1EC7rW2wH-6rA80LyMjA9" },
   { categoria: "Astrolecturas", id: "PLZjIIckpV_coFdRuz6HKXMyHWaMFwFc78" },
-  { categoria: "Divulgación", id: "PLOoAUOnQl48o" }
+  { categoria: "Domo", id: "PLBM3_dFxXpoI", optional: true },
+  { categoria: "VIP", id: "PLZX4-DA63WeI", optional: true }
 ];
+const YOUTUBE_COLLECTIONS = ["Astronomía para dummies", "Terror y astronomía", "Navidad y astronomía", "Otras lecturas"];
 const YOUTUBE_CHANNEL_ID = "UCJqcsfZ0hc9-4fkVA_ezvQQ";
 const YOUTUBE_CHANNEL_HANDLE = "@C%C3%BAmuloBogot%C3%A1";
 const YOUTUBE_FETCH_HEADERS = {
@@ -319,15 +323,11 @@ const YOUTUBE_SEED_VIDEOS = [
   {"id":"WGwD4E967DY","titulo":"Matemáticas y astronomía | Camilo Arana | 19 de septiembre"}
 ];
 const YOUTUBE_SEED_CATEGORIES = {
-  "gwqUk_32Enw": "Divulgación",
-  "-K4zdki3yOE": "Divulgación",
   "--TC8eDnbZo": "Conferencias",
   "_QMi_RZEZ14": "Conferencias",
   "Xy7cPDudtnc": "Conferencias",
   "c7Rp7iK-ALU": "Conferencias",
   "xRskDrTZ5gU": "Conferencias",
-  "3U8CDk0tfe0": "Divulgación",
-  "DcIXneID4xg": "Divulgación",
   "1LyWoWdTNGQ": "Astrolecturas",
   "Z96cStQn5ho": "Astrolecturas",
   "kY2u9rqpS7M": "Astrolecturas",
@@ -336,27 +336,21 @@ const YOUTUBE_SEED_CATEGORIES = {
   "BTxR2z_pYL8": "Conferencias",
   "e47HuqYNE5w": "Astrolecturas",
   "yyjWxnq33K8": "Conferencias",
-  "E1ojxambsco": "Divulgación",
   "36KzbUQkxiE": "Astrolecturas",
   "dvTEa78_C8I": "Conferencias",
   "QKeNscBYRrE": "Conferencias",
   "AO4Whg-nC9M": "Astrolecturas",
   "y82ZwcWblwk": "Astrolecturas",
   "IyWK7R4GtdU": "Astrolecturas",
-  "AsnFKU56E_w": "Divulgación",
   "rw_wx1B6XR8": "Astrolecturas",
   "iD5y3UM__MI": "Astrolecturas",
   "98l8q6juONw": "Astrolecturas",
   "RxNiGBoCOZ4": "Astrolecturas",
-  "BHQJ__HygMc": "Divulgación",
-  "5NXXSiINcSw": "Divulgación",
   "dXkuXPUi1W4": "Conferencias",
   "Juu7TBFpvCo": "Astrolecturas",
   "P-19WQ8fotk": "Astrolecturas",
   "p1y_kdusBgM": "Conferencias",
   "zu3oiposF8E": "Astrolecturas",
-  "VzLI5fVFsyE": "Divulgación",
-  "BYLy8XRbLYw": "Divulgación",
   "D2Eura4uS_4": "Conferencias",
   "00xxTUNRtrg": "Astrolecturas",
   "AmJqhpHVy40": "Conferencias",
@@ -366,10 +360,6 @@ const YOUTUBE_SEED_CATEGORIES = {
   "hgG7rc2_E9w": "Astrolecturas",
   "oygoQJII3Vo": "Conferencias",
   "EMEHAdiJqzQ": "Astrolecturas",
-  "HGFgXq9SEeg": "Divulgación",
-  "E7ErQH8ZllE": "Divulgación",
-  "IlEn6XO8PnM": "Divulgación",
-  "LRO3vsx3YVU": "Divulgación",
   "LxMU7R2TgJA": "Astrolecturas",
   "qfikCYvgTzM": "Astrolecturas",
   "gWMlDHTgsmw": "Astrolecturas",
@@ -442,6 +432,7 @@ const EVENT_CATEGORY_ALIASES = {
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu("Cúmulo")
+    .addItem("Renombrar pestañas a los nombres nuevos", "renombrarHojasNuevas")
     .addItem("Sincronizar videos de YouTube", "sincronizarYouTube")
     .addItem("Configurar actualización desde la hoja", "configurarActualizacionYouTube")
     .addItem("Configurar sincronización de eventos", "configurarSincronizacionCalendarioHoja")
@@ -456,7 +447,33 @@ function onOpen() {
     .addToUi();
 }
 
+function migrateLegacySheetNames_() {
+  if (legacySheetNamesChecked) return [];
+  legacySheetNamesChecked = true;
+  const spreadsheet = getSpreadsheet_();
+  const renamed = [];
+  LEGACY_SHEET_RENAMES.forEach(([legacyName, currentName]) => {
+    const source = spreadsheet.getSheetByName(legacyName);
+    if (!source || spreadsheet.getSheetByName(currentName)) return;
+    source.setName(currentName);
+    renamed.push(`${legacyName} → ${currentName}`);
+  });
+  if (renamed.length) console.log(`Pestañas renombradas: ${renamed.join(", ")}`);
+  return renamed;
+}
+
+function renombrarHojasNuevas() {
+  legacySheetNamesChecked = false;
+  const renamed = migrateLegacySheetNames_();
+  const message = renamed.length
+    ? `Pestañas renombradas: ${renamed.join(", ")}.`
+    : "Las pestañas ya tienen los nombres nuevos o no se encontraron las antiguas.";
+  SpreadsheetApp.getUi().alert(message);
+  return { ok: true, renamed };
+}
+
 function configurarSincronizacionCalendarioHoja() {
+  migrateLegacySheetNames_();
   const spreadsheet = getSpreadsheet_();
   getUpcomingEventPosterSheet_();
   authorizeCalendarAccess();
@@ -465,13 +482,14 @@ function configurarSincronizacionCalendarioHoja() {
   });
   ScriptApp.newTrigger("sincronizarCalendarioAlEditar").forSpreadsheet(spreadsheet).onEdit().create();
   configureEventArchiveTrigger_(true);
-  spreadsheet.toast("Los cambios de la hoja calendario se sincronizarán con Google Calendar y los eventos finalizados se copiarán automáticamente a la hoja de vida.", "Cúmulo", 8);
+  spreadsheet.toast("Los cambios de la hoja eventos se sincronizarán con Google Calendar y los eventos finalizados se copiarán automáticamente a la hoja de vida.", "Cúmulo", 8);
 }
 
 function sincronizarCalendarioAlEditar(event) {
   if (!event || !event.range) return;
+  migrateLegacySheetNames_();
   const sheet = event.range.getSheet();
-  if (normalizeHeader_(sheet.getName()) !== UPCOMING_EVENT_SHEET_NAME) return;
+  if (normalizeHeader_(sheet.getName()) !== normalizeHeader_(UPCOMING_EVENT_SHEET_NAME)) return;
 
   const layout = getUpcomingEventPosterSheet_();
   const columnMap = [
@@ -557,7 +575,7 @@ function sincronizarCalendarioAlEditar(event) {
       } catch (error) {
         const message = error.message || String(error);
         failures.push(`Fila ${rowNumber}: ${message}`);
-        console.error(`No se pudo sincronizar la fila ${rowNumber} de calendario:`, error);
+        console.error(`No se pudo sincronizar la fila ${rowNumber} de eventos:`, error);
       }
     }
   } finally {
@@ -584,8 +602,9 @@ function configurarActualizacionYouTube() {
 
 function actualizarYouTubeAlEditar(event) {
   if (!event || !event.range) return;
+  migrateLegacySheetNames_();
   const sheet = event.range.getSheet();
-  if (sheet.getName() !== YOUTUBE_SHEET_NAME) return;
+  if (normalizeHeader_(sheet.getName()) !== normalizeHeader_(YOUTUBE_SHEET_NAME)) return;
   const layout = getYouTubeLayout_(sheet);
   const firstColumn = event.range.getColumn();
   const lastColumn = firstColumn + event.range.getNumColumns() - 1;
@@ -937,11 +956,42 @@ function registerPointAction_(payload) {
         "video",
         POINTS_VALUES.video,
         `video:${videoId}`,
-        title ? `Video reproducido: ${title}` : "Video reproducido",
+        title ? `Abrió por primera vez la grabación: ${title}` : "Abrió por primera vez una grabación",
         { username }
       );
-      if (collectPointAward_(awards, result, "reproducir un video")) awarded += result.points;
+      if (collectPointAward_(awards, result, "abrir por primera vez una grabación")) awarded += result.points;
       awarded += evaluateVideoAchievements_(email, username, awards);
+    } else if (["canje", "canjear", "redimir"].indexOf(type) >= 0) {
+      const pointsToRedeem = Math.floor(Number(payload.puntos != null ? payload.puntos : payload.points));
+      if (!Number.isFinite(pointsToRedeem) || pointsToRedeem <= 0) {
+        throw new Error("La cantidad de puntos a canjear no es válida.");
+      }
+      const rows = getPointRows_();
+      const available = rows
+        .filter((row) => row.correo === email)
+        .reduce((sum, row) => sum + row.puntos, 0);
+      if (pointsToRedeem > available) {
+        throw new Error("No tienes puntos suficientes para este canje.");
+      }
+      const username = resolvePointUsername_(email, fallbackName);
+      const detail = String(payload.detalle || "").trim().slice(0, 240) || "Canje de puntos en Astrochaza";
+      const reference = `canje:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`;
+      const result = recordPoint_(
+        email,
+        "canje",
+        -pointsToRedeem,
+        reference,
+        detail,
+        { username, allowNegative: true }
+      );
+      return {
+        ok: true,
+        puntos: getPointsSummary_(email),
+        awarded: 0,
+        awards: [],
+        firstLogin: false,
+        redeemed: result.points
+      };
     } else if (type === "libro") {
       const username = resolvePointUsername_(email, fallbackName);
       const result = recordPoint_(
@@ -1143,10 +1193,10 @@ function evaluateVideoAchievements_(email, username, awards) {
       "logro",
       puntos,
       reference,
-      `Logro: ${meta} videos reproducidos`,
+      `Logro: ${meta} grabaciones abiertas`,
       { username }
     );
-    if (collectPointAward_(awards, result, `desbloquear el logro: ${meta} videos reproducidos`)) awarded += result.points;
+    if (collectPointAward_(awards, result, `desbloquear el logro: ${meta} grabaciones abiertas`)) awarded += result.points;
     existing.add(reference);
   });
   return awarded;
@@ -1185,7 +1235,10 @@ function recordPoint_(email, action, points, reference, detail, options) {
   const safePoints = Number(points) || 0;
   const safeReference = String(reference == null ? "" : reference).trim();
   if (!safeAction) throw new Error("Acción de puntos no válida.");
-  if (safePoints <= 0) throw new Error("Los puntos deben ser mayores que cero.");
+  const allowNegative = Boolean(options && options.allowNegative);
+  if (safePoints === 0 || (!allowNegative && safePoints < 0)) {
+    throw new Error("Los puntos deben ser mayores que cero.");
+  }
 
   const rows = getPointRows_();
   if (safeReference && rows.some((row) => row.correo === normalizedEmail && row.referencia === safeReference)) {
@@ -1246,7 +1299,8 @@ function getPointsSummary_(email) {
     fecha: row.fecha,
     accion: row.accion,
     puntos: row.puntos,
-    detalle: row.detalle
+    detalle: row.detalle,
+    categoria: getPointCategory_(row)
   }));
 
   const totals = {};
@@ -1287,7 +1341,7 @@ function getPointsSummary_(email) {
   }));
   const currentRank = ranked.find((entry) => entry.correo === normalizedEmail) || null;
 
-  const top = ranked.slice(0, 10).map((entry) => ({
+  const top = ranked.slice(0, 5).map((entry) => ({
     posicion: entry.posicion,
     usuario: entry.usuario,
     puntos: entry.puntos,
@@ -1323,6 +1377,21 @@ function getPointsSummary_(email) {
   };
 }
 
+function getPointCategory_(row) {
+  const action = String(row && row.accion || "").trim().toLowerCase();
+  if (action === "video" || action.indexOf("cuestionario") >= 0 || action.indexOf("quiz") >= 0) return "retos";
+  if (action === "logro") {
+    const reference = String(row.referencia || "");
+    if (reference.indexOf("logro_video_") === 0) return "retos";
+    if (reference.indexOf("logro_asistencia_") === 0) return "participacion";
+    return "navegacion";
+  }
+  if (action === "navegacion" || action === "inicio_sesion" || action === "primer_inicio_sesion") {
+    return "navegacion";
+  }
+  return "participacion";
+}
+
 function buildPointsAchievements_(rows, email) {
   const attended = countUniquePointReferences_(rows, email, "asistencia");
   const videos = countUniquePointReferences_(rows, email, "video");
@@ -1332,7 +1401,8 @@ function buildPointsAchievements_(rows, email) {
   POINTS_ACHIEVEMENTS.asistencia.forEach(({ meta, puntos }) => {
     logros.push({
       id: `asistencia_${meta}`,
-      grupo: "Asistencia",
+      grupo: "Participación",
+      categoria: "participacion",
       nombre: `${meta} eventos asistidos`,
       meta,
       puntos,
@@ -1344,19 +1414,21 @@ function buildPointsAchievements_(rows, email) {
   POINTS_ACHIEVEMENTS.videos.forEach(({ meta, puntos }) => {
     logros.push({
       id: `video_${meta}`,
-      grupo: "Videos",
-      nombre: `${meta} videos reproducidos`,
+      grupo: "Retos",
+      categoria: "retos",
+      nombre: `${meta} grabaciones abiertas`,
       meta,
       puntos,
       progreso: Math.min(videos, meta),
-      unidad: "videos",
+      unidad: "grabaciones",
       desbloqueado: videos >= meta
     });
   });
   POINTS_ACHIEVEMENTS.racha.forEach(({ meta, puntos }) => {
     logros.push({
       id: `racha_${meta}`,
-      grupo: "Racha",
+      grupo: "Navegación",
+      categoria: "navegacion",
       nombre: `${meta} días seguidos`,
       meta,
       puntos,
@@ -1409,6 +1481,7 @@ function buildNavigationAchievements_(rows, email) {
     return {
       id: `navegacion_${key.replace(/[^a-z0-9]+/g, "_")}`,
       grupo: "Navegación",
+      categoria: "navegacion",
       nombre: name,
       meta: 1,
       puntos: POINTS_VALUES.navigation,
@@ -1669,6 +1742,49 @@ function addEvent_(payload, lock) {
   };
 }
 
+function getDefaultProductCharacteristics_(text) {
+  const normalized = normalizeKey_(text);
+  if (/(libro|revista|guia|cuaderno|cuadernillo|libreta|edicion|lectura)/.test(normalized)) {
+    return "Tamaño: 14 × 21 cm\nMaterial: papel\nPáginas: según edición";
+  }
+  if (/(camiseta|playera|buzo|sudadera|ropa|tela)/.test(normalized)) {
+    return "Tamaño: S, M, L, XL\nMaterial: algodón";
+  }
+  if (/(taza|mug)/.test(normalized)) {
+    return "Capacidad: 330 ml\nMaterial: cerámica";
+  }
+  if (/(sticker|calcoman|pegatina)/.test(normalized)) {
+    return "Tamaño: 8 × 8 cm\nMaterial: vinilo";
+  }
+  if (/(poster|afiche|lamina)/.test(normalized)) {
+    return "Tamaño: 30 × 45 cm\nMaterial: papel";
+  }
+  return "Tamaño: estándar\nMaterial: según diseño\nAcabado: alta calidad";
+}
+
+function ensureProductCharacteristicsColumn_(table) {
+  if (!table || !table.sheet) return;
+  let column = table.headers.indexOf("caracteristicas");
+  const lastRow = table.sheet.getLastRow();
+  if (column < 0) {
+    column = table.headers.length;
+    table.headers.push("caracteristicas");
+    table.sheet.getRange(1, column + 1).setNumberFormat("@").setValue("características");
+    if (lastRow > 1) table.sheet.getRange(2, column + 1, lastRow - 1, 1).setNumberFormat("@");
+  }
+  table.rows.forEach((row) => {
+    const name = String(row.nombre || "").trim();
+    const price = String(row.precio == null ? "" : row.precio).trim();
+    if (!name || !price) return;
+    const current = String(row.caracteristicas || "").trim();
+    if (current) return;
+    const characteristics = getDefaultProductCharacteristics_(`${name} ${row.descripcion || ""}`);
+    row.caracteristicas = characteristics;
+    table.sheet.getRange(row._row, column + 1).setNumberFormat("@").setValue(characteristics);
+  });
+  return { sheetName: "productos", column: column + 1 };
+}
+
 function getContentSheetData_(sheetName) {
   if (sheetName === "admins") {
     return { admins: getAdminEmails_() };
@@ -1696,7 +1812,8 @@ function getContentSheetData_(sheetName) {
         descripcion: String(row.descripcion || ""),
         fecha: String(row.fecha || ""),
         fecha_subida: String(row.fecha_subida || ""),
-        categoria: String(row.categoria || "Divulgación"),
+        categoria: String(row.categoria || "Conferencias"),
+        coleccion: String(row.coleccion || ""),
         visualizaciones: String(row.visualizaciones || ""),
         miniatura: String(row.miniatura || ""),
         enlace: String(row.enlace || youtubeVideoUrl_(row.id)),
@@ -1726,6 +1843,7 @@ function getContentSheetData_(sheetName) {
 }
 
 function getContentTable_(sheetName) {
+  migrateLegacySheetNames_();
   const actualName = CONTENT_SHEETS[sheetName];
   if (!actualName) throw new Error("La hoja solicitada no es una hoja de contenido permitida.");
   const sheet = sheetName === "youtube"
@@ -1741,7 +1859,11 @@ function getContentTable_(sheetName) {
   const lastColumn = headers.length;
   if (lastColumn < 1) throw new Error(`La pestaña "${actualName}" no tiene encabezados.`);
   const lastRow = sheet.getLastRow();
-  if (lastRow < 2) return { sheet, headers, rows: [], firstDataRow: 2 };
+  if (lastRow < 2) {
+    const emptyTable = { sheet, headers, rows: [], firstDataRow: 2 };
+    if (sheetName === "astrochaza") ensureProductCharacteristicsColumn_(emptyTable);
+    return emptyTable;
+  }
   const values = sheet.getRange(2, 1, lastRow - 1, lastColumn).getDisplayValues();
   const rows = values.map((cells, rowIndex) => {
     const row = { _row: rowIndex + 2 };
@@ -1750,7 +1872,9 @@ function getContentTable_(sheetName) {
     });
     return row;
   }).filter((row) => Object.keys(row).some((key) => key !== "_row" && String(row[key] || "").trim()));
-  return { sheet, headers, rows, firstDataRow: 2 };
+  const table = { sheet, headers, rows, firstDataRow: 2 };
+  if (sheetName === "astrochaza") ensureProductCharacteristicsColumn_(table);
+  return table;
 }
 
 function getAdminEmails_() {
@@ -1836,7 +1960,7 @@ function updateContent_(payload) {
   }
   const editableFields = {
     actividades: { titulo: "titulo", descripcion: "descripcion", duracion: "duracion" },
-    youtube: { titulo: "titulo", fecha: "fecha", descripcion: "descripcion", categoria: "categoria", miniatura: "miniatura" },
+    youtube: { titulo: "titulo", fecha: "fecha", descripcion: "descripcion", categoria: "categoria", coleccion: "coleccion", miniatura: "miniatura" },
     astrochaza: { nombre: "nombre", precio: "precio", descripcion: "descripcion", caracteristicas: "caracteristicas", visible: "visible" },
     eventos: { nombre: "nombre", fecha: "fecha", categorias: "categoria", lugar: "lugar", descripcion: "descripcion" }
   };
@@ -2224,7 +2348,7 @@ function renameCalendarEventPoster_(eventId, title, date, descriptionPosterUrl) 
     cell.setNumberFormat("@");
     cell.setValue(driveImageUrl_(file));
   } catch (error) {
-    console.error("No se pudo actualizar la imagen del evento en la hoja calendario:", error);
+    console.error("No se pudo actualizar la imagen del evento en la hoja eventos:", error);
   }
 }
 
@@ -2600,8 +2724,11 @@ function validateContentField_(sheetName, field, value) {
   }
   const maxLength = sheetName === "youtube" && field === "descripcion" ? 5000 : (limits[field] || 2000);
   if (text.length > maxLength) throw new Error(`El campo ${label} supera el máximo de ${maxLength} caracteres.`);
-  if (sheetName === "youtube" && field === "categoria" && ["Conferencias", "Astrolecturas", "Divulgación"].indexOf(text) < 0) {
+  if (sheetName === "youtube" && field === "categoria" && YOUTUBE_CATEGORIES.indexOf(text) < 0) {
     throw new Error("La categoría de grabación no es válida.");
+  }
+  if (sheetName === "youtube" && field === "coleccion" && text && YOUTUBE_COLLECTIONS.indexOf(text) < 0) {
+    throw new Error("La colección de la lectura no es válida.");
   }
   if (sheetName === "eventos" && field === "fecha" && /^\d{4}-\d{2}-\d{2}$/.test(text)) {
     return formatEventDate_(text);
@@ -2622,7 +2749,7 @@ function parseVisibleValue_(value) {
 function appendVideoFromFeed_(rawId, updates, preservedValues) {
   const id = String(rawId || "").trim();
   if (!/^[\w-]{11}$/.test(id)) throw new Error("La grabación no tiene un identificador de YouTube válido.");
-  const allowed = ["titulo", "fecha", "descripcion", "categoria", "miniatura"];
+  const allowed = ["titulo", "fecha", "descripcion", "categoria", "coleccion", "miniatura"];
   if (Object.keys(updates).some((field) => allowed.indexOf(field) < 0)) throw new Error("Se intentó editar un campo no permitido.");
   if (preservedValues && (typeof preservedValues !== "object" || Array.isArray(preservedValues))) {
     throw new Error("Los datos originales de la grabación no son válidos.");
@@ -2633,7 +2760,7 @@ function appendVideoFromFeed_(rawId, updates, preservedValues) {
     const table = getContentTable_("youtube");
     const row = new Array(table.headers.length).fill("");
     const preserved = {};
-    ["titulo", "descripcion", "fecha", "fecha_subida", "categoria", "visualizaciones", "miniatura", "duracion"].forEach((field) => {
+    ["titulo", "descripcion", "fecha", "fecha_subida", "categoria", "coleccion", "visualizaciones", "miniatura", "duracion"].forEach((field) => {
       if (preservedValues && Object.prototype.hasOwnProperty.call(preservedValues, field)) {
         preserved[field] = preservedValues[field];
       }
@@ -2643,17 +2770,21 @@ function appendVideoFromFeed_(rawId, updates, preservedValues) {
       descripcion: "",
       fecha: "",
       fecha_subida: "",
-      categoria: "Divulgación",
+      categoria: "Conferencias",
+      coleccion: "",
       visualizaciones: "",
       miniatura: youtubeThumbnailUrl_(id),
       duracion: ""
     }, preserved, updates);
+    const categoria = validateContentField_("youtube", "categoria", values.categoria);
+    const coleccion = resolveYouTubeCollection_(values.coleccion, categoria, values.titulo);
     const normalized = {
       id,
       titulo: validateContentField_("youtube", "titulo", values.titulo),
       descripcion: validateContentField_("youtube", "descripcion", values.descripcion || ""),
       fecha: validateContentField_("youtube", "fecha", values.fecha || ""),
-      categoria: validateContentField_("youtube", "categoria", values.categoria),
+      categoria,
+      coleccion: validateContentField_("youtube", "coleccion", coleccion),
       miniatura: validateContentField_("youtube", "miniatura", String(values.miniatura || "").trim() || youtubeThumbnailUrl_(id)),
       enlace: youtubeVideoUrl_(id)
     };
@@ -2730,15 +2861,18 @@ function sincronizarYouTube() {
         : (/^\d{4}-\d{2}-\d{2}$/.test(existingUploadDate)
           ? existingUploadDate
           : YOUTUBE_KNOWN_DATES[id] || "");
+      const titulo = String(details.title || item.titulo || existing.titulo || "Video de Cúmulo").trim();
+      const categoria = resolveYouTubeCategory_(existing.categoria, item);
       merged[id] = {
         id,
-        titulo: String(details.title || item.titulo || existing.titulo || "Video de Cúmulo").trim(),
+        titulo,
         descripcion: Object.prototype.hasOwnProperty.call(details, "description")
           ? String(details.description || "")
           : String(existing.descripcion || ""),
         fecha: String(existing.fecha || "").trim(),
         fecha_subida: fechaSubida,
-        categoria: resolveYouTubeCategory_(existing.categoria, item),
+        categoria,
+        coleccion: resolveYouTubeCollection_(existing.coleccion, categoria, titulo),
         visualizaciones: normalizeYouTubeViewCount_(details.viewCount || existing.visualizaciones),
         miniatura: String(existing.miniatura || "").trim() || youtubeThumbnailUrl_(id),
         enlace: youtubeVideoUrl_(id),
@@ -2787,6 +2921,7 @@ function sincronizarYouTube() {
 }
 
 function getYouTubeSheet_() {
+  migrateLegacySheetNames_();
   const spreadsheet = getSpreadsheet_();
   let sheet = spreadsheet.getSheetByName(YOUTUBE_SHEET_NAME);
   if (!sheet) sheet = spreadsheet.insertSheet(YOUTUBE_SHEET_NAME);
@@ -2981,7 +3116,6 @@ function resolveYouTubeCategory_(existing, item) {
   if (YOUTUBE_CATEGORIES.indexOf(fromSeed) >= 0) return fromSeed;
   const current = String(existing || "").trim();
   if (YOUTUBE_CATEGORIES.indexOf(current) >= 0) return current;
-  if (item.isShort) return "Divulgación";
   const title = normalizeKey_(item.titulo || "");
   if (/(astrolectura|club de astro|la estrella y polaris|ray bradbury|hombre ilustrado|color que cayo)/.test(title)) {
     return "Astrolecturas";
@@ -2989,7 +3123,18 @@ function resolveYouTubeCategory_(existing, item) {
   if (/(charla|conferencia|fisica del universo|herencia quimica|telescopios espaciales|presentacion taller|eclipses|universo: todo|viajando por el mundo|maquinas a entender|planetologia|astrofotografia urbana|entre estrellas y planetas)/.test(title)) {
     return "Conferencias";
   }
-  return "Divulgación";
+  return "Conferencias";
+}
+
+function resolveYouTubeCollection_(existing, categoria, title) {
+  if (categoria !== "Astrolecturas") return "";
+  const current = String(existing || "").trim();
+  if (YOUTUBE_COLLECTIONS.indexOf(current) >= 0) return current;
+  const key = normalizeKey_(title || "");
+  if (/dummies/.test(key)) return "Astronomía para dummies";
+  if (/(terror|bradbury|lovecraft|hombre ilustrado|color que cayo|desterrados)/.test(key)) return "Terror y astronomía";
+  if (/(navidad|astronavidad)/.test(key)) return "Navidad y astronomía";
+  return "Otras lecturas";
 }
 
 function fetchYouTubeChannelItems_() {
@@ -2998,6 +3143,10 @@ function fetchYouTubeChannelItems_() {
   YOUTUBE_PLAYLISTS.forEach((playlist) => {
     const playlistItems = fetchYouTubePlaylistItems_(playlist.id);
     if (!playlistItems.length) {
+      if (playlist.optional) {
+        Logger.log(`No se pudieron obtener videos de la playlist ${playlist.categoria} (${playlist.id}). Se omite.`);
+        return;
+      }
       throw new Error(`No se pudieron obtener los videos de la playlist ${playlist.categoria} (${playlist.id}).`);
     }
     playlistItems.forEach((item) => {
@@ -3371,7 +3520,7 @@ function syncUpcomingCalendarSheetAfterMutation_() {
   try {
     getUpcomingCalendarEventsInternal_(true);
   } catch (error) {
-    console.error("No se pudo actualizar la hoja calendario después de guardar el evento:", error);
+    console.error("No se pudo actualizar la hoja eventos después de guardar el evento:", error);
   }
 }
 
@@ -3892,7 +4041,7 @@ function getPassportData_(email, year) {
       }
     }
   } catch (error) {
-    console.error("No se pudo leer la hoja calendario para el pasaporte:", error);
+    console.error("No se pudo leer la hoja eventos para el pasaporte:", error);
   }
 
   try {
@@ -4108,6 +4257,7 @@ function authorizeDriveAccess() {
 }
 
 function getUpcomingEventPosterSheet_() {
+  migrateLegacySheetNames_();
   const spreadsheet = getSpreadsheet_();
   let sheet = spreadsheet.getSheetByName(UPCOMING_EVENT_SHEET_NAME);
   if (!sheet) {
@@ -4231,13 +4381,14 @@ function getEventsFromLayout_(layout) {
 }
 
 function getEventSheet_() {
+  migrateLegacySheetNames_();
   const spreadsheet = getSpreadsheet_();
   let sheet = spreadsheet.getSheetByName(EVENT_SHEET_NAME);
   if (!sheet) {
     sheet = spreadsheet.getSheets().find((candidate) => normalizeHeader_(candidate.getName()) === EVENT_SHEET_NAME);
   }
   if (!sheet) {
-    throw new Error('No existe la pestaña "eventos" en la hoja de cálculo.');
+    throw new Error(`No existe la pestaña "${EVENT_SHEET_NAME}" en la hoja de cálculo.`);
   }
   if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, EVENT_HEADERS.length).setValues([EVENT_HEADERS]);

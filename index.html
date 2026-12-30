@@ -275,7 +275,19 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
             </button>
           </div>
+          <label class="youtube-sort" for="youtubeSort" title="Ordenar grabaciones">
+            <span class="youtube-sort__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg></span>
+            <span class="sr-only">Ordenar grabaciones</span>
+            <select class="select" id="youtubeSort">
+              <option value="name-asc">Por nombre</option>
+              <option value="date-desc">Más recientes primero</option>
+              <option value="date-asc">Más antiguos primero</option>
+              <option value="views-desc" selected>Por visualizaciones</option>
+              <option value="duration-desc">Por duración</option>
+            </select>
+          </label>
         </div>
+        <div class="chip-row youtube-collections" id="youtubeCollections" role="group" aria-label="Filtrar Astrolecturas por colección" hidden></div>
         <div class="video-grid is-list-view" id="youtubeGrid" aria-live="polite"></div>
       </div>
     </section>
@@ -312,9 +324,17 @@
           </div>
           <div class="cart-panel__items" id="astrochazaCartItems"></div>
           <div class="cart-panel__footer">
-            <p class="cart-panel__total"><span>Total</span><strong id="astrochazaCartTotal">$ 0</strong></p>
+            <div class="cart-panel__summary">
+              <p class="cart-panel__row"><span>Subtotal</span><span id="astrochazaCartSubtotal">$ 0</span></p>
+              <p class="cart-panel__row cart-panel__row--discount">
+                <span>Descuento por puntos <span class="cart-panel__points" id="astrochazaCartDiscountPoints">(0 pts)</span></span>
+                <strong id="astrochazaCartDiscount">−$ 0</strong>
+              </p>
+              <p class="cart-panel__total"><span>Total a pagar</span><strong id="astrochazaCartTotal">$ 0</strong></p>
+            </div>
             <a class="btn btn--whatsapp btn--block" id="astrochazaCartBuy" href="https://wa.me/573332503218" target="_blank" rel="noopener noreferrer">Comprar por WhatsApp</a>
-            <p class="cart-panel__note">Se abrirá WhatsApp con tu pedido listo para enviar.</p>
+            <p class="cart-panel__status" id="astrochazaCartStatus" role="status" hidden></p>
+            <p class="cart-panel__note" id="astrochazaCartNote">Se abrirá WhatsApp con tu pedido listo para enviar.</p>
           </div>
         </aside>
       </div>

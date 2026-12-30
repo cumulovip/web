@@ -4,9 +4,17 @@
   const { CONFIG, fetchSheet, escapeHTML, renderState, observeReveals } = window.Cumulo;
 
   const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
-  const TARGET_CATEGORIES = ["Conferencias", "Astrolecturas", "Divulgación"];
+  const ALL_CATEGORY = "Todos";
+  const PUBLIC_CATEGORIES = ["Conferencias", "Astrolecturas"];
+  const ADMIN_CATEGORIES = ["Domo", "VIP"];
+  const ALL_COLLECTIONS = "Todas";
+  const COLLECTIONS = ["Astronomía para dummies", "Terror y astronomía", "Navidad y astronomía", "Otras lecturas"];
+  const isAdminMode = () => Boolean(window.CumuloAdmin && window.CumuloAdmin.enabled);
   const normalizeCategory = (category) => (
-    TARGET_CATEGORIES.includes(category) ? category : "Divulgación"
+    PUBLIC_CATEGORIES.concat(ADMIN_CATEGORIES).includes(category) ? category : ""
+  );
+  const normalizeCollection = (collection) => (
+    COLLECTIONS.includes(collection) ? collection : ""
   );
   const normalizeSearchText = (value) => String(value || "")
     .toLowerCase()
@@ -17,7 +25,7 @@
 
   const isYouTubeData = (data) => Boolean(
     data && Array.isArray(data.videos) && data.videos.length > 0 &&
-    data.videos.every((video) => video && video.id && video.titulo && video.categoria)
+    data.videos.every((video) => video && video.id && video.titulo)
   );
 
   const formatDate = (iso) => {
@@ -41,6 +49,12 @@
     return `${minutes}:${String(seconds).padStart(2, "0")}`;
   };
 
+  const getDurationSeconds = (raw) => {
+    const text = formatDuration(raw);
+    if (!text) return 0;
+    return text.split(":").reduce((total, part) => total * 60 + Number(part || 0), 0);
+  };
+
   const getViewCount = (raw) => {
     const digits = String(raw == null ? "" : raw).replace(/\D/g, "");
     const views = digits ? Number(digits) : 0;
@@ -52,22 +66,59 @@
     return `${views.toLocaleString("es-CO")} ${views === 1 ? "vista" : "vistas"}`;
   };
 
-  const sortVideosByViews = (list) => list.slice().sort((a, b) => {
+  const getVideoDate = (video) => {
+    const value = String(video && video.fecha || "").trim();
+    return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "";
+  };
+
+  const compareTitles = (a, b) => String(a.titulo || "")
+    .localeCompare(String(b.titulo || ""), "es", { sensitivity: "base" });
+
+  const compareVideosByViews = (a, b) => {
     const viewsDiff = getViewCount(b.visualizaciones) - getViewCount(a.visualizaciones);
     if (viewsDiff) return viewsDiff;
-    const dateA = String(a.fecha || "");
-    const dateB = String(b.fecha || "");
+    const dateA = getVideoDate(a);
+    const dateB = getVideoDate(b);
     if (dateA && dateB && dateA !== dateB) return dateB.localeCompare(dateA);
     if (dateA && !dateB) return -1;
     if (!dateA && dateB) return 1;
-    return String(a.titulo || "").localeCompare(String(b.titulo || ""), "es");
-  });
+    return compareTitles(a, b);
+  };
+
+  const sortVideos = (list, sort) => {
+    const sorted = list.slice();
+    if (sort === "name-asc") {
+      return sorted.sort((a, b) => compareTitles(a, b) || compareVideosByViews(a, b));
+    }
+    if (sort === "date-desc" || sort === "date-asc") {
+      const newestFirst = sort === "date-desc";
+      return sorted.sort((a, b) => {
+        const dateA = getVideoDate(a);
+        const dateB = getVideoDate(b);
+        if (dateA && dateB && dateA !== dateB) {
+          return newestFirst ? dateB.localeCompare(dateA) : dateA.localeCompare(dateB);
+        }
+        if (dateA && !dateB) return -1;
+        if (!dateA && dateB) return 1;
+        return compareVideosByViews(a, b);
+      });
+    }
+    if (sort === "duration-desc") {
+      return sorted.sort((a, b) => (
+        (getDurationSeconds(b.duracion) - getDurationSeconds(a.duracion)) ||
+        compareVideosByViews(a, b)
+      ));
+    }
+    return sorted.sort(compareVideosByViews);
+  };
 
   const initYouTube = () => {
     const grid = document.getElementById("youtubeGrid");
     const featured = document.getElementById("youtubeFeatured");
     const player = document.getElementById("youtubePlayer");
     const categoriesContainer = document.getElementById("youtubeCategories");
+    const collectionsContainer = document.getElementById("youtubeCollections");
+    const sortSelect = document.getElementById("youtubeSort");
     const count = document.getElementById("youtubeCount");
     const searchInput = document.getElementById("youtubeSearch");
     const section = document.getElementById("charlas");
@@ -75,8 +126,10 @@
 
     let videos = [];
     let categories = [];
-    let activeCategory = "Conferencias";
+    let activeCategory = ALL_CATEGORY;
+    let activeCollection = ALL_COLLECTIONS;
     let selectedId = null;
+    let playingId = null;
     const channelUrl = section.dataset.youtubeChannelUrl || CONFIG.links.youtube.url;
     const maxVideos = Number(section.dataset.youtubeMaxVideos || 0);
 
@@ -97,11 +150,22 @@
       window.matchMedia("(max-width: 760px)").matches
     );
     let inlinePlayer = null;
+    const setQuizVisibility = (card, visible, hideMessage = true) => {
+      if (!card) return;
+      const quiz = card.querySelector("[data-video-quiz]");
+      if (quiz) quiz.hidden = !visible;
+      if (hideMessage) {
+        const message = card.querySelector("[data-video-quiz-message]");
+        if (message) message.hidden = true;
+      }
+    };
     const clearActiveVideo = () => {
       selectedId = null;
+      playingId = null;
       grid.querySelectorAll(".video-card").forEach((card) => {
         card.classList.remove("is-active");
         card.setAttribute("aria-pressed", "false");
+        setQuizVisibility(card, false);
       });
     };
     const restoreInlinePlayer = () => {
@@ -143,6 +207,7 @@
         featured.classList.add("is-hidden");
         featured.classList.remove("is-visible");
         selectedId = video.id;
+        playingId = video.id;
         const playingCard = document.createElement("div");
         playingCard.className = "video-card video-card--playing";
         playingCard.dataset.videoId = video.id;
@@ -160,13 +225,16 @@
         media.appendChild(closeButton);
         playingCard.appendChild(media);
         const body = card.querySelector(".video-card__body");
-        if (body) playingCard.appendChild(body.cloneNode(true));
+        if (body) {
+          const playingBody = body.cloneNode(true);
+          setQuizVisibility(playingBody, true);
+          playingCard.appendChild(playingBody);
+        }
         shell.replaceChild(playingCard, card);
         inlinePlayer = { shell, card, player: playingCard };
         grid.querySelectorAll(".video-card.is-active").forEach((activeCard) => activeCard.classList.remove("is-active"));
         playingCard.classList.add("is-active");
         window.CumuloPoints?.awardPoint?.({ tipo: "video", videoId: video.id, titulo: video.titulo });
-        window.CumuloPoints?.awardNavigation?.("grabaciones_reproducir");
       };
       if (expandToFullWidth) window.requestAnimationFrame(startPlayback);
       else startPlayback();
@@ -175,6 +243,7 @@
     const renderPlayer = (video, autoplay = false) => {
       if (!video) return;
       selectedId = video.id;
+      playingId = autoplay ? video.id : null;
       if (autoplay) {
         const iframe = document.createElement("iframe");
         iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.id)}?autoplay=1&rel=0&modestbranding=1&iv_load_policy=3&playsinline=1&enablejsapi=1`;
@@ -196,7 +265,6 @@
         player.replaceChildren(iframe, closeButton);
         requestPlay();
         window.CumuloPoints?.awardPoint?.({ tipo: "video", videoId: video.id, titulo: video.titulo });
-        window.CumuloPoints?.awardNavigation?.("grabaciones_reproducir");
       } else {
         const thumb = video.miniatura || `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/hqdefault.jpg`;
         player.innerHTML = `
@@ -212,6 +280,7 @@
         const active = card.dataset.videoId === selectedId;
         card.classList.toggle("is-active", active);
         card.setAttribute("aria-pressed", String(active));
+        setQuizVisibility(card, Boolean(active && autoplay));
       });
     };
 
@@ -220,6 +289,23 @@
       featured.classList.add("is-visible");
       renderPlayer(video, autoplay);
       if (shouldScroll) scrollPlayerIntoView();
+    };
+
+    const getAvailableCategories = () => [
+      ALL_CATEGORY,
+      ...PUBLIC_CATEGORIES,
+      ...(isAdminMode() ? ADMIN_CATEGORIES : [])
+    ];
+
+    const rebuildCategories = () => {
+      categories = getAvailableCategories();
+      if (!categories.includes(activeCategory)) {
+        activeCategory = ALL_CATEGORY;
+        activeCollection = ALL_COLLECTIONS;
+      }
+      if (activeCategory !== "Astrolecturas") {
+        activeCollection = ALL_COLLECTIONS;
+      }
     };
 
     const renderCategories = () => {
@@ -234,15 +320,12 @@
         button.addEventListener("click", () => {
           const changed = activeCategory !== category;
           activeCategory = category;
+          if (changed) activeCollection = ALL_COLLECTIONS;
           renderCategories();
+          renderCollections();
           renderGallery();
-          if (changed) {
-            const navigation = category === "Astrolecturas"
-              ? "grabaciones_playlist_astrolecturas"
-              : category === "Divulgación"
-                ? "grabaciones_playlist_divulgacion"
-                : "";
-            if (navigation) window.CumuloPoints?.awardNavigation?.(navigation);
+          if (changed && category === "Astrolecturas") {
+            window.CumuloPoints?.awardNavigation?.("grabaciones_playlist_astrolecturas");
           }
         });
         fragment.appendChild(button);
@@ -250,15 +333,48 @@
       categoriesContainer.replaceChildren(fragment);
     };
 
-    const renderGallery = () => {
-      inlinePlayer = null;
-      const tokens = getSearchTokens(searchInput ? searchInput.value : "");
-      const filtered = videos.filter((video) => {
-        if (video.categoria !== activeCategory) return false;
-        if (!tokens.length) return true;
-        const haystack = normalizeSearchText([video.titulo, video.descripcion, video.fecha].join(" "));
-        return tokens.every((token) => haystack.includes(token));
+    const renderCollections = () => {
+      if (!collectionsContainer) return;
+      const visible = activeCategory === "Astrolecturas";
+      collectionsContainer.hidden = !visible;
+      if (!visible) {
+        collectionsContainer.replaceChildren();
+        return;
+      }
+      const fragment = document.createDocumentFragment();
+      [ALL_COLLECTIONS, ...COLLECTIONS].forEach((collection) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `chip${collection === activeCollection ? " is-active" : ""}`;
+        button.textContent = collection;
+        button.setAttribute("aria-pressed", String(collection === activeCollection));
+        button.addEventListener("click", () => {
+          if (activeCollection === collection) return;
+          activeCollection = collection;
+          renderCollections();
+          renderGallery();
+        });
+        fragment.appendChild(button);
       });
+      collectionsContainer.replaceChildren(fragment);
+    };
+
+    const renderGallery = () => {
+      if (inlinePlayer) closeInlinePlayer();
+      const tokens = getSearchTokens(searchInput ? searchInput.value : "");
+      const sort = sortSelect ? sortSelect.value : "views-desc";
+      const visibleVideos = videos.filter((video) => isAdminMode() || PUBLIC_CATEGORIES.includes(video.categoria));
+      const filtered = sortVideos(visibleVideos.filter((video) => {
+        if (activeCategory !== ALL_CATEGORY && video.categoria !== activeCategory) return false;
+        if (
+          activeCategory === "Astrolecturas" &&
+          activeCollection !== ALL_COLLECTIONS &&
+          video.coleccion !== activeCollection
+        ) return false;
+        if (!tokens.length) return true;
+        const haystack = normalizeSearchText([video.titulo, video.descripcion, video.fecha, video.coleccion].join(" "));
+        return tokens.every((token) => haystack.includes(token));
+      }), sort);
 
       if (count) {
         count.textContent = `${filtered.length} ${filtered.length === 1 ? "video" : "videos"}`;
@@ -266,11 +382,18 @@
 
       if (!filtered.length) {
         const hasSearch = tokens.length > 0;
+        const hasCollection = activeCategory === "Astrolecturas" && activeCollection !== ALL_COLLECTIONS;
         renderState(grid, {
-          title: hasSearch ? "Sin videos para tu búsqueda" : "Sin videos en esta categoría",
+          title: hasSearch
+            ? "Sin videos para tu búsqueda"
+            : hasCollection
+              ? "Sin videos en esta colección"
+              : "Sin videos en esta categoría",
           message: hasSearch
             ? "Prueba con otro término o cambia de categoría."
-            : "Selecciona otra categoría para explorar más contenidos."
+            : hasCollection
+              ? "Elige otra colección o vuelve a Todas."
+              : "Selecciona otra categoría para explorar más contenidos."
         });
         return;
       }
@@ -279,9 +402,10 @@
       filtered.forEach((video, index) => {
         const shell = document.createElement("div");
         shell.className = "video-card-shell";
-        const card = document.createElement("button");
-        card.type = "button";
+        const card = document.createElement("article");
         card.className = `video-card${video.id === selectedId ? " is-active" : ""}`;
+        card.tabIndex = 0;
+        card.setAttribute("role", "button");
         card.dataset.videoId = video.id;
         card.dataset.reveal = "";
         card.style.transitionDelay = `${Math.min(index, 6) * 45}ms`;
@@ -305,9 +429,20 @@
             <span class="video-card__title">${escapeHTML(video.titulo)}</span>
             <span class="video-card__meta">${meta}</span>
             ${video.descripcion ? `<span class="video-card__description">${escapeHTML(video.descripcion)}</span>` : ""}
+            <button class="video-card__quiz" type="button" data-video-quiz="${escapeHTML(video.id)}"${video.id === playingId ? "" : " hidden"}>Responde y gana puntos</button>
+            <span class="video-card__quiz-message" data-video-quiz-message role="status" hidden>Cuestionario no disponible aún</span>
           </span>
         `;
-        card.addEventListener("click", () => {
+        card.addEventListener("click", (event) => {
+          const target = event.target instanceof Element ? event.target : null;
+          if (target && target.closest("[data-video-quiz]")) return;
+          if (isMobileLayout()) renderInlinePlayer(video, shell, card);
+          else selectVideo(video, true, true);
+        });
+        card.addEventListener("keydown", (event) => {
+          if (event.target !== card) return;
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
           if (isMobileLayout()) renderInlinePlayer(video, shell, card);
           else selectVideo(video, true, true);
         });
@@ -324,6 +459,17 @@
       observeReveals(grid);
     };
 
+    grid.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      const quizButton = target ? target.closest("[data-video-quiz]") : null;
+      if (!quizButton || !grid.contains(quizButton)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const body = quizButton.closest(".video-card__body");
+      const message = body ? body.querySelector("[data-video-quiz-message]") : null;
+      if (message) message.hidden = false;
+    });
+
     if (searchInput) {
       const updateSearch = () => {
         renderGallery();
@@ -335,28 +481,30 @@
       searchInput.addEventListener("search", updateSearch);
     }
 
-    const rebuildCategories = () => {
-      categories = [...TARGET_CATEGORIES];
-      if (!categories.includes(activeCategory)) {
-        activeCategory = "Conferencias";
-      }
-    };
+    if (sortSelect) {
+      sortSelect.addEventListener("change", renderGallery);
+    }
 
     const load = async () => {
       featured.classList.add("is-hidden");
+      if (inlinePlayer) closeInlinePlayer();
       grid.setAttribute("aria-busy", "true");
       renderState(grid, { type: "loading", message: "Cargando videos…" });
       try {
         const data = await fetchSheet("youtube", isYouTubeData);
-        videos = sortVideosByViews(data.videos.map((video) => ({
+        const normalizedVideos = data.videos.map((video) => ({
           ...video,
-          categoria: normalizeCategory(video.categoria)
-        })));
-        categories = [...TARGET_CATEGORIES];
-        activeCategory = "Conferencias";
-        if (maxVideos > 0) videos = videos.slice(0, maxVideos);
+          categoria: normalizeCategory(video.categoria),
+          coleccion: normalizeCollection(video.coleccion)
+        })).filter((video) => video.categoria);
+        videos = maxVideos > 0
+          ? sortVideos(normalizedVideos, "views-desc").slice(0, maxVideos)
+          : normalizedVideos;
+        activeCategory = ALL_CATEGORY;
+        activeCollection = ALL_COLLECTIONS;
         rebuildCategories();
         renderCategories();
+        renderCollections();
         renderGallery();
         grid.setAttribute("aria-busy", "false");
       } catch (error) {
@@ -373,6 +521,17 @@
 
     window.addEventListener("cumulo:content-updated", (event) => {
       if (event.detail && event.detail.sheet === "youtube") load();
+    });
+    window.addEventListener("cumulo:admin-mode-changed", () => {
+      const activeVideo = videos.find((video) => video.id === (playingId || selectedId));
+      if (!isAdminMode() && activeVideo && ADMIN_CATEGORIES.includes(activeVideo.categoria)) {
+        if (inlinePlayer) closeInlinePlayer();
+        else closeFeaturedPlayer();
+      }
+      rebuildCategories();
+      renderCategories();
+      renderCollections();
+      renderGallery();
     });
     load();
   };
