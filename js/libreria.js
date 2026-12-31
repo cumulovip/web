@@ -10,6 +10,8 @@
   const viewportEl = document.getElementById("bookViewport");
   const pageLabel = document.getElementById("bookPage");
   const bookFooter = document.getElementById("bookFooter");
+  const bookQuiz = document.getElementById("bookQuiz");
+  const bookQuizMessage = document.getElementById("bookQuizMessage");
   const section = document.getElementById("libreria-virtual");
 
   if (!canvas || !stage || !viewportEl || !window.pdfjsLib) return;
@@ -27,6 +29,9 @@
   const updateControls = () => {
     if (!pdf) return;
     if (pageLabel) pageLabel.textContent = `${currentPage} / ${pdf.numPages}`;
+    const showQuiz = currentPage > 1;
+    if (bookQuiz) bookQuiz.hidden = !showQuiz;
+    if (!showQuiz && bookQuizMessage) bookQuizMessage.hidden = true;
   };
 
   const computeDisplaySize = () => {
@@ -175,6 +180,12 @@
       prevPage();
     }
   });
+
+  if (bookQuiz) {
+    bookQuiz.addEventListener("click", () => {
+      if (bookQuizMessage) bookQuizMessage.hidden = false;
+    });
+  }
 
   if ("ResizeObserver" in window) {
     const observer = new ResizeObserver(() => {

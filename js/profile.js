@@ -14,6 +14,15 @@
 
   if (!menu || !menuToggle || !dropdown || !passportLink) return;
 
+  const adminRedeemButton = document.createElement("button");
+  adminRedeemButton.className = "profile-menu__item";
+  adminRedeemButton.type = "button";
+  adminRedeemButton.innerHTML = `
+    <span class="profile-menu__item-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13"/><path d="M3 12h18"/><path d="M12 8H8.5A2.5 2.5 0 1 1 11 5.5L12 8Z"/><path d="M12 8h3.5A2.5 2.5 0 1 0 13 5.5L12 8Z"/></svg></span>
+    <span>Canjear puntos de un usuario</span>
+  `;
+  adminRedeemButton.hidden = true;
+
   const adminModeButton = document.createElement("button");
   adminModeButton.className = "profile-menu__item";
   adminModeButton.type = "button";
@@ -22,6 +31,15 @@
     <span data-admin-mode-label>Activar modo edición</span>
   `;
   adminModeButton.hidden = true;
+
+  const reportErrorButton = document.createElement("button");
+  reportErrorButton.className = "profile-menu__item";
+  reportErrorButton.type = "button";
+  reportErrorButton.innerHTML = `
+    <span class="profile-menu__item-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.6 2.4 17.2A2 2 0 0 0 4.1 20h15.8a2 2 0 0 0 1.7-2.8L13.7 3.6a2 2 0 0 0-3.4 0Z"/></svg></span>
+    <span>Reportar un error</span>
+  `;
+  reportErrorButton.hidden = true;
 
   const logoutButton = document.createElement("button");
   logoutButton.className = "profile-menu__item";
@@ -48,7 +66,7 @@
   editPhoneButton.textContent = "Editar teléfono";
   greeting.append(greetingText, editNameButton, editPhoneButton);
   dropdown.prepend(greeting);
-  dropdown.append(adminModeButton, logoutButton);
+  dropdown.append(adminRedeemButton, adminModeButton, reportErrorButton, logoutButton);
 
   const dialog = document.createElement("dialog");
   dialog.className = "profile-dialog";
@@ -154,6 +172,7 @@
   const isEditingMode = () => Boolean(window.CumuloAdmin && window.CumuloAdmin.enabled);
   const updateAdminControls = () => {
     const isAdmin = isCurrentAdmin();
+    adminRedeemButton.hidden = !isAdmin;
     adminModeButton.hidden = !isAdmin;
     [createEventButton, createCalendarEventButton, createActivityButton, createProductButton].forEach((button) => {
       if (!button) return;
@@ -180,6 +199,7 @@
     greetingText.textContent = currentProfile ? `Hola ${currentProfile.username}` : "";
     editPhoneButton.textContent = currentProfile && currentProfile.phone ? "Editar teléfono" : "Agregar teléfono";
     greeting.hidden = !currentProfile;
+    reportErrorButton.hidden = !currentProfile;
     logoutButton.hidden = !currentProfile;
     window.dispatchEvent(new CustomEvent("cumulo:profile-change", {
       detail: currentProfile ? { ...currentProfile } : null
@@ -434,6 +454,38 @@
     `;
     dialogBody.querySelector('[name="code"]').focus();
     if (statusMessage) setStatus(statusMessage, "error");
+  };
+
+  const renderAdminRedeemForm = () => {
+    dialogTitle.textContent = "Canjear puntos de un usuario";
+    dialogBody.innerHTML = `
+      <p class="profile-dialog__intro">Ingresa el código de 6 dígitos que el usuario recibió al comprar con puntos. Al validarlo se restarán todos sus puntos disponibles.</p>
+      <form class="profile-form" data-admin-redeem-form>
+        <label class="profile-form__field">Código de canje
+          <input name="code" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" required>
+        </label>
+        <p class="profile-dialog__status" id="profileActionStatus" data-type="error" role="status" hidden></p>
+        <button class="btn btn--primary btn--block" type="submit">Canjear puntos</button>
+        <button class="profile-form__back" type="button" data-profile-action="close">Cancelar</button>
+      </form>
+    `;
+    dialogBody.querySelector('[name="code"]').focus();
+  };
+
+  const renderErrorReportForm = () => {
+    dialogTitle.textContent = "Reportar un error";
+    dialogBody.innerHTML = `
+      <p class="profile-dialog__intro">Cuéntanos qué error encontraste o qué corrección propones. Por enviar una corrección recibirás 10 puntos.</p>
+      <form class="profile-form" data-error-report-form>
+        <label class="profile-form__field">Descripción del error o corrección
+          <textarea name="descripcion" maxlength="1500" required></textarea>
+        </label>
+        <p class="profile-dialog__status" id="profileActionStatus" data-type="error" role="status" hidden></p>
+        <button class="btn btn--primary btn--block" type="submit">Enviar reporte</button>
+        <button class="profile-form__back" type="button" data-profile-action="close">Cancelar</button>
+      </form>
+    `;
+    dialogBody.querySelector('[name="descripcion"]').focus();
   };
 
   const activateAdminMode = async () => {
@@ -746,6 +798,12 @@
       if (window.CumuloAdmin) window.CumuloAdmin.openCreateForm("astrochaza");
     });
   }
+  adminRedeemButton.addEventListener("click", () => {
+    if (!isCurrentAdmin()) return;
+    setDropdownOpen(false);
+    renderAdminRedeemForm();
+    if (!dialog.open) dialog.showModal();
+  });
   adminModeButton.addEventListener("click", () => {
     if (isEditingMode()) {
       if (window.CumuloAdmin) window.CumuloAdmin.setEnabled(false);
@@ -770,6 +828,12 @@
     renderEditPhoneForm();
     if (!dialog.open) dialog.showModal();
   });
+  reportErrorButton.addEventListener("click", () => {
+    if (!currentProfile) return;
+    setDropdownOpen(false);
+    renderErrorReportForm();
+    if (!dialog.open) dialog.showModal();
+  });
   logoutButton.addEventListener("click", logout);
   menuToggle.addEventListener("click", () => {
     if (!currentProfile) {
@@ -783,6 +847,94 @@
     const form = event.target instanceof HTMLFormElement ? event.target : null;
     if (!form) return;
     event.preventDefault();
+
+    if (form.matches("[data-error-report-form]")) {
+      if (!currentProfile) {
+        setStatus("Inicia sesión para reportar un error.", "error");
+        return;
+      }
+      const submitButton = form.querySelector('[type="submit"]');
+      const originalLabel = submitButton.textContent;
+      const descripcion = String(new FormData(form).get("descripcion") || "").trim();
+      if (!descripcion) {
+        setStatus("Describe el error o la corrección.", "error");
+        return;
+      }
+      submitButton.disabled = true;
+      submitButton.textContent = "Enviando…";
+      setStatus("", "error");
+      try {
+        const result = await window.Cumulo.submitErrorReport({
+          email: currentProfile.email,
+          usuario: currentProfile.username || "",
+          descripcion,
+          pagina: window.location.href,
+          titulo: document.title
+        });
+        const points = Number(result && result.awarded) || 0;
+        setStatus(points > 0
+          ? `¡Gracias! Tu reporte fue enviado y ganaste ${points.toLocaleString("es-CO")} puntos.`
+          : "¡Gracias! Tu reporte fue enviado.", "success");
+        if (result && Array.isArray(result.awards) && result.awards.length) {
+          window.CumuloPoints?.notifyAwarded?.(result.awards);
+        } else if (points > 0) {
+          window.CumuloPoints?.notifyAwarded?.(points, "reportar un error en la página");
+        }
+        window.CumuloPoints?.refresh?.();
+        form.reset();
+        submitButton.disabled = false;
+        submitButton.textContent = originalLabel;
+        const input = form.querySelector('[name="descripcion"]');
+        if (input) input.focus();
+      } catch (error) {
+        setStatus(error.message, "error");
+        if (submitButton.isConnected) {
+          submitButton.disabled = false;
+          submitButton.textContent = originalLabel;
+        }
+      }
+      return;
+    }
+
+    if (form.matches("[data-admin-redeem-form]")) {
+      if (!currentProfile || !isCurrentAdmin()) {
+        setStatus("Solo un administrador puede canjear puntos.", "error");
+        return;
+      }
+      const submitButton = form.querySelector('[type="submit"]');
+      const originalLabel = submitButton.textContent;
+      const code = String(new FormData(form).get("code") || "").replace(/\D/g, "").slice(0, 6);
+      if (!/^\d{6}$/.test(code)) {
+        setStatus("Ingresa un código de canje válido de 6 dígitos.", "error");
+        return;
+      }
+      submitButton.disabled = true;
+      submitButton.textContent = "Canjeando…";
+      setStatus("", "error");
+      try {
+        const result = await window.Cumulo.redeemPointsByCode({
+          code,
+          adminEmail: normalizeEmail(currentProfile.email),
+          token: getAdminSessionToken()
+        });
+        const points = Number(result && result.puntosRestados) || 0;
+        const userLabel = result && (result.usuario || result.correo) ? ` de ${result.usuario || result.correo}` : "";
+        setStatus(`Canje aplicado${userLabel}. Se restaron ${points.toLocaleString("es-CO")} puntos.`, "success");
+        form.reset();
+        submitButton.disabled = false;
+        submitButton.textContent = originalLabel;
+        window.CumuloPoints?.refresh?.();
+        const input = form.querySelector('[name="code"]');
+        if (input) input.focus();
+      } catch (error) {
+        setStatus(error.message, "error");
+        if (submitButton.isConnected) {
+          submitButton.disabled = false;
+          submitButton.textContent = originalLabel;
+        }
+      }
+      return;
+    }
 
     if (form.matches("[data-admin-code-form]")) {
       const submitButton = form.querySelector('[type="submit"]');

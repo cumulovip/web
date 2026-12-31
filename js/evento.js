@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const { fetchEvents, escapeHTML, renderState, renderSkeletons } = window.Cumulo;
+  const { fetchEvents, escapeHTML, normalizeImageSrc, renderState, renderSkeletons } = window.Cumulo;
 
   const getEventTitle = (event) => event.nombre || "";
   const normalizeCategory = (value) => String(value || "")
@@ -71,16 +71,10 @@
 
   const isSafePhotoUrl = (value) => {
     const trimmed = String(value || "").trim();
-    return /^https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com)\//i.test(trimmed);
+    return /^https:\/\//i.test(trimmed) || /^(?:\/|assets\/)/i.test(trimmed);
   };
 
-  const toDriveImageUrl = (value) => {
-    const trimmed = String(value || "").trim();
-    if (!trimmed) return "";
-    const match = trimmed.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?[^#]*id=)([a-zA-Z0-9_-]+)/);
-    if (match) return `https://drive.google.com/thumbnail?id=${encodeURIComponent(match[1])}&sz=w1600`;
-    return trimmed;
-  };
+  const toDriveImageUrl = (value) => normalizeImageSrc(value);
 
   const normalizePhotos = (event) => {
     const rawPhotos = event.fotos;
@@ -142,7 +136,7 @@
     const title = getEventTitle(event);
     const slides = photos.map((photo, index) => `
       <figure class="event-carousel__slide" role="group" aria-roledescription="diapositiva" aria-label="${index + 1} de ${photos.length}">
-        <img src="${escapeHTML(photo.url)}" alt="${escapeHTML(photo.alt || `Imagen ${index + 1} de ${title}`)}" loading="${index === 0 ? "eager" : "lazy"}" onerror="this.remove();">
+        <img src="${escapeHTML(photo.url)}" data-image-source="${escapeHTML(photo.url)}" alt="${escapeHTML(photo.alt || `Imagen ${index + 1} de ${title}`)}" loading="${index === 0 ? "eager" : "lazy"}" onerror="window.Cumulo.handleImageError(this)">
       </figure>
     `).join("");
     const dots = photos.map((photo, index) => `
@@ -202,9 +196,9 @@
     }
   };
 
-  const renderExternalTabs = (container, hasPoster) => {
-    if (!hasPoster) return;
+  const setupMediaTabs = (container) => {
     const tabs = Array.from(container.querySelectorAll("[data-event-media-tab]"));
+    if (!tabs.length) return;
     const photosPanel = container.querySelector("[data-event-photos]");
     const posterPanel = container.querySelector("[data-event-poster]");
     const selectTab = (name) => {
@@ -216,7 +210,45 @@
       if (photosPanel) photosPanel.hidden = name !== "fotos";
       if (posterPanel) posterPanel.hidden = name !== "afiches";
     };
+    const initialTab = tabs.find((tab) => tab.classList.contains("is-active")) || tabs[0];
+    selectTab(initialTab.dataset.eventMediaTab);
     tabs.forEach((tab) => tab.addEventListener("click", () => selectTab(tab.dataset.eventMediaTab)));
+  };
+
+  const buildMediaMarkup = (event, photos, poster) => {
+    const hasPoster = Boolean(poster && poster.url);
+    const hasPhotos = photos.length > 0;
+    const showTabs = hasPoster && hasPhotos;
+    const activeTab = hasPhotos ? "fotos" : "afiches";
+    const tabsMarkup = showTabs
+      ? `
+        <div class="event-detail__media-tabs" role="tablist" aria-label="Contenido visual del evento">
+          <button class="event-detail__media-tab is-active" type="button" role="tab" data-event-media-tab="fotos" aria-selected="true">Fotografías</button>
+          <button class="event-detail__media-tab" type="button" role="tab" data-event-media-tab="afiches" aria-selected="false">Afiches</button>
+        </div>
+      `
+      : "";
+    const photosPanel = hasPhotos || !hasPoster
+      ? `
+        <div class="event-detail__media-panel" data-event-photos>
+          <div data-event-carousel></div>
+        </div>
+      `
+      : "";
+    const posterPanel = hasPoster
+      ? `
+        <div class="event-detail__media-panel event-detail__media-panel--poster" data-event-poster role="tabpanel"${activeTab === "afiches" ? "" : " hidden"}>
+          <img src="${escapeHTML(poster.url)}" data-image-source="${escapeHTML(poster.url)}" alt="Afiche de ${escapeHTML(getEventTitle(event))}" loading="eager" onerror="window.Cumulo.handleImageError(this)">
+        </div>
+      `
+      : "";
+    return `
+      <div class="event-detail__media event-detail__media--external">
+        ${tabsMarkup}
+        ${photosPanel}
+        ${posterPanel}
+      </div>
+    `;
   };
 
   const renderEvent = (event, photos, driveUrl, container, updateTitle = true, poster = null) => {
@@ -230,46 +262,11 @@
       place ? `<p class="event-detail__place">${escapeHTML(place)}</p>` : ""
     ].join("");
     const isSemillero = isSemilleroEvent(event);
-    const imageMarkup = event.imagen
-      ? `<img src="${escapeHTML(event.imagen)}" alt="${isSemillero ? "Afiche de " : ""}${escapeHTML(title)}" width="${isSemillero ? "800" : "1400"}" height="${isSemillero ? "1200" : "900"}" onerror="this.remove();">`
-      : "";
     if (updateTitle) document.title = `${title} | Cúmulo Bogotá`;
-    if (isSemillero) {
-      container.innerHTML = `
-        <article class="event-detail__card event-detail__card--semillero">
-          <div class="event-detail__media">
-            ${imageMarkup}
-          </div>
-          <div class="event-detail__body">
-            <h1 class="event-detail__title">${escapeHTML(title)}</h1>
-            <div class="event-detail__meta"><span>${escapeHTML(dateText)}</span></div>
-            ${locationMarkup}
-            ${event.descripcion ? `<p class="event-detail__description">${escapeHTML(event.descripcion)}</p>` : ""}
-          </div>
-        </article>
-      `;
-      renderSemilleroGallery(container, event, photos, driveUrl);
-      return;
-    }
-    const hasPoster = Boolean(poster && poster.url);
+    const mediaMarkup = buildMediaMarkup(event, photos, poster);
     container.innerHTML = `
-      <article class="event-detail__card">
-        <div class="event-detail__media event-detail__media--external">
-          ${hasPoster ? `
-            <div class="event-detail__media-tabs" role="tablist" aria-label="Contenido visual del evento">
-              <button class="event-detail__media-tab is-active" type="button" role="tab" data-event-media-tab="fotos" aria-selected="true">Fotos</button>
-              <button class="event-detail__media-tab" type="button" role="tab" data-event-media-tab="afiches" aria-selected="false">Afiches</button>
-            </div>
-          ` : ""}
-          <div class="event-detail__media-panel" data-event-photos>
-            <div data-event-carousel></div>
-          </div>
-          ${hasPoster ? `
-            <div class="event-detail__media-panel event-detail__media-panel--poster" data-event-poster role="tabpanel" hidden>
-              <img src="${escapeHTML(poster.url)}" alt="Afiche de ${escapeHTML(title)}" loading="eager">
-            </div>
-          ` : ""}
-        </div>
+      <article class="event-detail__card${isSemillero ? " event-detail__card--semillero" : ""}">
+        ${mediaMarkup}
         <div class="event-detail__body">
           <h1 class="event-detail__title">${escapeHTML(title)}</h1>
           <div class="event-detail__meta">
@@ -281,7 +278,7 @@
       </article>
     `;
     renderCarousel(container.querySelector("[data-event-carousel]"), event, photos);
-    renderExternalTabs(container, hasPoster);
+    setupMediaTabs(container);
   };
 
   const renderSemilleroGallery = (container, event, photos, driveUrl) => {
@@ -307,20 +304,10 @@
   const renderEventInto = async (container, event, data = null, isActive = () => true, updateTitle = false) => {
     if (!container || !event) return;
     const driveUrl = normalizeExternalUrl(event.carpetaDrive);
-    const photos = normalizePhotos(event);
-    const poster = normalizePhotos({ fotos: event.afiche ? [event.afiche] : [] })[0] || null;
+    const posterUrl = normalizeImageSrc(event.afiche || event.imagen || "");
+    const poster = posterUrl ? { url: posterUrl, alt: "" } : null;
+    const photos = normalizePhotos(event).filter((photo) => !poster || photo.url !== poster.url);
     renderEvent(event, photos, driveUrl, container, updateTitle, poster);
-    if (!data) return;
-    const drivePhotos = await loadDrivePhotos(data, event);
-    if (!drivePhotos.length || !isActive() || !container.isConnected) return;
-    const seen = new Set(photos.map((photo) => photo.url));
-    const merged = photos.concat(drivePhotos.filter((photo) => !seen.has(photo.url)));
-    if (!merged.length) return;
-    if (isSemilleroEvent(event)) {
-      renderSemilleroGallery(container, event, merged, driveUrl);
-    } else {
-      renderCarousel(container.querySelector("[data-event-photos] [data-event-carousel]"), event, merged);
-    }
   };
 
   const initEventDetail = () => {

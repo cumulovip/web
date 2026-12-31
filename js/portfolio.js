@@ -6,13 +6,14 @@
     fetchSheet,
     fetchEvents,
     escapeHTML,
+    normalizeImageSrc,
     renderState,
     renderSkeletons,
     observeReveals
   } = window.Cumulo;
 
   const isDriveImage = (value) => (
-    !value || /^https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com)\//i.test(value)
+    !value || /^(?:https?:\/\/|\/|assets\/)/i.test(String(value).trim())
   );
 
   const isActivitiesData = (data) => Boolean(
@@ -157,9 +158,9 @@
     card.className = "activity-card";
     card.dataset.reveal = "";
     card.style.transitionDelay = `${Math.min(index, 5) * 60}ms`;
-    const image = activity.imagen || "";
+    const image = normalizeImageSrc(activity.imagen || "");
     const imageMarkup = image
-      ? `<img src="${escapeHTML(image)}" data-image-sequence-base="${escapeHTML(image)}" alt="${escapeHTML(activity.titulo)}" loading="lazy" width="1200" height="800" onerror="this.remove();">`
+      ? `<img src="${escapeHTML(image)}" data-image-source="${escapeHTML(activity.imagen || "")}" data-image-sequence-base="${escapeHTML(image)}" alt="${escapeHTML(activity.titulo)}" width="1200" height="800" onerror="window.Cumulo.handleImageError(this)">`
       : "";
     card.innerHTML = `
       <div class="activity-card__media">
@@ -245,8 +246,9 @@
     const dateText = isSemillero
       ? formatSemilleroDate(event.fechaTexto || "")
       : formatEventDate(event.fechaTexto || "");
-    const imageMarkup = event.imagen
-      ? `<img src="${escapeHTML(event.imagen)}" alt="${escapeHTML(title)}" loading="lazy" width="${isSemillero ? "800" : "1200"}" height="${isSemillero ? "1200" : "800"}" onerror="${isSemillero ? "this.closest('.event-card__media').classList.add('event-card__media--placeholder'); this.remove();" : "this.remove();"}">`
+    const eventImage = normalizeImageSrc(event.imagen);
+    const imageMarkup = eventImage
+      ? `<img src="${escapeHTML(eventImage)}" data-image-source="${escapeHTML(event.imagen)}" alt="${escapeHTML(title)}" width="${isSemillero ? "800" : "1200"}" height="${isSemillero ? "1200" : "800"}" onerror="window.Cumulo.handleImageError(this${isSemillero ? ", 'placeholder'" : ""})">`
       : "";
     if (isSemillero) {
       card.classList.add("event-card--semillero", "event-flip-card", "event-flip-card--semillero");
@@ -490,7 +492,7 @@
 
       populateOptions(citySelect, "Ciudades", cityOptions, filters.city);
       populateOptions(yearSelect, "Años", yearOptions, filters.year);
-      populateOptions(categorySelect, "Subcategorías", categoryOptions, filters.category);
+      populateOptions(categorySelect, "Categoría", categoryOptions, filters.category);
       syncControls();
     };
     const syncControls = () => {
@@ -613,8 +615,6 @@
           if (CONFIG.cv && CONFIG.cv.canvaUrl) link.href = CONFIG.cv.canvaUrl;
         });
         events = eventsData.eventos.slice().sort(compareEventsNewestFirst);
-        const lead = document.getElementById("cvLead");
-        if (lead) lead.textContent = `Hasta el día de hoy hemos realizado más de ${events.length} actividades por todo Colombia.`;
         renderEvents();
         grid.setAttribute("aria-busy", "false");
       } catch (error) {

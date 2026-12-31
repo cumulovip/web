@@ -7,15 +7,20 @@ const UPCOMING_EVENT_HEADERS = ["idEvento", "titulo", "fecha", "hora", "horaFin"
 const EVENT_TYPES = ["Eventos externos", "Actividades del semillero"];
 const EVENT_SUBCATEGORY_MAP = {
   "Eventos externos": ["Conferencias", "Eventos astronómicos", "Festivales", "Visitas a colegios", "Visitas a universidades"],
-  "Actividades del semillero": ["Astrolecturas", "Astrocine"]
+  "Actividades del semillero": ["Astrolecturas", "Astrocine", "Capacitaciones", "Talleres", "Visitas a observatorios", "Observación por telescopio"]
 };
-const EVENT_TAGS = ["Galileo", "Atlas", "Apolo", "Domo", "Astrochaza", "Evento pago", "Dobson", "SvBony"];
+const EVENT_TAGS = ["Galileo", "Atlas", "Apolo", "Domo", "Astrochaza", "Evento pago", "Dobson", "SvBony", "Invitaciones a eventos", "Viajes"];
 const INSCRIPTION_SHEET_NAME = "inscripciones";
 const INSCRIPTION_HEADERS = ["nombre", "correo", "telefono", "actividad", "fecha", "terminos"];
 const ATTENDANCE_SHEET_NAME = "asistencias";
-const ATTENDANCE_HEADERS = ["correo", "fecha", "actividad", "palabraClave"];
+const ATTENDANCE_HEADERS = ["correo", "fecha", "actividad", "palabraClave", "Opiniones", "Aprendizajes"];
 const POINTS_SHEET_NAME = "puntos";
 const POINTS_HEADERS = ["fecha", "correo", "usuario", "accion", "puntos", "referencia", "detalle"];
+const ABILITIES_SHEET_NAME = "habilidades";
+const ABILITIES_HEADERS = ["correo", "habilidad"];
+const REDEMPTION_CODES_SHEET_NAME = "codigos_canje";
+const REDEMPTION_CODES_HEADERS = ["codigo", "correo", "usuario", "puntos", "detalle", "fecha", "expira", "usado", "fechauso", "admin"];
+const REDEMPTION_CODE_TTL_MS = 24 * 60 * 60 * 1000;
 
 const POINT_RULES_SHEET_NAME = "reglas_puntos";
 const CATEGORIES_SHEET_NAME = "categorias";
@@ -34,6 +39,11 @@ const DRIVE_IMAGE_FOLDERS = {
   actividades: "1tSS_jnYAZf8_ElgcQlmdWvP5FPYhClbv",
   astrochaza: "1s4dK7RD_hjwAS6otnvXgfTrTigjFh9Xg",
   eventos: "1g7Y8Q_l5djyPIgRQI2XYQZwdekjR6RhT"
+};
+const EVENT_DRIVE_MEDIA_ROOT_ID = "1rguIxLBTdVY82JgRCD7_yzS6qmL6_R_c";
+const EVENT_DRIVE_MEDIA_CATEGORY_FOLDERS = {
+  "Actividades del semillero": "1cJThF-SS121BYCmkUVb68Xd4BYBCwNU5",
+  "Eventos externos": "1ZeV-WS8uG1hMCK4jNXmjyUgaXS3uhdZH"
 };
 const CONTENT_SHEETS = { actividades: "portafolio", youtube: "grabaciones", astrochaza: "productos", admins: "admins" };
 const YOUTUBE_SHEET_NAME = "grabaciones";
@@ -717,6 +727,21 @@ function doPost(e) {
       storeOperationStatus_(payload.operationId, result);
       return jsonOutput_(result);
     }
+    if (action === "requestredemptioncode") {
+      const result = requestRedemptionCode_(payload);
+      storeOperationStatus_(payload.operationId, result);
+      return jsonOutput_(result);
+    }
+    if (action === "redeempointsbycode") {
+      const result = redeemPointsByCode_(payload);
+      storeOperationStatus_(payload.operationId, result);
+      return jsonOutput_(result);
+    }
+    if (action === "submiterrorreport") {
+      const result = submitErrorReport_(payload);
+      storeOperationStatus_(payload.operationId, result);
+      return jsonOutput_(result);
+    }
     if (action === "addevent" || action === "add_event") return jsonOutput_(addEvent_(payload, lock));
     if (action === "createcalendarevent") {
       const result = createCalendarEvent_(payload, lock);
@@ -832,19 +857,76 @@ function submitRegistration_(payload) {
   }
 }
 
+function normalizeAttendanceKeyword_(value) {
+  return normalizeKey_(value)
+    .replace(/[^a-z0-9\s]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function levenshteinDistance_(a, b) {
+  const left = String(a || "");
+  const right = String(b || "");
+  if (!left.length) return right.length;
+  if (!right.length) return left.length;
+  const distances = [];
+  for (let row = 0; row <= left.length; row += 1) {
+    distances[row] = [row];
+  }
+  for (let column = 0; column <= right.length; column += 1) {
+    distances[0][column] = column;
+  }
+  for (let row = 1; row <= left.length; row += 1) {
+    for (let column = 1; column <= right.length; column += 1) {
+      const cost = left[row - 1] === right[column - 1] ? 0 : 1;
+      distances[row][column] = Math.min(
+        distances[row - 1][column] + 1,
+        distances[row][column - 1] + 1,
+        distances[row - 1][column - 1] + cost
+      );
+      if (
+        row > 1 &&
+        column > 1 &&
+        left[row - 1] === right[column - 2] &&
+        left[row - 2] === right[column - 1]
+      ) {
+        distances[row][column] = Math.min(distances[row][column], distances[row - 2][column - 2] + 1);
+      }
+    }
+  }
+  return distances[left.length][right.length];
+}
+
+function isAttendanceKeywordMatch_(expected, provided) {
+  const normalizedExpected = normalizeAttendanceKeyword_(expected);
+  const normalizedProvided = normalizeAttendanceKeyword_(provided);
+  if (!normalizedExpected || !normalizedProvided) return false;
+  if (normalizedExpected === normalizedProvided) return true;
+  if (normalizedExpected.length <= 2 || normalizedProvided.length <= 2) return false;
+  const maxDistance = Math.min(3, Math.max(1, Math.floor(Math.max(normalizedExpected.length, normalizedProvided.length) * 0.2)));
+  return levenshteinDistance_(normalizedExpected, normalizedProvided) <= maxDistance;
+}
+
 function submitAttendance_(payload) {
   const linkedEvent = getLinkedCalendarEvent_(payload);
   const { actividad, fecha } = assertLinkedEventFields_(payload, linkedEvent);
   assertAttendanceOpen_(linkedEvent);
   const email = normalizeEmail_(payload.correo);
   if (!email || email.length > 254 || !isValidEmail_(email)) throw new Error("Ingresa un correo válido.");
+  const expectedKeyword = parseCalendarEventDescription_(linkedEvent.event.getDescription()).palabraClave;
+  if (!expectedKeyword) throw new Error("Este evento no tiene una palabra clave configurada para la asistencia.");
   const palabraClave = normalizeText_(payload.palabraClave, 120, "palabra clave");
+  if (!isAttendanceKeywordMatch_(expectedKeyword, palabraClave)) {
+    throw new Error("La palabra clave no coincide. Verifica e inténtalo de nuevo.");
+  }
+  const opiniones = normalizeText_(payload.opiniones, 1500, "opinión");
+  const aprendizajes = normalizeText_(payload.aprendizajes, 1500, "aprendizaje");
 
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     const row = appendFormRow_(ATTENDANCE_SHEET_NAME, ATTENDANCE_HEADERS, {
-      correo: email, fecha, actividad, palabraClave
+      correo: email, fecha, actividad, palabraClave, opiniones, aprendizajes
     });
     let awarded = 0;
     const awards = [];
@@ -857,6 +939,61 @@ function submitAttendance_(payload) {
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
+}
+
+function submitErrorReport_(payload) {
+  const email = normalizeEmail_(payload.correo || payload.email);
+  if (!email || !isValidEmail_(email)) throw new Error("Inicia sesión para reportar un error.");
+  const descripcion = normalizeText_(payload.descripcion, 1500, "descripción del error");
+  const pagina = String(payload.pagina || "").trim().slice(0, 500);
+  const titulo = String(payload.titulo || "").trim().slice(0, 200);
+  const admins = getAdminEmails_();
+  if (!admins.length) throw new Error("No hay administradores configurados para recibir el reporte.");
+  const username = resolvePointUsername_(email, payload.usuario || "");
+  const fecha = formatPointDateTime_();
+
+  MailApp.sendEmail({
+    to: admins.join(","),
+    subject: `Reporte de error o corrección - ${username}`,
+    body: [
+      `Usuario: ${username}`,
+      `Correo: ${email}`,
+      `Página: ${titulo || "(sin título)"}`,
+      `URL: ${pagina || "(no informada)"}`,
+      `Fecha: ${fecha}`,
+      "",
+      "Descripción:",
+      descripcion
+    ].join("\n")
+  });
+
+  let rule = null;
+  try {
+    const actions = getPointRulesConfig_().actions;
+    rule = actions.errorReport || actions.reportError || actions.reporte_error || actions.report || null;
+  } catch (error) {
+    rule = null;
+  }
+  const points = rule && Number.isFinite(Number(rule.puntos)) ? Number(rule.puntos) : 10;
+  const actionName = (rule && rule.accion) || "reporte_error";
+  const reference = `reporte_error:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`;
+  const lock = LockService.getScriptLock();
+  let pointResult = null;
+  lock.waitLock(10000);
+  try {
+    pointResult = recordPoint_(email, actionName, points, reference, "Reportó un error o corrección en la página", { username });
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+  const awards = [];
+  collectPointAward_(awards, pointResult, "reportar un error en la página");
+  return {
+    ok: true,
+    message: "Reporte enviado.",
+    puntos: getPointsSummary_(email),
+    awarded: pointResult && pointResult.added ? pointResult.points : 0,
+    awards
+  };
 }
 
 function registerPointAction_(payload) {
@@ -972,6 +1109,179 @@ function applyPointRuleTemplate_(template, values, fallback) {
   return source.replace(/\{([a-z0-9_]+)\}/gi, (token, key) =>
     Object.prototype.hasOwnProperty.call(values || {}, key) ? String(values[key]) : token
   );
+}
+
+function formatPointDateTime_() {
+  return Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "America/Bogota", "yyyy-MM-dd HH:mm:ss");
+}
+
+function isRedeemCodeUsed_(row) {
+  const status = normalizeKey_(row && row.usado);
+  return Boolean(status && status !== "no" && status !== "false" && status !== "0" && status !== "activo");
+}
+
+function isRedeemCodeExpired_(row, now) {
+  const expires = Number(row && row.expira);
+  return !Number.isFinite(expires) || expires <= (now || Date.now());
+}
+
+function readRedemptionCodes_(layout) {
+  const sheet = layout.sheet;
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  const width = Math.max(sheet.getLastColumn(), REDEMPTION_CODES_HEADERS.length);
+  const values = sheet.getRange(2, 1, lastRow - 1, width).getDisplayValues();
+  const columns = layout.columns;
+  return values.map((row, index) => ({
+    row: index + 2,
+    codigo: cellText_(row, columns.codigo),
+    correo: normalizeEmail_(cellText_(row, columns.correo)),
+    usuario: cellText_(row, columns.usuario),
+    puntos: Number(cellText_(row, columns.puntos)) || 0,
+    detalle: cellText_(row, columns.detalle),
+    fecha: cellText_(row, columns.fecha),
+    expira: cellText_(row, columns.expira),
+    usado: cellText_(row, columns.usado),
+    fechauso: cellText_(row, columns.fechauso),
+    admin: cellText_(row, columns.admin)
+  })).filter((row) => row.codigo);
+}
+
+function updateRedemptionCodeRow_(layout, rowNumber, fields) {
+  Object.keys(fields).forEach((field) => {
+    const column = layout.columns[normalizeHeader_(field)];
+    if (column === undefined) return;
+    layout.sheet.getRange(rowNumber, column + 1).setNumberFormat("@").setValue(fields[field]);
+  });
+}
+
+function requestRedemptionCode_(payload) {
+  const email = normalizeEmail_(payload.correo || payload.email);
+  if (!email || !isValidEmail_(email)) throw new Error("Ingresa un correo válido.");
+  const requested = Math.floor(Number(payload.puntos != null ? payload.puntos : payload.points) || 0);
+  if (!Number.isFinite(requested) || requested <= 0) throw new Error("La cantidad de puntos a canjear no es válida.");
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const available = getPointRows_()
+      .filter((row) => row.correo === email)
+      .reduce((sum, row) => sum + row.puntos, 0);
+    if (available <= 0) throw new Error("No tienes puntos disponibles para canjear.");
+    if (requested > available) throw new Error("No tienes puntos suficientes para este canje.");
+
+    const layout = getFormLayout_(REDEMPTION_CODES_SHEET_NAME, REDEMPTION_CODES_HEADERS);
+    const rows = readRedemptionCodes_(layout);
+    const now = Date.now();
+    const expiresAt = now + REDEMPTION_CODE_TTL_MS;
+    const fecha = formatPointDateTime_();
+
+    rows.forEach((row) => {
+      if (row.correo !== email || isRedeemCodeUsed_(row) || isRedeemCodeExpired_(row, now)) return;
+      updateRedemptionCodeRow_(layout, row.row, { usado: "reemplazado", fechauso: fecha, admin: "sistema" });
+    });
+
+    let code = "";
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      const candidate = String(Math.floor(100000 + Math.random() * 900000));
+      if (!rows.some((row) => row.codigo === candidate)) {
+        code = candidate;
+        break;
+      }
+    }
+    if (!code) throw new Error("No se pudo generar el código de canje. Inténtalo de nuevo.");
+
+    const username = resolvePointUsername_(email, payload.usuario || "");
+    const detail = String(payload.detalle || "").trim().slice(0, 240) || "Canje de puntos en Astrochaza";
+    appendFormRow_(REDEMPTION_CODES_SHEET_NAME, REDEMPTION_CODES_HEADERS, {
+      codigo: code,
+      correo: email,
+      usuario: username,
+      puntos: requested,
+      detalle: detail,
+      fecha,
+      expira: String(expiresAt),
+      usado: "no",
+      fechauso: "",
+      admin: ""
+    });
+    return { ok: true, codigo: code, expira: expiresAt, puntos: requested, disponible: available };
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+}
+
+function resolveRedeemAdminEmail_(payload) {
+  const token = String(payload.token || "").trim();
+  if (token) {
+    try {
+      return requireAdminSession_(token);
+    } catch (error) {
+      // Si la sesión venció, se valida igualmente el correo administrador.
+    }
+  }
+  const email = normalizeEmail_(payload.adminEmail || payload.admin_email || payload.email);
+  if (!email || !isValidEmail_(email) || !isAdminEmail_(email)) {
+    throw new Error("Solo un administrador puede canjear puntos.");
+  }
+  return email;
+}
+
+function redeemPointsByCode_(payload) {
+  const adminEmail = resolveRedeemAdminEmail_(payload);
+  const code = String(payload.code || "").trim();
+  if (!/^\d{6}$/.test(code)) throw new Error("Ingresa un código de 6 dígitos.");
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const layout = getFormLayout_(REDEMPTION_CODES_SHEET_NAME, REDEMPTION_CODES_HEADERS);
+    const rows = readRedemptionCodes_(layout);
+    const record = rows.find((row) => row.codigo === code);
+    if (!record) throw new Error("El código de canje no existe.");
+    if (isRedeemCodeUsed_(record)) throw new Error("Este código de canje ya fue utilizado.");
+    if (isRedeemCodeExpired_(record)) {
+      updateRedemptionCodeRow_(layout, record.row, {
+        usado: "expirado",
+        fechauso: formatPointDateTime_(),
+        admin: adminEmail
+      });
+      throw new Error("El código de canje venció. Cada código es válido por 1 día.");
+    }
+    const targetEmail = normalizeEmail_(record.correo);
+    if (!targetEmail || !isValidEmail_(targetEmail)) throw new Error("El código no tiene un usuario válido.");
+
+    const available = getPointRows_()
+      .filter((row) => row.correo === targetEmail)
+      .reduce((sum, row) => sum + row.puntos, 0);
+    if (available <= 0) throw new Error("El usuario no tiene puntos disponibles para canjear.");
+
+    const username = resolvePointUsername_(targetEmail, record.usuario || "");
+    const result = recordPoint_(
+      targetEmail,
+      "canje",
+      -available,
+      `canje:codigo:${code}`,
+      `Canje en Astrochaza con código ${code}`,
+      { username, allowNegative: true }
+    );
+    if (!result || !result.added) throw new Error("No se pudo registrar el canje. Inténtalo de nuevo.");
+    updateRedemptionCodeRow_(layout, record.row, {
+      usado: "si",
+      fechauso: formatPointDateTime_(),
+      admin: adminEmail
+    });
+    return {
+      ok: true,
+      codigo: code,
+      correo: targetEmail,
+      usuario: username,
+      puntosRestados: available,
+      total: getPointsSummary_(targetEmail).total
+    };
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
 }
 
 function getRequiredPointRule_(key) {
@@ -1153,25 +1463,48 @@ function getPointsSummary_(email) {
   const historial = historyRows.slice(0, 100).map((row) => ({
     fecha: row.fecha, accion: row.accion, puntos: row.puntos, detalle: row.detalle, categoria: getPointCategory_(row)
   }));
-  const totals = {};
+  const rankingYear = String(PASSPORT_YEAR);
+  const rankingTotals = {
+    global: {},
+    [rankingYear]: {},
+    historico: {}
+  };
+  const rankingModes = Object.keys(rankingTotals);
+  const ensureRankingTotal = (mode, entryEmail) => {
+    if (rankingTotals[mode][entryEmail] === undefined) rankingTotals[mode][entryEmail] = 0;
+  };
+  const seedRankingEmail = (entryEmail) => {
+    rankingModes.forEach((mode) => ensureRankingTotal(mode, entryEmail));
+  };
   const names = Object.assign({}, profileNames);
+  Object.keys(profileNames).forEach(seedRankingEmail);
   rows.forEach((row) => {
     if (!row.correo || !isValidEmail_(row.correo)) return;
-    totals[row.correo] = (totals[row.correo] || 0) + row.puntos;
+    seedRankingEmail(row.correo);
+    const points = Number(row.puntos) || 0;
+    rankingTotals.global[row.correo] += points;
+    if (String(row.fecha || "").trim().slice(0, 4) === rankingYear) rankingTotals[rankingYear][row.correo] += points;
+    if (points > 0) rankingTotals.historico[row.correo] += points;
     if (!names[row.correo] && row.usuario) names[row.correo] = row.usuario;
   });
-  Object.keys(profileNames).forEach((profileEmail) => { if (totals[profileEmail] === undefined) totals[profileEmail] = 0; });
-  if (totals[normalizedEmail] === undefined) totals[normalizedEmail] = 0;
+  seedRankingEmail(normalizedEmail);
   if (!names[normalizedEmail]) names[normalizedEmail] = normalizedEmail.split("@")[0] || normalizedEmail;
 
-  const ranked = Object.keys(totals)
-    .map((entryEmail) => ({ correo: entryEmail, usuario: names[entryEmail] || entryEmail, puntos: totals[entryEmail] }))
-    .sort((a, b) => b.puntos - a.puntos || a.usuario.localeCompare(b.usuario) || a.correo.localeCompare(b.correo))
-    .map((entry, index) => ({ posicion: index + 1, correo: entry.correo, usuario: entry.usuario, puntos: entry.puntos }));
-  const currentRank = ranked.find((entry) => entry.correo === normalizedEmail) || null;
-  const top = ranked.slice(0, 5).map((entry) => ({
-    posicion: entry.posicion, usuario: entry.usuario, puntos: entry.puntos, esActual: entry.correo === normalizedEmail
-  }));
+  const buildRanking = (modeTotals) => {
+    const ranked = Object.keys(modeTotals)
+      .map((entryEmail) => ({ correo: entryEmail, usuario: names[entryEmail] || entryEmail, puntos: modeTotals[entryEmail] }))
+      .sort((a, b) => b.puntos - a.puntos || a.usuario.localeCompare(b.usuario) || a.correo.localeCompare(b.correo))
+      .map((entry, index) => ({ posicion: index + 1, correo: entry.correo, usuario: entry.usuario, puntos: entry.puntos }));
+    const currentRank = ranked.find((entry) => entry.correo === normalizedEmail) || null;
+    return {
+      top: ranked.slice(0, 5).map((entry) => ({
+        posicion: entry.posicion, usuario: entry.usuario, puntos: entry.puntos, esActual: entry.correo === normalizedEmail
+      })),
+      usuario: currentRank ? { posicion: currentRank.posicion, usuario: currentRank.usuario, puntos: currentRank.puntos } : null
+    };
+  };
+  const rankings = {};
+  rankingModes.forEach((mode) => { rankings[mode] = buildRanking(rankingTotals[mode]); });
   const navegacion = [];
   const seenNavigation = {};
   userRows.forEach((row) => {
@@ -1186,7 +1519,8 @@ function getPointsSummary_(email) {
   return {
     usuario: names[normalizedEmail], total, historial, historialTotal: userRows.length, navegacion,
     logros: buildPointsAchievements_(rows, normalizedEmail),
-    ranking: { top, usuario: currentRank ? { posicion: currentRank.posicion, usuario: currentRank.usuario, puntos: currentRank.puntos } : null }
+    ranking: rankings.global,
+    rankings
   };
 }
 
@@ -1547,9 +1881,19 @@ function getContentTable_(sheetName) {
     return emptyTable;
   }
   const values = sheet.getRange(2, 1, lastRow - 1, headers.length).getDisplayValues();
+  const imageColumnValues = {};
+  headers.forEach((header, index) => {
+    if (/^(?:imagen|imagen_url|afiche|poster|miniatura)$/.test(header)) {
+      imageColumnValues[index] = readImageColumnValues_(sheet, 2, values.length, index, values);
+    }
+  });
   const rows = values.map((cells, rowIndex) => {
     const row = { _row: rowIndex + 2 };
-    headers.forEach((header, index) => { if (header) row[header] = cells[index]; });
+    headers.forEach((header, index) => {
+      if (!header) return;
+      row[header] = Object.prototype.hasOwnProperty.call(imageColumnValues, index)
+        ? imageColumnValues[index][rowIndex] : cells[index];
+    });
     return row;
   }).filter((row) => Object.keys(row).some((key) => key !== "_row" && String(row[key] || "").trim()));
   const table = { sheet, headers, rows, firstDataRow: 2 };
@@ -1911,6 +2255,275 @@ function listDriveFolderImages_(folderId) {
   return images;
 }
 
+function getDriveFolderByIdSafe_(folderId) {
+  const id = String(folderId || "").trim();
+  if (!id) return null;
+  try {
+    const folder = DriveApp.getFolderById(id);
+    return folder && !folder.isTrashed() ? folder : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function getDriveChildFolders_(folder) {
+  const children = [];
+  if (!folder) return children;
+  try {
+    const folders = folder.getFolders();
+    while (folders.hasNext()) {
+      const child = folders.next();
+      if (!child.isTrashed()) children.push(child);
+    }
+  } catch (error) {}
+  return children;
+}
+
+function normalizeEventDriveText_(value) {
+  return normalizeKey_(value).replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function parseEventDriveDateIso_(value) {
+  const text = String(value || "").trim();
+  if (!text) return "";
+  let match = /^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})(?:[T\s].*)?$/.exec(text);
+  if (match) {
+    return `${match[1]}-${String(match[2]).padStart(2, "0")}-${String(match[3]).padStart(2, "0")}`;
+  }
+  match = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/.exec(text);
+  if (match) {
+    let day = Number(match[1]);
+    let month = Number(match[2]);
+    if (month > 12 && day <= 12) {
+      const swap = day;
+      day = month;
+      month = swap;
+    }
+    return `${match[3]}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  }
+  match = /^(\d{1,2})\s+de\s+([a-záéíóúüñ]+)\s+de\s+(\d{4})$/i.exec(text);
+  if (match) {
+    const monthKey = normalizeKey_(match[2]);
+    const month = monthKey === "setiembre" ? 8 : EVENT_MONTHS.indexOf(monthKey);
+    if (month >= 0) {
+      return `${match[3]}-${String(month + 1).padStart(2, "0")}-${String(match[1]).padStart(2, "0")}`;
+    }
+  }
+  return "";
+}
+
+function getEventDriveTypeFolder_(categoria) {
+  const type = normalizeEventType_(categoria);
+  const directId = EVENT_DRIVE_MEDIA_CATEGORY_FOLDERS[type] || "";
+  const direct = getDriveFolderByIdSafe_(directId);
+  if (direct) return direct;
+  if (!type) return null;
+  const root = getDriveFolderByIdSafe_(EVENT_DRIVE_MEDIA_ROOT_ID);
+  if (!root) return null;
+  return getDriveChildFolders_(root).find((folder) => normalizeKey_(folder.getName()) === normalizeKey_(type)) || null;
+}
+
+function findEventDriveCategoryFolder_(typeFolder, subcategoria) {
+  if (!typeFolder) return null;
+  const canonical = canonicalEventSubcategory_(subcategoria) || String(subcategoria || "").trim();
+  if (!canonical) return null;
+  const targetKey = normalizeKey_(canonical);
+  const targetSlug = eventSlug_(canonical);
+  return getDriveChildFolders_(typeFolder).find((folder) => {
+    const name = String(folder.getName() || "").trim();
+    return normalizeKey_(name) === targetKey ||
+      eventSlug_(name) === targetSlug ||
+      normalizeKey_(canonicalEventSubcategory_(name)) === targetKey;
+  }) || null;
+}
+
+function collectEventDriveMediaEntries_(folder, depth) {
+  const entries = [];
+  const imagePattern = /\.(?:webp|jpe?g|png|gif|avif|bmp|heic)$/i;
+  const posterPattern = /(^| )(afiche|afiches|poster|posters|cartel|portada)( |$)/;
+  const photoPattern = /(^| )(foto|fotos|fotografia|fotografias|imagen|imagenes|galeria|captura|capturas|album)( |$)/;
+  const visit = (current, remaining, pathNames) => {
+    try {
+      const files = current.getFiles();
+      while (files.hasNext()) {
+        const file = files.next();
+        if (file.isTrashed()) continue;
+        const name = String(file.getName() || "").trim();
+        if (!name || !imagePattern.test(name)) continue;
+        const baseName = normalizeEventDriveText_(name.replace(/\.[^.]+$/, ""));
+        const folderPath = normalizeEventDriveText_(pathNames.join(" "));
+        const searchText = normalizeEventDriveText_(pathNames.concat(name).join(" "));
+        entries.push({
+          id: file.getId(),
+          name,
+          url: driveImageUrl_(file),
+          baseName,
+          folderPath,
+          searchText,
+          posterMarker: posterPattern.test(`${folderPath} ${baseName}`),
+          photoMarker: photoPattern.test(`${folderPath} ${baseName}`)
+        });
+      }
+    } catch (error) {}
+    if (remaining <= 0) return;
+    getDriveChildFolders_(current).forEach((child) => {
+      visit(child, remaining - 1, pathNames.concat(String(child.getName() || "").trim()));
+    });
+  };
+  visit(folder, depth, []);
+  entries.sort((a, b) => String(a.name).localeCompare(String(b.name), "es", { numeric: true }));
+  return entries;
+}
+
+function getCachedEventDriveEntries_(folderId, depth) {
+  const key = `cumulo_event_drive_${folderId}_${depth}`;
+  try {
+    const cached = CacheService.getScriptCache().get(key);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (error) {}
+  const folder = getDriveFolderByIdSafe_(folderId);
+  if (!folder) return [];
+  const entries = collectEventDriveMediaEntries_(folder, depth);
+  try {
+    CacheService.getScriptCache().put(key, JSON.stringify(entries), 300);
+  } catch (error) {}
+  return entries;
+}
+
+function findEventDriveMedia_(event, entries) {
+  if (!Array.isArray(entries) || !entries.length) return { poster: "", photos: [], folderId: "" };
+  const titleText = normalizeEventDriveText_(event.nombre);
+  const titleCompact = titleText.replace(/\s+/g, "");
+  const dateIso = parseEventDriveDateIso_(event.fechaTexto);
+  const dateCompact = dateIso ? dateIso.replace(/-/g, "") : "";
+  const dateDmy = dateIso ? `${dateIso.slice(8, 10)}${dateIso.slice(5, 7)}${dateIso.slice(0, 4)}` : "";
+  const titleSlugCompact = eventSlug_(event.nombre).replace(/-/g, "");
+  const subcategorySlugCompact = eventSlug_(event.subcategoria || "").replace(/-/g, "");
+  const matched = [];
+  entries.forEach((entry) => {
+    const search = entry.searchText || "";
+    const padded = ` ${search} `;
+    const compact = search.replace(/\s+/g, "");
+    let score = 0;
+    if (titleText && titleText.length >= 3 && padded.indexOf(` ${titleText} `) >= 0) {
+      score += 120;
+    } else if (titleCompact && titleCompact.length >= 5 && compact.indexOf(titleCompact) >= 0) {
+      score += 100;
+    }
+    if (dateIso) {
+      const spacedDate = dateIso.replace(/-/g, " ");
+      if (padded.indexOf(` ${spacedDate} `) >= 0 || compact.indexOf(dateCompact) >= 0) {
+        score += 80;
+      } else if (dateDmy && compact.indexOf(dateDmy) >= 0) {
+        score += 70;
+      } else {
+        const year = dateIso.slice(0, 4);
+        const monthKey = Number(dateIso.slice(5, 7));
+        const monthName = monthKey === 9 ? "setiembre" : EVENT_MONTHS[monthKey - 1];
+        const day = String(Number(dateIso.slice(8, 10)));
+        if (year && monthName && padded.indexOf(` ${year} `) >= 0 &&
+            padded.indexOf(` ${monthName} `) >= 0 &&
+            new RegExp(`(?:^| )0?${day}(?: |$)`).test(padded)) {
+          score += 60;
+        }
+      }
+    }
+    if (score > 0) matched.push({ entry, score });
+  });
+  if (!matched.length) return { poster: "", photos: [], folderId: "" };
+  const candidates = matched.map((item) => item.entry);
+  candidates.sort((a, b) => String(a.name).localeCompare(String(b.name), "es", { numeric: true }));
+  let poster = candidates.find((entry) => entry.posterMarker) || null;
+  if (!poster) {
+    const dateTitle = `${dateCompact}${titleSlugCompact}`;
+    const dateSubcategory = `${dateCompact}${subcategorySlugCompact}`;
+    const nonPhoto = candidates.filter((entry) => !entry.photoMarker);
+    poster = nonPhoto.find((entry) => {
+      const base = entry.baseName.replace(/\s+/g, "");
+      return (dateCompact && (base === dateTitle || base === dateSubcategory || base === dateCompact)) ||
+        (titleCompact && base === titleCompact);
+    }) || null;
+    if (!poster && nonPhoto.length) poster = nonPhoto[0];
+    if (!poster && candidates.length === 1) poster = candidates[0];
+  }
+  const posterId = poster ? poster.id : "";
+  const photos = [];
+  candidates.forEach((entry) => {
+    if (!entry.url || entry.id === posterId || entry.posterMarker) return;
+    if (photos.indexOf(entry.url) < 0) photos.push(entry.url);
+  });
+  return {
+    poster: poster ? poster.url : "",
+    photos,
+    folderId: poster && poster.folderId ? poster.folderId : ""
+  };
+}
+
+function parseEventSheetPhotos_(raw) {
+  const source = Array.isArray(raw)
+    ? raw
+    : String(raw || "").split(/[;\n]+/).map((value) => value.trim()).filter(Boolean);
+  return source.map((item) => {
+    const text = typeof item === "string" ? item : (item && item.url ? String(item.url) : "");
+    return normalizeDriveImageUrl_(text);
+  }).filter(Boolean);
+}
+
+function sameDriveImage_(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const idA = driveImageIdFromUrl_(a);
+  const idB = driveImageIdFromUrl_(b);
+  return Boolean(idA && idB && idA === idB);
+}
+
+function applyEventDriveMedia_(events) {
+  const typeFolderCache = {};
+  const categoryFolderCache = {};
+  const entriesCache = {};
+  return events.map((event) => {
+    const type = normalizeEventType_(event.categoria) || event.categoria || "";
+    let typeFolder = typeFolderCache[type];
+    if (typeFolder === undefined) {
+      typeFolder = getEventDriveTypeFolder_(type);
+      typeFolderCache[type] = typeFolder;
+    }
+    const categoryKey = `${type}|${normalizeKey_(event.subcategoria)}`;
+    let categoryFolder = categoryFolderCache[categoryKey];
+    if (categoryFolder === undefined) {
+      categoryFolder = findEventDriveCategoryFolder_(typeFolder, event.subcategoria);
+      categoryFolderCache[categoryKey] = categoryFolder;
+    }
+    const searchFolder = categoryFolder || typeFolder;
+    const cacheKey = `${searchFolder ? searchFolder.getId() : "none"}|${normalizeKey_(event.subcategoria)}`;
+    if (!Object.prototype.hasOwnProperty.call(entriesCache, cacheKey)) {
+      entriesCache[cacheKey] = searchFolder
+        ? getCachedEventDriveEntries_(searchFolder.getId(), categoryFolder ? 3 : 2)
+        : [];
+    }
+    const driveMedia = findEventDriveMedia_(event, entriesCache[cacheKey]);
+    const sheetPoster = event.afiche || event.imagen || "";
+    const poster = driveMedia.poster || sheetPoster;
+    const photos = [];
+    driveMedia.photos.forEach((url) => {
+      if (!poster || !sameDriveImage_(url, poster)) photos.push(url);
+    });
+    parseEventSheetPhotos_(event.fotos).forEach((url) => {
+      if (poster && sameDriveImage_(url, poster)) return;
+      if (!photos.some((existing) => sameDriveImage_(existing, url))) photos.push(url);
+    });
+    return {
+      ...event,
+      imagen: poster || event.imagen || "",
+      afiche: poster || event.afiche || "",
+      fotos: photos
+    };
+  });
+}
+
 function findAstrochazaExtraPhotos_(row, folderImages) {
   if (!folderImages || !folderImages.length) return [];
   const primaryId = driveImageIdFromUrl_(row.imagen);
@@ -1943,19 +2556,69 @@ function formatImageDate_(value) {
 }
 
 function driveImageIdFromUrl_(value) {
-  const match = /[?&]id=([\w-]+)/.exec(String(value || "")) || /\/d\/([\w-]+)/.exec(String(value || ""));
-  return match ? match[1] : "";
+  const text = String(value || "").trim();
+  if (!text) return "";
+  if (/^[\w-]{20,}$/.test(text)) return text;
+  const patterns = [
+    /[?&]id=([\w-]{10,})/,
+    /\/d\/([\w-]{10,})/,
+    /\/thumbnail\?id=([\w-]{10,})/
+  ];
+  for (let i = 0; i < patterns.length; i += 1) {
+    const match = patterns[i].exec(text);
+    if (match) return match[1];
+  }
+  return "";
 }
 
 function driveImageUrl_(file) {
-  return `https://drive.google.com/thumbnail?id=${encodeURIComponent(file.getId())}&sz=w1600`;
+  return `https://lh3.googleusercontent.com/d/${encodeURIComponent(file.getId())}=w1600`;
 }
 
 function normalizeDriveImageUrl_(value) {
   const text = String(value || "").trim();
-  const fileId = driveImageIdFromUrl_(text);
-  if (!fileId || !/^https?:\/\/(?:drive\.google\.com|docs\.google\.com)\//i.test(text)) return text;
-  return `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w1600`;
+  if (!text) return "";
+  const withProtocol = text.indexOf("//") === 0
+    ? `https:${text}`
+    : (/^[\w.-]+\.[a-z]{2,}(?:\/|$)/i.test(text) ? `https://${text}` : text);
+  const fileId = driveImageIdFromUrl_(withProtocol);
+  const isGoogleImage = /^(?:https?:\/\/)?(?:(?:drive|docs|drive\.usercontent)\.google\.com|(?:www|lh[3-6])\.googleusercontent\.com)\//i.test(withProtocol) ||
+    /^[\w-]{20,}$/.test(withProtocol);
+  if (!fileId || !isGoogleImage) return withProtocol;
+  return `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}=w1600`;
+}
+
+function resolveImageCellValue_(displayValue, linkUrl, formula) {
+  const text = String(displayValue || "").trim();
+  if (/^(?:https?:)?\/\//i.test(text) || /^data:image\//i.test(text)) return text;
+  const link = String(linkUrl || "").trim();
+  if (/^(?:https?:)?\/\//i.test(link)) return link;
+  const match = /(?:HYPERLINK|IMAGE)\(\s*"([^"]+)"/i.exec(String(formula || ""));
+  if (match && /^(?:https?:)?\/\//i.test(match[1])) return match[1];
+  if (/^[\w-]{20,}$/.test(text)) return `https://drive.google.com/file/d/${text}/view`;
+  return text;
+}
+
+function readImageColumnValues_(sheet, firstRow, rowCount, columnIndex, displayRows) {
+  if (columnIndex < 0 || rowCount < 1) return [];
+  const result = [];
+  let richValues = [];
+  let formulas = [];
+  try {
+    const range = sheet.getRange(firstRow, columnIndex + 1, rowCount, 1);
+    richValues = range.getRichTextValues();
+    formulas = range.getFormulas();
+  } catch (error) {
+    richValues = [];
+    formulas = [];
+  }
+  for (let i = 0; i < rowCount; i += 1) {
+    const display = displayRows && displayRows[i] ? cellText_(displayRows[i], columnIndex) : "";
+    const rich = richValues[i] && richValues[i][0];
+    const link = rich && typeof rich.getLinkUrl === "function" ? rich.getLinkUrl() : "";
+    result.push(resolveImageCellValue_(display, link, formulas[i] && formulas[i][0]));
+  }
+  return result;
 }
 
 function storeOperationStatus_(operationId, result) {
@@ -2049,7 +2712,7 @@ function appendVideoFromFeed_(rawId, updates, preservedValues) {
 }
 
 function getEvents_() {
-  return getEventsFromLayout_(getEventLayout_(getEventSheet_()));
+  return applyEventDriveMedia_(getEventsFromLayout_(getEventLayout_(getEventSheet_())));
 }
 
 function createCalendarEvent_(payload, lock) {
@@ -2080,6 +2743,10 @@ function createCalendarEventInternal_(payload, lock, lockAlreadyHeld) {
   }
   const description = normalizeText_(payload.description, 2000, "descripción");
   const cupos = parseEventCapacity_(payload.cupos);
+  const rawPalabraClave = String(payload.palabraClave || payload.palabra_clave || "").trim();
+  const palabraClave = lockAlreadyHeld
+    ? (rawPalabraClave ? normalizeText_(rawPalabraClave, 120, "palabra clave") : "")
+    : normalizeText_(rawPalabraClave, 120, "palabra clave");
   const classification = eventClassificationFromInput_(payload);
   const ciudad = normalizeText_(payload.ciudad, 120, "ciudad");
   const lugar = normalizeText_(payload.lugar, 200, "lugar");
@@ -2095,6 +2762,7 @@ function createCalendarEventInternal_(payload, lock, lockAlreadyHeld) {
       ciudad,
       lugar,
       cupos,
+      palabraClave,
       posterUrl: "",
       description
     })
@@ -2206,6 +2874,9 @@ function updateCalendarEventInternal_(payload, lock, lockAlreadyHeld, allowEmpty
   const cupos = has("cupos")
     ? parseEventCapacity_(payload.cupos)
     : (allowEmptyMetadata && current.cupos == null ? null : parseEventCapacity_(current.cupos));
+  const palabraClave = has("palabraClave")
+    ? normalizeText_(payload.palabraClave, 120, "palabra clave")
+    : String(current.palabraClave || "").trim();
 
   const timeChanged = eventDate !== currentDate || startText !== currentStartText || endText !== currentEndText;
   if (timeChanged && eventDate < Utilities.formatDate(new Date(), timeZone, "yyyy-MM-dd")) {
@@ -2242,6 +2913,7 @@ function updateCalendarEventInternal_(payload, lock, lockAlreadyHeld, allowEmpty
       ciudad,
       lugar,
       cupos,
+      palabraClave,
       posterUrl: current.posterUrl,
       description
     }));
@@ -2270,6 +2942,7 @@ function formatCalendarEventDescription_(metadata) {
   return [
     classificationLines.join("\n"),
     metadata.cupos == null ? "" : `Cupos: ${metadata.cupos}`,
+    metadata.palabraClave ? `Palabra clave: ${metadata.palabraClave}` : "",
     metadata.posterUrl ? `Afiche: ${metadata.posterUrl}` : "",
     metadata.description || ""
   ].filter(Boolean).join("\n\n");
@@ -2287,6 +2960,7 @@ function parseCalendarEventDescription_(rawDescription) {
   const rawEtiquetas = readLine(/^\s*etiquetas?\s*[:\-]\s*(.*)$/i);
   const ciudad = readLine(/^\s*ciudad\s*[:\-]\s*(.*)$/i);
   const lugar = readLine(/^\s*lugar\s*[:\-]\s*(.*)$/i);
+  const palabraClave = readLine(/^\s*palabra\s+clave\s*[:\-]\s*(.*)$/i);
   const legacyLine = readLine(/^\s*categor[ií]as\s*[:\-]\s*(.*)$/i);
   const classification = normalizeEventClassification_(
     rawCategoria,
@@ -2299,7 +2973,7 @@ function parseCalendarEventDescription_(rawDescription) {
   const posterMatch = text.match(/https?:\/\/[^\s<>"']+/i);
   const description = text
     .replace(/https?:\/\/[^\s<>"']+/gi, "")
-    .replace(/^\s*(?:afiche|categor[ií]as?|subcategor[ií]a|etiquetas?|ciudad|lugar|cupos(?:\s+disponibles)?)\s*[:\-].*$/gim, "")
+    .replace(/^\s*(?:afiche|categor[ií]as?|subcategor[ií]a|etiquetas?|ciudad|lugar|cupos(?:\s+disponibles)?|palabra\s+clave)\s*[:\-].*$/gim, "")
     .trim();
   return {
     categoria: classification.categoria,
@@ -2310,7 +2984,8 @@ function parseCalendarEventDescription_(rawDescription) {
     categories: [classification.categoria, classification.subcategoria].filter(Boolean),
     description,
     posterUrl: posterMatch ? posterMatch[0] : "",
-    cupos
+    cupos,
+    palabraClave
   };
 }
 
@@ -2396,6 +3071,29 @@ function passportEventKey_(title, date) {
   return `${normalizeKey_(title)}|${String(date || "").trim()}`;
 }
 
+function getPassportAbilities_(email) {
+  const normalizedEmail = normalizeEmail_(email);
+  if (!normalizedEmail) return [];
+  const layout = getFormLayout_(ABILITIES_SHEET_NAME, ABILITIES_HEADERS);
+  const sheet = layout.sheet;
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  const width = Math.max(sheet.getLastColumn(), ABILITIES_HEADERS.length);
+  const rows = sheet.getRange(2, 1, lastRow - 1, width).getDisplayValues();
+  const emailColumn = layout.columns[normalizeHeader_("correo")];
+  const abilityColumn = layout.columns[normalizeHeader_("habilidad")] !== undefined
+    ? layout.columns[normalizeHeader_("habilidad")]
+    : layout.columns[normalizeHeader_("habilidades")];
+  if (emailColumn === undefined || abilityColumn === undefined) return [];
+  const abilities = [];
+  rows.forEach((row) => {
+    if (normalizeEmail_(cellText_(row, emailColumn)) !== normalizedEmail) return;
+    const ability = cellText_(row, abilityColumn);
+    if (ability && abilities.indexOf(ability) < 0) abilities.push(ability);
+  });
+  return abilities;
+}
+
 function getPassportData_(email, year) {
   if (!isValidEmail_(email)) throw new Error("Ingresa un correo válido.");
   const yearNumber = normalizePassportYear_(year);
@@ -2428,6 +3126,7 @@ function getPassportData_(email, year) {
   }
 
   const categoryItems = getCategoriesConfig_().items;
+  const includeExternal = isAdminEmail_(email);
   const events = Array.from(map.values()).map((ev) => {
     const lookupValues = [ev.subcategoria, ev.categoria].concat(ev.categorias || []).filter(Boolean);
     const matched = lookupValues
@@ -2448,15 +3147,17 @@ function getPassportData_(email, year) {
       excluidoPasaporte: passportMode === "ninguno",
       asistio: attendedKeys.has(passportEventKey_(ev.nombre, ev.fecha))
     };
-  }).filter((ev) => !ev.excluidoPasaporte);
+  }).filter((ev) => !ev.excluidoPasaporte && (includeExternal || ev.categoria === "semillero"));
 
   const summarize = (id, label) => {
     const list = events.filter((e) => e.categoria === id);
     return { id, nombre: label, sellos: list.filter((e) => e.asistio).length, total: list.length };
   };
+  const categories = [summarize("semillero", PASSPORT_SEMILLERO_CATEGORY)];
+  if (includeExternal) categories.push(summarize("externos", PASSPORT_EXTERNAL_CATEGORY));
   return {
     anio: yearNumber, nombre: (findProfileByEmail_(email) && findProfileByEmail_(email).nombre) || email,
-    correo: email, categorias: [summarize("semillero", PASSPORT_SEMILLERO_CATEGORY), summarize("externos", PASSPORT_EXTERNAL_CATEGORY)], eventos
+    correo: email, categorias: categories, eventos, habilidades: getPassportAbilities_(email)
   };
 }
 
@@ -2556,10 +3257,13 @@ function getUpcomingEventPosterSheet_() {
 function getUpcomingEventPosterMap_() {
   const layout = getUpcomingEventPosterSheet_();
   const posterMap = {};
-  if (layout.sheet.getLastRow() < 2) return posterMap;
-  layout.sheet.getRange(2, 1, layout.sheet.getLastRow() - 1, layout.headers.length).getDisplayValues().forEach((row) => {
+  const lastRow = layout.sheet.getLastRow();
+  if (lastRow < 2) return posterMap;
+  const rows = layout.sheet.getRange(2, 1, lastRow - 1, layout.headers.length).getDisplayValues();
+  const imageValues = readImageColumnValues_(layout.sheet, 2, rows.length, layout.columns.imagen, rows);
+  rows.forEach((row, index) => {
     const eventId = cellText_(row, layout.columns.idevento);
-    const imageUrl = cellText_(row, layout.columns.imagen);
+    const imageUrl = imageValues[index] || cellText_(row, layout.columns.imagen);
     if (eventId && imageUrl) posterMap[eventId] = normalizeDriveImageUrl_(imageUrl);
   });
   return posterMap;
@@ -2591,7 +3295,13 @@ function syncUpcomingCalendarSheet_(events) {
 function getEventsFromLayout_(layout) {
   const lastRow = layout.sheet.getLastRow();
   if (lastRow < layout.firstDataRow) return [];
-  return layout.sheet.getRange(layout.firstDataRow, 1, lastRow - layout.firstDataRow + 1, layout.lastColumn).getDisplayValues()
+  const rows = layout.sheet.getRange(layout.firstDataRow, 1, lastRow - layout.firstDataRow + 1, layout.lastColumn).getDisplayValues();
+  const imageValues = readImageColumnValues_(layout.sheet, layout.firstDataRow, rows.length, layout.columns.imagen, rows);
+  const posterColumn = layout.columns.afiche >= 0 ? layout.columns.afiche : -1;
+  const posterValues = posterColumn >= 0 && posterColumn !== layout.columns.imagen
+    ? readImageColumnValues_(layout.sheet, layout.firstDataRow, rows.length, posterColumn, rows)
+    : imageValues;
+  return rows
     .map((values, index) => {
       const nombre = cellText_(values, layout.columns.nombre);
       const fechaTexto = cellText_(values, layout.columns.fecha);
@@ -2605,6 +3315,8 @@ function getEventsFromLayout_(layout) {
         cellText_(values, layout.columns.etiquetas)
       );
       if (!nombre || !fechaTexto || (!classification.categoria && !classification.subcategoria)) return null;
+      const posterImage = posterValues[index] || (posterColumn >= 0 ? cellText_(values, posterColumn) : "");
+      const imagen = normalizeDriveImageUrl_(imageValues[index] || cellText_(values, layout.columns.imagen) || posterImage);
       return {
         nombre, fechaTexto,
         categoria: classification.categoria,
@@ -2613,7 +3325,8 @@ function getEventsFromLayout_(layout) {
         ciudad: cellText_(values, layout.columns.ciudad),
         lugar: cellText_(values, layout.columns.lugar),
         categorias: [classification.categoria, classification.subcategoria].filter(Boolean),
-        imagen: normalizeDriveImageUrl_(cellText_(values, layout.columns.imagen)),
+        imagen,
+        afiche: imagen,
         descripcion: cellText_(values, layout.columns.descripcion),
         fotos: cellText_(values, layout.columns.fotos),
         carpetaDrive: cellText_(values, layout.columns.carpetaDrive),
@@ -2647,6 +3360,7 @@ function getEventLayout_(sheet) {
       categorias: findColumn(["categorias"]),
       descripcion: findColumn(["descripcion", "descripcion_evento"]),
       imagen: findColumn(["imagen", "imagen_url"]),
+      afiche: findColumn(["afiche", "afiche_url", "poster", "poster_url"]),
       fotos: findColumn(["fotos", "imagenes"]),
       carpetaDrive: findColumn(["carpetadrive", "carpeta_drive"])
     }
@@ -2780,7 +3494,15 @@ function canonicalEventSubcategory_(value) {
     "visita-a-universidad": "Visitas a universidades",
     "visitas-universidades": "Visitas a universidades",
     "visitas-a-universidad": "Visitas a universidades",
-    "eventos-astronomicos": "Eventos astronómicos"
+    "eventos-astronomicos": "Eventos astronómicos",
+    "capacitacion": "Capacitaciones",
+    "taller": "Talleres",
+    "visita-a-observatorio": "Visitas a observatorios",
+    "visitas-a-observatorio": "Visitas a observatorios",
+    "visitas-observatorios": "Visitas a observatorios",
+    "observacion-con-telescopio": "Observación por telescopio",
+    "observaciones-por-telescopio": "Observación por telescopio",
+    "telescopio": "Observación por telescopio"
   };
   if (Object.prototype.hasOwnProperty.call(aliases, slug)) return aliases[slug];
   if (Object.prototype.hasOwnProperty.call(aliases, key)) return aliases[key];

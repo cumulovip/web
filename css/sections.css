@@ -17,6 +17,10 @@
   padding-bottom: 1.25rem;
 }
 
+#astrochaza .section-head {
+  margin-bottom: 0;
+}
+
 @media (max-width: 980px) {
   html,
   body {
@@ -2204,6 +2208,11 @@
   transition: transform 0.55s ease;
 }
 
+.product-card__media img[data-product-cycle-image] {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
 .product-card:hover .product-card__media img {
   transform: scale(1.05);
 }
@@ -2679,6 +2688,16 @@ body.cart-open {
   gap: 0.5rem;
 }
 
+.footer-donate {
+  margin-top: 0.25rem;
+}
+
+.footer-donate svg {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+}
+
 .footer-section {
   margin-bottom: 1.35rem;
 }
@@ -2823,6 +2842,17 @@ body.view-inicio .footer-partners {
 .event-detail__media--external .event-carousel__viewport {
   border: 0;
   border-radius: 0;
+}
+
+.event-detail__media-panel {
+  width: 100%;
+}
+
+.event-detail__card--semillero .event-carousel__slide img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
 }
 
 .event-detail__media-panel[hidden] {
@@ -3582,6 +3612,39 @@ body.view-inicio .footer-partners {
   margin: 0 auto;
 }
 
+.book__quiz {
+  margin-top: 0.15rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  border-radius: var(--radius-pill);
+  background: rgba(250, 204, 21, 0.1);
+  color: var(--yellow-soft);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+
+.book__quiz:hover,
+.book__quiz:focus-visible {
+  border-color: rgba(250, 204, 21, 0.7);
+  background: rgba(250, 204, 21, 0.18);
+}
+
+.book__quiz-message {
+  color: var(--yellow-soft);
+  font-size: 0.76rem;
+  line-height: 1.3;
+}
+
+.book__quiz[hidden],
+.book__quiz-message[hidden] {
+  display: none;
+}
+
 .book__download:hover {
   color: var(--text-soft);
 }
@@ -3917,5 +3980,12 @@ body.view-inicio .footer-partners {
 @media (min-width: 720px) and (max-width: 760px) {
   .video-grid:not(.is-list-view) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 981px) {
+  .view:not(.hero),
+  #libreria-virtual {
+    padding-top: var(--header-h);
   }
 }

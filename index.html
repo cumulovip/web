@@ -25,6 +25,7 @@
   <meta name="twitter:image" content="https://cumulovip.github.io/web/assets/img/logo.webp">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" as="image" href="assets/img/pasaporte.webp" type="image/webp">
   <link href="https://fonts.googleapis.com/css2?family=Ancizar+Sans:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/variables.css">
   <link rel="stylesheet" href="css/base.css">
@@ -185,7 +186,6 @@
       <div class="container">
         <div class="section-head" data-reveal>
           <h2 class="section-title" id="cv-title">Hoja de vida de <span>eventos</span></h2>
-          <p class="section-lead" id="cvLead">Eventos y actividades de Cúmulo Bogotá registrados en la hoja de vida. Haz clic en las actividades del semillero para girar su ficha; los eventos externos abren una ventana con la información completa y una galería de imágenes.</p>
           <div class="section-actions admin-create-actions" hidden>
             <button class="btn btn--ghost admin-create-button" id="createEventButton" type="button" hidden>Agregar una actividad</button>
           </div>
@@ -203,7 +203,7 @@
         </div>
         <div class="cv-filters" id="cvFilters" data-reveal>
           <div class="cv-filters__group cv-filters__group--category">
-            <select class="select" id="cvCategory" aria-label="Filtrar por subcategoría" disabled></select>
+            <select class="select" id="cvCategory" aria-label="Filtrar por categoría" disabled></select>
           </div>
           <div class="cv-filters__group cv-filters__group--city">
             <select class="select" id="cvCity" aria-label="Filtrar por ciudad" disabled></select>
@@ -332,7 +332,7 @@
             </div>
             <a class="btn btn--whatsapp btn--block" id="astrochazaCartBuy" href="https://wa.me/573332503218" target="_blank" rel="noopener noreferrer">Comprar por WhatsApp</a>
             <p class="cart-panel__status" id="astrochazaCartStatus" role="status" hidden></p>
-            <p class="cart-panel__note" id="astrochazaCartNote">Se abrirá WhatsApp con tu pedido listo para enviar.</p>
+            <p class="cart-panel__note" id="astrochazaCartNote">Se abrirá WhatsApp con tu pedido listo para enviar. Si compras con puntos se incluirá un código de canje válido por 1 día.</p>
           </div>
         </aside>
       </div>
@@ -342,6 +342,7 @@
       <div class="container">
         <div class="section-head" data-reveal>
           <h2 class="section-title" id="library-title"><span class="section-title__plain">Librería</span> <span>virtual</span></h2>
+          <p class="section-lead" id="libraryLead">Explora y descarga <em>Astronomía al viento</em>, nuestro libro de divulgación astronómica. Pasa sus páginas y descubre el cielo con Cúmulo Bogotá.</p>
         </div>
         <div class="libreria-grid" id="libreriaGrid" aria-live="polite">
           <div class="book-reader" data-reveal>
@@ -362,6 +363,8 @@
                 </a>
               </div>
             </div>
+            <button class="book__quiz" id="bookQuiz" type="button" hidden>Responde el cuestionario y gana puntos</button>
+            <span class="book__quiz-message" id="bookQuizMessage" role="status" hidden>Cuestionario no disponible aún</span>
           </div>
         </div>
       </div>
@@ -374,6 +377,10 @@
         <h2 class="footer-heading" id="footerSocialTitle">Nuestras redes sociales</h2>
         <div class="footer-actions" data-reveal>
           <div class="contact-links" data-social-links="contact"></div>
+          <a class="btn btn--primary footer-donate" href="https://wa.me/573332503218?text=Hola%20C%C3%BAmulo%2C%20quiero%20hacer%20una%20donaci%C3%B3n%20y%20apoyar%20su%20labor." target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg>
+            <span>Haz una donación y apoya nuestra labor</span>
+          </a>
         </div>
       </section>
       <section class="footer-section footer-partners" aria-labelledby="footerPartnersTitle">

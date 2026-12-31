@@ -318,8 +318,27 @@
 .points-menu {
   position: relative;
   z-index: 1100;
+  display: flex;
+  align-self: stretch;
+  align-items: center;
   flex-shrink: 0;
   margin-left: 0.25rem;
+}
+
+.points-menu.is-open::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  z-index: 1101;
+  width: 14px;
+  height: 14px;
+  border-top: 1px solid var(--border-strong);
+  border-left: 1px solid var(--border-strong);
+  border-radius: 2px 0 0 0;
+  background: #0b1024;
+  transform: translate(-50%, -50%) rotate(45deg);
+  pointer-events: none;
 }
 
 .points-menu[hidden] {
@@ -372,31 +391,9 @@
   line-height: 1;
 }
 
-.points-menu__delta {
-  display: inline-block;
-  color: var(--yellow);
-  font-size: 1.3rem;
-  font-weight: 800;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  opacity: 0;
-  transform: translateY(0.2rem) scale(0.92);
-  transition: opacity 240ms ease, transform 240ms ease;
-  pointer-events: none;
-}
-
-.points-menu__delta[hidden] {
-  display: none;
-}
-
-.points-menu__delta.is-visible {
-  opacity: 1;
-  transform: none;
-}
-
 .points-menu__dropdown {
   position: absolute;
-  top: calc(100% + 0.6rem);
+  top: 100%;
   right: 0;
   z-index: 1100;
   display: flex;
@@ -855,6 +852,18 @@
   background: #241f12;
 }
 
+.points-toast.is-ranking {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.points-toast.is-ranking-up {
+  border-color: rgba(74, 222, 128, 0.48);
+}
+
+.points-toast.is-ranking-down {
+  border-color: rgba(248, 113, 113, 0.48);
+}
+
 .points-toast__badge {
   display: inline-grid;
   place-items: center;
@@ -1155,6 +1164,30 @@
   color: var(--text-soft);
   font-size: 0.84rem;
   font-weight: 600;
+}
+
+.profile-form__hint {
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.profile-form__terms {
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(5, 6, 15, 0.42);
+  color: var(--text-soft);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.profile-form__terms ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding-left: 1.15rem;
 }
 
 .profile-form input,
@@ -2083,7 +2116,7 @@ body.view-productos .floating-cart {
 
   .points-menu__dropdown {
     position: fixed;
-    top: calc(var(--header-h) + 0.5rem);
+    top: var(--header-h);
     right: auto;
     left: 50%;
     width: min(380px, calc(100vw - 1.5rem));
@@ -2189,16 +2222,42 @@ body.view-productos .floating-cart {
     font-size: 0.78rem;
   }
 
-  .points-menu__delta {
-    font-size: 1.15rem;
-  }
-
   .points-tab {
     font-size: 0.76rem;
   }
 
   .points-toasts {
-    width: calc(100vw - 2rem);
+    top: calc(var(--header-h) + 0.75rem);
+    width: min(290px, calc(100vw - 2.5rem));
+  }
+
+  .points-toast,
+  .points-toast.is-ranking {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 0.3rem;
+    padding: 0.75rem 0.8rem;
+    text-align: center;
+  }
+
+  .points-toast__info {
+    justify-items: center;
+    width: 100%;
+  }
+
+  .points-toast__message {
+    font-size: 0.92rem;
+    line-height: 1.35;
+    text-align: center;
+  }
+
+  .points-toast__sub {
+    font-size: 0.78rem;
+    text-align: center;
+  }
+
+  .points-toast__points {
+    font-size: 0.95rem;
   }
 
   .profile-menu__toggle {

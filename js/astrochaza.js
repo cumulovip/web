@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const { CONFIG, fetchSheet, escapeHTML, renderState, renderSkeletons, observeReveals, updateContent } = window.Cumulo;
+  const { CONFIG, fetchSheet, escapeHTML, normalizeImageSrc, renderState, renderSkeletons, observeReveals, updateContent } = window.Cumulo;
 
   const ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
   const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.7 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2"/><path d="M6.6 6.6A17.5 17.5 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M2 2l20 20"/></svg>';
@@ -9,7 +9,7 @@
 
   const isProductVisible = (product) => !product || product.visible !== false;
   const isEditingMode = () => Boolean(window.CumuloAdmin && window.CumuloAdmin.enabled);
-  const isProductImageUrl = (value) => !value || /^https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com)\/\S+$/i.test(value);
+  const isProductImageUrl = (value) => !value || /^(?:https?:\/\/|\/|assets\/)\S+$/i.test(String(value).trim());
   const normalizeSearchText = (value) => String(value || "")
     .toLowerCase()
     .normalize("NFD")
@@ -42,6 +42,7 @@
       ? product.fotos
       : String(product.fotos || "").split(/[;\n]+/).map((value) => value.trim()).filter(Boolean);
     const photos = [product.imagen || ""].concat(rawPhotos.map(getProductPhotoUrl))
+      .map((url) => normalizeImageSrc(url))
       .filter((url) => url && isProductImageUrl(url));
     return [...new Set(photos)];
   };
@@ -104,9 +105,11 @@
     card.setAttribute("aria-label", `Ver detalles de ${product.nombre}`);
     card.style.transitionDelay = `${Math.min(index, 5) * 60}ms`;
     const price = formatPrice(product.precio, "COP");
-    const image = product.imagen || "";
+    const photos = normalizeProductPhotos(product);
+    const image = photos[0] || normalizeImageSrc(product.imagen || "");
+    const canCycle = photos.length > 1;
     const imageMarkup = image
-      ? `<img src="${escapeHTML(image)}" alt="${escapeHTML(product.nombre)}" loading="lazy" width="1200" height="1200" onerror="this.remove();">`
+      ? `<img src="${escapeHTML(image)}" data-image-source="${escapeHTML(image)}" data-product-photo-index="0" data-product-photo-count="${photos.length}"${canCycle ? ' data-product-cycle-image="true" title="Haz clic para cambiar la foto"' : ""} alt="${escapeHTML(product.nombre)}" loading="lazy" width="1200" height="1200" onerror="window.Cumulo.handleImageError(this)">`
       : "";
     const visibilityLabel = isVisible ? "Ocultar" : "Mostrar";
     card.innerHTML = `
@@ -304,7 +307,7 @@
         const subtotal = formatPrice(product.precio * quantity, product.moneda);
         return `
           <div class="cart-item" data-cart-id="${escapeHTML(product.id)}">
-            ${product.imagen ? `<img class="cart-item__image" src="${escapeHTML(product.imagen)}" alt="" width="64" height="64" loading="lazy">` : ""}
+            ${product.imagen ? `<img class="cart-item__image" src="${escapeHTML(normalizeImageSrc(product.imagen))}" data-image-source="${escapeHTML(product.imagen)}" alt="" width="64" height="64" loading="lazy" onerror="window.Cumulo.handleImageError(this)">` : ""}
             <div class="cart-item__info">
               <p class="cart-item__name">${escapeHTML(product.nombre)}</p>
               <p class="cart-item__price">${escapeHTML(unitPrice)} c/u</p>
@@ -403,14 +406,14 @@
       if (photos.length === 1) {
         productDialogGallery.innerHTML = `
           <figure class="product-dialog__single">
-            <img src="${escapeHTML(photos[0])}" alt="${escapeHTML(title)}" onerror="this.remove();">
+            <img src="${escapeHTML(photos[0])}" data-image-source="${escapeHTML(photos[0])}" alt="${escapeHTML(title)}" onerror="window.Cumulo.handleImageError(this)">
           </figure>
         `;
         return;
       }
       const slides = photos.map((url, index) => `
         <figure class="event-carousel__slide" role="group" aria-roledescription="diapositiva" aria-label="${index + 1} de ${photos.length}">
-          <img src="${escapeHTML(url)}" alt="${escapeHTML(title)} - imagen ${index + 1}" loading="${index === 0 ? "eager" : "lazy"}" onerror="this.remove();">
+          <img src="${escapeHTML(url)}" data-image-source="${escapeHTML(url)}" alt="${escapeHTML(title)} - imagen ${index + 1}" loading="${index === 0 ? "eager" : "lazy"}" onerror="window.Cumulo.handleImageError(this)">
         </figure>
       `).join("");
       const dots = photos.map((url, index) => `
@@ -570,6 +573,23 @@
         toggleProductVisibility(visibilityButton.dataset.toggleProductVisibility);
         return;
       }
+      const cycleImage = event.target.closest("[data-product-cycle-image]");
+      if (cycleImage && grid.contains(cycleImage)) {
+        const cycleCard = cycleImage.closest(".product-card");
+        const product = cycleCard ? getProduct(cycleCard.dataset.productId) : null;
+        const photos = product ? normalizeProductPhotos(product) : [];
+        if (photos.length > 1) {
+          event.preventDefault();
+          event.stopPropagation();
+          const currentIndex = Number(cycleImage.dataset.productPhotoIndex) || 0;
+          const nextIndex = (currentIndex + 1) % photos.length;
+          cycleImage.dataset.productPhotoIndex = String(nextIndex);
+          cycleImage.dataset.imageSource = photos[nextIndex];
+          delete cycleImage.dataset.imageFallbackIndex;
+          cycleImage.src = photos[nextIndex];
+          return;
+        }
+      }
       const button = event.target.closest("[data-add-to-cart]");
       if (button && grid.contains(button)) {
         addToCart(button.dataset.addToCart);
@@ -637,16 +657,21 @@
         const subtotalText = formatPrice(subtotalAmount, "COP");
         const discountText = formatPrice(discountAmount, "COP");
         const totalText = formatPrice(subtotalAmount - discountAmount, "COP");
-        const message = `Hola Cúmulo, quiero hacer este pedido de Astrochaza:\n${lines.join("\n")}\nSubtotal: ${subtotalText}\nDescuento con puntos (${discountAmount.toLocaleString("es-CO")} pts): -${discountText}\nTotal a pagar: ${totalText}`;
-        const url = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
         const pendingWindow = window.open("about:blank", "_blank");
         redeeming = true;
         buyButton.classList.add("is-disabled");
         buyButton.setAttribute("aria-disabled", "true");
-        setCartStatus("Aplicando tus puntos como descuento…", "info");
+        setCartStatus("Generando código de canje…", "info");
         try {
-          await window.CumuloPoints?.redeemPoints?.(discountAmount, `Canje en Astrochaza (${discountAmount.toLocaleString("es-CO")} pts)`);
-          setCartStatus("Puntos canjeados. Abriendo WhatsApp…", "success");
+          const codeResult = await window.CumuloPoints?.requestRedemptionCode?.(
+            discountAmount,
+            `Canje en Astrochaza (${discountAmount.toLocaleString("es-CO")} pts)`
+          );
+          if (!codeResult || !codeResult.codigo) throw new Error("No se pudo generar el código de canje.");
+          const code = String(codeResult.codigo).trim();
+          const message = `Hola Cúmulo, quiero hacer este pedido de Astrochaza:\n${lines.join("\n")}\nSubtotal: ${subtotalText}\nDescuento con puntos (${discountAmount.toLocaleString("es-CO")} pts): -${discountText}\nCódigo de canje (válido por 1 día): ${code}\nTotal a pagar: ${totalText}`;
+          const url = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+          setCartStatus(`Código de canje: ${code}. Válido por 1 día. Abriendo WhatsApp…`, "success");
           try {
             await window.CumuloPoints?.awardPoint?.({ tipo: "compra_whatsapp" });
           } catch (awardError) {
@@ -657,7 +682,7 @@
           else window.location.href = url;
         } catch (error) {
           if (pendingWindow) pendingWindow.close();
-          setCartStatus(error && error.message ? error.message : "No se pudieron canjear los puntos.", "error");
+          setCartStatus(error && error.message ? error.message : "No se pudo generar el código de canje.", "error");
           renderCart();
         } finally {
           redeeming = false;

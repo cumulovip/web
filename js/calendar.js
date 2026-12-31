@@ -6,6 +6,8 @@
     createCalendarEvent,
     uploadContentImage,
     submitRegistration,
+    normalizeImageSrc,
+    getImageCandidates,
     submitAttendance,
     renderState,
     observeReveals,
@@ -47,6 +49,16 @@
         <label class="profile-form__field">Fecha
           <input name="fecha" type="text" readonly tabindex="-1" aria-readonly="true">
         </label>
+        <div class="profile-form__terms">
+          <ul>
+            <li>Esta es una actividad organizada por Cúmulo y esta inscripción es un compromiso de asistencia.</li>
+            <li>Antes de confirmar verifica que tienes este día disponible.</li>
+            <li>Si no asistes a esta actividad, quedarás bloqueado para la siguiente actividad de Cúmulo.</li>
+            <li>Si no asistes o cancelas más de 3 veces por semestre, serás eliminado del Semillero.</li>
+            <li>En caso de que no puedas asistir debes avisar al menos 24 horas antes al WhatsApp 3332503218. Si no avisas, será considerado como una inasistencia.</li>
+            <li>Si quieres invitar a alguien, debe también llenar el formulario. No se dejará participar a personas que no llenen el formulario. Cada evento tiene cupos limitados.</li>
+          </ul>
+        </div>
         <label class="profile-check">
           <input name="terminos" type="checkbox" required>
           <span>Acepto los términos y condiciones</span>
@@ -67,6 +79,13 @@
         </label>
         <label class="profile-form__field">Palabra clave
           <input name="palabraClave" type="text" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+        </label>
+        <label class="profile-form__field">¿Qué te pareció la charla?
+          <textarea name="opiniones" maxlength="1500" required></textarea>
+          <small class="profile-form__hint">Si crees que algo puede mejorar puedes escribirlo aquí.</small>
+        </label>
+        <label class="profile-form__field">Escribe algo que hayas aprendido hoy
+          <textarea name="aprendizajes" maxlength="1500" required></textarea>
         </label>
         <p class="profile-dialog__status" data-upcoming-event-attendance-status role="status" hidden></p>
         <button class="btn btn--primary btn--block" type="submit">Registrar asistencia</button>
@@ -137,6 +156,9 @@
         </label>
         <label class="profile-form__field">Cupos disponibles
           <input name="cupos" type="number" min="1" step="1" inputmode="numeric" required>
+        </label>
+        <label class="profile-form__field">Palabra clave para la asistencia
+          <input name="palabraClave" type="text" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" required>
         </label>
         <label class="btn btn--ghost btn--sm file-upload">
           <input name="poster" type="file" accept="image/*">
@@ -228,7 +250,8 @@
       etiquetas: formData.getAll("etiquetas").map((tag) => String(tag).trim()).filter(Boolean),
       ciudad: String(formData.get("ciudad") || "").trim(),
       lugar: String(formData.get("lugar") || "").trim(),
-      cupos: String(formData.get("cupos") || "").trim()
+      cupos: String(formData.get("cupos") || "").trim(),
+      palabraClave: String(formData.get("palabraClave") || "").trim()
     };
     const allowedSubcategories = typeof window.Cumulo.getEventSubcategoryOptions === "function"
       ? window.Cumulo.getEventSubcategoryOptions(values.categoria).map((option) => option.label)
@@ -239,6 +262,10 @@
     }
     if (!values.ciudad || !values.lugar) {
       setCreateEventStatus("Completa la ciudad y el lugar del evento.");
+      return;
+    }
+    if (!values.palabraClave) {
+      setCreateEventStatus("Ingresa una palabra clave para registrar la asistencia.");
       return;
     }
     if (values.etiquetas.some((tag) => !eventTagOptions.includes(tag))) {
@@ -757,10 +784,16 @@
       correo: String(formData.get("correo") || "").trim(),
       fecha: currentEvent.eventDateIso,
       actividad: currentEvent.title,
-      palabraClave: String(formData.get("palabraClave") || "").trim()
+      palabraClave: String(formData.get("palabraClave") || "").trim(),
+      opiniones: String(formData.get("opiniones") || "").trim(),
+      aprendizajes: String(formData.get("aprendizajes") || "").trim()
     };
     if (!values.eventId || !values.fecha) {
       setFormStatus(attendanceStatus, "No se pudo identificar el evento seleccionado. Cierra el diálogo e inténtalo de nuevo.", "error");
+      return;
+    }
+    if (!values.opiniones || !values.aprendizajes) {
+      setFormStatus(attendanceStatus, "Completa tu opinión de la charla y lo que aprendiste hoy.", "error");
       return;
     }
     attendancePending = true;
@@ -901,10 +934,18 @@
 
     media.className = "event-card__media";
     image.alt = `Afiche de ${event.title}`;
-    image.loading = "lazy";
+    image.loading = "eager";
     image.width = 1200;
     image.height = 1800;
+    image.dataset.imageSource = event.posterUrl || "";
     image.addEventListener("error", () => {
+      const candidates = getImageCandidates(event.posterUrl);
+      const nextIndex = (Number(image.dataset.imageFallbackIndex) || 0) + 1;
+      if (nextIndex < candidates.length) {
+        image.dataset.imageFallbackIndex = String(nextIndex);
+        image.src = candidates[nextIndex];
+        return;
+      }
       const fallbackApplied = image.dataset.fallback === "true";
       if (!event.posterUrl || fallbackApplied) {
         image.remove();
@@ -915,7 +956,7 @@
       image.src = DEFAULT_EVENT_POSTER;
     });
     if (event.posterUrl) {
-      image.src = event.posterUrl;
+      image.src = normalizeImageSrc(event.posterUrl);
     } else {
       image.dataset.fallback = "true";
       image.src = DEFAULT_EVENT_POSTER;

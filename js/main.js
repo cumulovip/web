@@ -78,11 +78,15 @@
         aliases: ["Semillero"],
         subcategories: [
           { value: "astrolecturas", label: "Astrolecturas", aliases: [] },
-          { value: "astrocine", label: "Astrocine", aliases: [] }
+          { value: "astrocine", label: "Astrocine", aliases: [] },
+          { value: "capacitaciones", label: "Capacitaciones", aliases: ["Capacitación"] },
+          { value: "talleres", label: "Talleres", aliases: ["Taller"] },
+          { value: "visitas-a-observatorios", label: "Visitas a observatorios", aliases: ["Visita a observatorio", "Visitas a observatorio"] },
+          { value: "observacion-por-telescopio", label: "Observación por telescopio", aliases: ["Observaciones por telescopio", "Observación con telescopio"] }
         ]
       }
     ],
-    eventTags: ["Galileo", "Atlas", "Apolo", "Domo", "Astrochaza", "Evento pago", "Dobson", "SvBony"]
+    eventTags: ["Galileo", "Atlas", "Apolo", "Domo", "Astrochaza", "Evento pago", "Dobson", "SvBony", "Invitaciones a eventos", "Viajes"]
   };
 
   const icons = {
@@ -102,6 +106,71 @@
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+
+  const extractDriveImageId = (value) => {
+    const text = String(value || "").trim();
+    if (!text) return "";
+    if (/^[\w-]{20,}$/.test(text)) return text;
+    const patterns = [
+      /\/d\/([\w-]{10,})/,
+      /[?&]id=([\w-]{10,})/,
+      /\/thumbnail\?id=([\w-]{10,})/
+    ];
+    for (const pattern of patterns) {
+      const match = pattern.exec(text);
+      if (match) return match[1];
+    }
+    return "";
+  };
+
+  const isGoogleImageHost = (value) => /^(?:(?:https?:)?\/\/)?(?:(?:drive|docs|drive\.usercontent)\.google\.com|(?:www|lh[3-6])\.googleusercontent\.com)\//i.test(String(value || "").trim());
+
+  const normalizeImageSrc = (value) => {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    const withProtocol = raw.startsWith("//")
+      ? `https:${raw}`
+      : (/^[\w.-]+\.[a-z]{2,}(?:\/|$)/i.test(raw) ? `https://${raw}` : raw);
+    const httpsUrl = /^http:\/\//i.test(withProtocol) ? withProtocol.replace(/^http:\/\//i, "https://") : withProtocol;
+    const driveId = extractDriveImageId(httpsUrl);
+    if (driveId && (isGoogleImageHost(httpsUrl) || /^[\w-]{20,}$/.test(httpsUrl))) {
+      return `https://lh3.googleusercontent.com/d/${encodeURIComponent(driveId)}=w1600`;
+    }
+    return httpsUrl;
+  };
+
+  const getImageCandidates = (value) => {
+    const raw = String(value || "").trim();
+    if (!raw) return [];
+    const candidates = [];
+    const add = (url) => {
+      if (url && !candidates.includes(url)) candidates.push(url);
+    };
+    const driveId = extractDriveImageId(raw);
+    if (driveId && isGoogleImageHost(raw)) {
+      add(`https://lh3.googleusercontent.com/d/${encodeURIComponent(driveId)}=w1600`);
+      add(`https://drive.google.com/thumbnail?id=${encodeURIComponent(driveId)}&sz=w1600`);
+      add(`https://drive.google.com/uc?export=view&id=${encodeURIComponent(driveId)}`);
+    }
+    add(normalizeImageSrc(raw));
+    add(raw);
+    return candidates;
+  };
+
+  const handleImageError = (image, mode = "remove") => {
+    if (!image) return;
+    const source = image.dataset.imageSource || image.getAttribute("src") || "";
+    const candidates = getImageCandidates(source);
+    const nextIndex = (Number(image.dataset.imageFallbackIndex) || 0) + 1;
+    if (nextIndex < candidates.length) {
+      image.dataset.imageFallbackIndex = String(nextIndex);
+      image.src = candidates[nextIndex];
+      return;
+    }
+    const media = image.closest(".event-card__media, .event-card__media--placeholder, .activity-card__media, .product-card__media");
+    if (mode === "placeholder" && media) media.classList.add("event-card__media--placeholder");
+    image.remove();
+  };
 
   const advanceImageVariant = (image) => {
     if (!image || image.dataset.imageSequenceLoading === "true") return;
@@ -282,6 +351,37 @@
     return payload.token;
   };
 
+  const requestRedemptionCode = async ({ email, usuario = "", points = 0, detalle = "" }) => {
+    if (!email) throw new Error("Inicia sesión para canjear puntos.");
+    const payload = await postAppsScript({
+      action: "requestRedemptionCode",
+      correo: email,
+      usuario,
+      puntos: points,
+      detalle,
+      operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
+    });
+    if (!payload || payload.ok !== true || !payload.codigo) {
+      throw new Error(payload && payload.error ? payload.error : "No se pudo generar el código de canje.");
+    }
+    return payload;
+  };
+
+  const redeemPointsByCode = async ({ code, adminEmail = "", token = "" }) => {
+    if (!code) throw new Error("Ingresa un código de canje.");
+    const payload = await postAppsScript({
+      action: "redeemPointsByCode",
+      code,
+      adminEmail,
+      token,
+      operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
+    });
+    if (!payload || payload.ok !== true) {
+      throw new Error(payload && payload.error ? payload.error : "No se pudo canjear el código.");
+    }
+    return payload;
+  };
+
   const updateContent = async ({ sheet, row, identity = "", updates, preservedValues, token }) => {
     if (!updates || typeof updates !== "object" || Array.isArray(updates)) {
       throw new Error("No se recibieron cambios válidos.");
@@ -310,6 +410,25 @@
       token,
       operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
     });
+  };
+
+  const submitErrorReport = async ({ email, usuario = "", descripcion = "", pagina = "", titulo = "" }) => {
+    if (!email) throw new Error("Inicia sesión para reportar un error.");
+    const message = String(descripcion || "").trim();
+    if (!message) throw new Error("Describe el error o la corrección.");
+    const payload = await postAppsScript({
+      action: "submitErrorReport",
+      correo: email,
+      usuario,
+      descripcion: message,
+      pagina,
+      titulo,
+      operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
+    });
+    if (!payload || payload.ok !== true) {
+      throw new Error(payload && payload.error ? payload.error : "No se pudo enviar el reporte.");
+    }
+    return payload;
   };
 
   const createCalendarEvent = async ({ values, token }) => {
@@ -635,14 +754,10 @@
       else if (!categoria) categoria = "Eventos externos";
     }
     const etiquetas = normalizeEventTags(item.etiquetas);
-    const imageUrl = String(item.imagen || "").trim();
-    const imagen = /^https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com)\//i.test(imageUrl)
-      ? imageUrl
-      : "";
-    const aficheUrl = String(item.afiche || "").trim();
-    const afiche = /^https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com)\//i.test(aficheUrl)
-      ? aficheUrl
-      : "";
+    const imageUrl = String(item.imagen || item.afiche || item.poster || "").trim();
+    const aficheUrl = String(item.afiche || item.imagen || item.poster || "").trim();
+    const imagen = normalizeImageSrc(imageUrl);
+    const afiche = normalizeImageSrc(aficheUrl);
     return {
       nombre,
       fechaTexto,
@@ -1199,6 +1314,9 @@
     registerPoint,
     requestAdminCode,
     verifyAdminCode,
+    requestRedemptionCode,
+    redeemPointsByCode,
+    submitErrorReport,
     updateContent,
     createContent,
     createCalendarEvent,
@@ -1216,6 +1334,9 @@
     uploadContentImage,
     uploadYouTubeThumbnail,
     escapeHTML,
+    normalizeImageSrc,
+    getImageCandidates,
+    handleImageError,
     advanceImageVariant,
     whatsappUrl,
     renderState,

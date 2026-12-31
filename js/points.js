@@ -4,8 +4,15 @@
   const profileMenu = document.getElementById("profileMenu");
   if (!profileMenu || !profileMenu.parentNode) return;
 
-  const { escapeHTML, fetchPoints, registerPoint } = window.Cumulo;
+  const {
+    escapeHTML,
+    fetchPoints,
+    registerPoint,
+    requestRedemptionCode: requestRedemptionCodeRequest
+  } = window.Cumulo;
   const CACHE_PREFIX = "cumulo-points-total:";
+  const LOCAL_STATE_PREFIX = "cumulo-points-local:";
+  const RANKING_POSITION_PREFIX = "cumulo-ranking-global:";
   const ACTION_LABELS = {
     inicio_sesion: "Inicio de sesión",
     primer_inicio_sesion: "Primer inicio de sesión",
@@ -17,12 +24,18 @@
     compra_whatsapp: "Compra",
     logro: "Logro",
     navegacion: "Navegación",
-    canje: "Canje"
+    canje: "Canje",
+    reporte_error: "Reporte de error"
   };
   const POINT_FILTERS = [
     { value: "navegacion", label: "Navegación" },
     { value: "participacion", label: "Participación" },
     { value: "retos", label: "Retos" }
+  ];
+  const RANKING_FILTERS = [
+    { value: "global", label: "Global" },
+    { value: "2027", label: "2027" },
+    { value: "historico", label: "Histórico" }
   ];
   const REDEEM_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13"/><path d="M3 12h18"/><path d="M12 8H8.5A2.5 2.5 0 1 1 11 5.5L12 8Z"/><path d="M12 8h3.5A2.5 2.5 0 1 0 13 5.5L12 8Z"/></svg>';
   const VIEW_NAVIGATION_KEYS = {
@@ -42,7 +55,6 @@
     <button class="points-menu__toggle" id="pointsMenuToggle" type="button" aria-label="Ver tus puntos" aria-expanded="false" aria-controls="pointsMenuDropdown">
       <span class="points-menu__value" data-points-value>0</span>
       <span class="points-menu__unit">pts</span>
-      <span class="points-menu__delta" data-points-delta hidden></span>
     </button>
     <div class="points-menu__dropdown" id="pointsMenuDropdown" hidden>
       <div class="points-panel__head">
@@ -61,7 +73,6 @@
 
   const toggle = wrapper.querySelector("#pointsMenuToggle");
   const valueEl = wrapper.querySelector("[data-points-value]");
-  const deltaEl = wrapper.querySelector("[data-points-delta]");
   const dropdown = wrapper.querySelector("#pointsMenuDropdown");
   const content = wrapper.querySelector("[data-points-content]");
 
@@ -78,19 +89,67 @@
   let view = "history";
   let historyFilter = "navegacion";
   let achievementFilter = "navegacion";
+  let rankingFilter = "global";
   let requestSerial = 0;
   let syncingEmail = "";
   let pendingSync = null;
   let welcomeDialog = null;
   let welcomeTimer = 0;
   let scrollScheduled = false;
-  let displayedTotalOverride = null;
-  let displayedTotalFloor = null;
-  let pendingDelta = 0;
-  let deltaFadeTimer = 0;
-  let deltaFinalTimer = 0;
+  let localState = { knownNavigation: [], pendingNavigation: [], navigationPoints: null };
+  let navigationSyncingEmail = "";
   const awardedOnce = new Set();
   const claimedNavigation = new Set();
+
+  const createEmptyLocalState = () => ({
+    knownNavigation: [],
+    pendingNavigation: [],
+    navigationPoints: null
+  });
+
+  const normalizeLocalState = (raw) => {
+    const state = createEmptyLocalState();
+    if (!raw || typeof raw !== "object") return state;
+    const known = Array.isArray(raw.knownNavigation) ? raw.knownNavigation : [];
+    known.forEach((value) => {
+      const key = String(value || "").trim().toLowerCase();
+      if (key && !state.knownNavigation.includes(key)) state.knownNavigation.push(key);
+    });
+    const pending = Array.isArray(raw.pendingNavigation) ? raw.pendingNavigation : [];
+    pending.forEach((item) => {
+      const key = String(item && (item.key || item.clave) || "").trim().toLowerCase();
+      if (!key || state.pendingNavigation.some((entry) => entry.key === key)) return;
+      const points = Math.max(0, Math.round(Number(item && (item.points != null ? item.points : item.puntos)) || 0));
+      state.pendingNavigation.push({ key, points });
+      if (!state.knownNavigation.includes(key)) state.knownNavigation.push(key);
+    });
+    const navigationPoints = Number(raw.navigationPoints);
+    if (Number.isFinite(navigationPoints) && navigationPoints > 0) {
+      state.navigationPoints = Math.round(navigationPoints);
+    }
+    return state;
+  };
+
+  const readLocalState = (email) => {
+    try {
+      const raw = localStorage.getItem(`${LOCAL_STATE_PREFIX}${email}`);
+      return raw ? normalizeLocalState(JSON.parse(raw)) : createEmptyLocalState();
+    } catch (error) {
+      return createEmptyLocalState();
+    }
+  };
+
+  const writeLocalState = (email, state) => {
+    try {
+      localStorage.setItem(`${LOCAL_STATE_PREFIX}${email}`, JSON.stringify(state));
+    } catch (error) {
+      // Sin almacenamiento local los puntos se sincronizan igualmente con Apps Script.
+    }
+  };
+
+  const getPendingNavigationPoints = () => (
+    localState.pendingNavigation.reduce((sum, item) => sum + Math.max(0, Number(item.points) || 0), 0)
+  );
 
   const readCachedTotal = (email) => {
     try {
@@ -116,67 +175,22 @@
   };
 
   const getActualTotal = () => {
-    if (summary) return Number(summary.total) || 0;
-    if (!currentProfile) return 0;
-    const cached = readCachedTotal(currentProfile.email);
-    return cached === null ? 0 : Number(cached) || 0;
+    let base = 0;
+    if (summary) {
+      base = Number(summary.total) || 0;
+    } else if (currentProfile) {
+      const cached = readCachedTotal(currentProfile.email);
+      base = cached === null ? 0 : Number(cached) || 0;
+    }
+    return base + getPendingNavigationPoints();
   };
 
-  const getTotalForDisplay = () => {
-    if (displayedTotalOverride !== null) return displayedTotalOverride;
-    const actual = getActualTotal();
-    if (displayedTotalFloor !== null) {
-      if (actual >= displayedTotalFloor) displayedTotalFloor = null;
-      else return displayedTotalFloor;
-    }
-    return actual;
-  };
+  const getTotalForDisplay = () => getActualTotal();
 
-  const resetPointsDelta = () => {
-    if (deltaFadeTimer) window.clearTimeout(deltaFadeTimer);
-    if (deltaFinalTimer) window.clearTimeout(deltaFinalTimer);
-    deltaFadeTimer = 0;
-    deltaFinalTimer = 0;
-    displayedTotalOverride = null;
-    displayedTotalFloor = null;
-    pendingDelta = 0;
-    if (deltaEl) {
-      deltaEl.hidden = true;
-      deltaEl.textContent = "";
-      deltaEl.classList.remove("is-visible");
-    }
-  };
+  const resetPointsDelta = () => {};
 
-  const showPointsDelta = (amount) => {
-    const value = Math.round(Number(amount));
-    if (!Number.isFinite(value) || value <= 0 || !currentProfile) return;
-    if (displayedTotalOverride === null) {
-      const shown = Number(valueEl.textContent);
-      displayedTotalOverride = Number.isFinite(shown) ? shown : getActualTotal();
-    }
-    pendingDelta += value;
-    displayedTotalFloor = displayedTotalOverride + pendingDelta;
-    if (deltaFadeTimer) window.clearTimeout(deltaFadeTimer);
-    if (deltaFinalTimer) window.clearTimeout(deltaFinalTimer);
-    deltaEl.textContent = `+${pendingDelta}`;
-    deltaEl.hidden = false;
-    deltaEl.classList.remove("is-visible");
-    void deltaEl.offsetWidth;
-    deltaEl.classList.add("is-visible");
-    render();
-    deltaFadeTimer = window.setTimeout(() => {
-      deltaFadeTimer = 0;
-      deltaEl.classList.remove("is-visible");
-    }, 1450);
-    deltaFinalTimer = window.setTimeout(() => {
-      deltaFinalTimer = 0;
-      displayedTotalOverride = null;
-      pendingDelta = 0;
-      deltaEl.hidden = true;
-      deltaEl.textContent = "";
-      deltaEl.classList.remove("is-visible");
-      render();
-    }, 1750);
+  const showPointsDelta = () => {
+    if (currentProfile) render();
   };
 
   const notifyAwarded = (pointsOrAwards, fallbackReason = "") => {
@@ -223,8 +237,79 @@
     }
   };
 
+  const appendRankingToast = (symbol, message, sub, variant) => {
+    const toast = document.createElement("div");
+    toast.className = `points-toast is-ranking is-ranking-${variant}`;
+    toast.setAttribute("role", "status");
+    toast.innerHTML = `
+      <span class="points-toast__badge" aria-hidden="true">${escapeHTML(symbol)}</span>
+      <span class="points-toast__info">
+        <span class="points-toast__message">${escapeHTML(message)}</span>
+        <span class="points-toast__sub">${escapeHTML(sub)}</span>
+      </span>
+    `;
+    toastStack.appendChild(toast);
+    window.requestAnimationFrame(() => toast.classList.add("is-visible"));
+    window.setTimeout(() => {
+      toast.classList.remove("is-visible");
+      window.setTimeout(() => toast.remove(), 240);
+    }, 4200);
+  };
+
+  const readStoredRankingPosition = (email) => {
+    try {
+      const raw = localStorage.getItem(`${RANKING_POSITION_PREFIX}${email}`);
+      if (raw === null || raw === "") return null;
+      const value = Number(raw);
+      return Number.isInteger(value) && value > 0 ? value : null;
+    } catch (error) {
+      return null;
+    }
+  };
+
+  const writeStoredRankingPosition = (email, position) => {
+    try {
+      localStorage.setItem(`${RANKING_POSITION_PREFIX}${email}`, String(position));
+    } catch (error) {
+      // Sin almacenamiento local se omite el aviso de posición.
+    }
+  };
+
+  const notifyRankingChange = () => {
+    if (!currentProfile || !summary) return;
+    const rankings = summary.rankings || {};
+    const ranking = rankings.global || summary.ranking || {};
+    const current = ranking.usuario || null;
+    const position = Number(current && current.posicion) || 0;
+    if (position <= 0) return;
+    const email = String(currentProfile.email).toLowerCase();
+    const previous = readStoredRankingPosition(email);
+    if (previous === position) return;
+    writeStoredRankingPosition(email, position);
+    if (previous === null) {
+      if (position <= 5) {
+        appendRankingToast("★", `Entraste al Top 5 del ranking global`, `Ahora estás en el puesto #${position}. ¡Sigue sumando!`, "top");
+      } else if (position <= 10) {
+        appendRankingToast("★", "Entraste al Top 10 del ranking global", `Ahora estás en el puesto #${position}.`, "top");
+      }
+      return;
+    }
+    if (position <= 5 && previous <= 5) {
+      if (position < previous) {
+        appendRankingToast("↑", `Subiste al puesto #${position} del ranking global`, `Antes estabas en el puesto #${previous}.`, "up");
+      } else {
+        appendRankingToast("↓", `Bajaste al puesto #${position} del ranking global`, `Antes estabas en el puesto #${previous}.`, "down");
+      }
+    } else if (position <= 5 && previous > 5) {
+      appendRankingToast("★", "Entraste al Top 5 del ranking global", `Ahora estás en el puesto #${position}. ¡Sigue sumando!`, "top");
+    } else if (position <= 10 && previous > 10) {
+      appendRankingToast("★", "Entraste al Top 10 del ranking global", `Ahora estás en el puesto #${position}.`, "top");
+    }
+  };
+
   const syncClaimedNavigation = () => {
     claimedNavigation.clear();
+    localState.knownNavigation.forEach((key) => claimedNavigation.add(key));
     const keys = summary && Array.isArray(summary.navegacion) ? summary.navegacion : [];
     keys.forEach((key) => {
       const normalized = String(key || "").trim().toLowerCase();
@@ -371,10 +456,15 @@
   };
 
   const renderFilterBar = (kind, activeFilter) => {
-    const label = kind === "history" ? "Filtrar historial" : "Filtrar pendientes";
+    const label = kind === "history"
+      ? "Filtrar historial"
+      : kind === "ranking"
+        ? "Filtrar ranking"
+        : "Filtrar pendientes";
+    const filters = kind === "ranking" ? RANKING_FILTERS : POINT_FILTERS;
     return `
       <div class="points-filters" role="group" aria-label="${label}">
-        ${POINT_FILTERS.map((filter) => `
+        ${filters.map((filter) => `
           <button class="points-filter${filter.value === activeFilter ? " is-active" : ""}" type="button" data-points-filter-kind="${kind}" data-points-filter="${filter.value}" aria-pressed="${filter.value === activeFilter}">${filter.label}</button>
         `).join('<span class="points-filters__separator" aria-hidden="true">|</span>')}
       </div>
@@ -445,7 +535,10 @@
   };
 
   const renderRankingView = () => {
-    const ranking = summary.ranking || {};
+    const rankings = summary.rankings || {};
+    const ranking = rankings[rankingFilter] || (rankingFilter === "global" ? (summary.ranking || {}) : {});
+    const activeFilter = RANKING_FILTERS.find((filter) => filter.value === rankingFilter) || RANKING_FILTERS[0];
+    const title = rankingFilter === "global" ? "Ranking global" : `Ranking ${activeFilter.label.toLowerCase()}`;
     const top = Array.isArray(ranking.top) ? ranking.top.slice(0, 5) : [];
     const current = ranking.usuario || null;
     const currentInTop = top.some((entry) => entry.esActual);
@@ -471,8 +564,9 @@
 
     return `
       <section class="points-section">
+        ${renderFilterBar("ranking", rankingFilter)}
         <div class="points-section__head">
-          <h3 class="points-section__title">Ranking global</h3>
+          <h3 class="points-section__title">${escapeHTML(title)}</h3>
           <p class="points-section__hint">Top 5</p>
         </div>
         <ol class="points-ranking-list">${rowsHTML}</ol>
@@ -486,7 +580,7 @@
         <span class="points-redeem__badge" aria-hidden="true">${REDEEM_ICON}</span>
         <h3 class="points-redeem__title">Canjea tus puntos</h3>
         <p class="points-redeem__lead">Cada punto equivale a <strong>1 peso colombiano</strong>.</p>
-        <p class="points-redeem__hint">Agrega productos al carrito y los puntos disponibles se aplicarán automáticamente como descuento. El total a pagar se calcula antes de enviar el pedido por WhatsApp.</p>
+        <p class="points-redeem__hint">Agrega productos al carrito y los puntos disponibles se aplicarán como descuento. Al comprar por WhatsApp se generará un código de 6 dígitos válido por 1 día; un administrador lo verificará para restar todos tus puntos.</p>
       </div>
     </section>
   `;
@@ -546,7 +640,10 @@
     }
     const total = getTotalForDisplay();
     valueEl.textContent = formatPoints(total);
-    if (summary) writeCachedTotal(currentProfile.email, summary.total);
+    if (summary) {
+      writeCachedTotal(currentProfile.email, summary.total);
+      notifyRankingChange();
+    }
     syncClaimedNavigation();
     renderTabs();
     content.innerHTML = renderPointsView();
@@ -627,6 +724,7 @@
       if (currentProfile && currentProfile.email === email) {
         loading = false;
         render();
+        syncPendingNavigations(email);
       }
       if (pendingSync) {
         const pending = pendingSync;
@@ -668,6 +766,7 @@
       view = "history";
       pendingSync = null;
       requestSerial += 1;
+      localState = createEmptyLocalState();
       awardedOnce.clear();
       claimedNavigation.clear();
       resetPointsDelta();
@@ -689,6 +788,7 @@
       loading = false;
       view = "history";
       requestSerial += 1;
+      localState = readLocalState(nextProfile.email);
       awardedOnce.clear();
       claimedNavigation.clear();
       resetPointsDelta();
@@ -749,43 +849,132 @@
     }
   };
 
+  const getNavigationPointsEstimate = () => {
+    const saved = Number(localState.navigationPoints);
+    if (Number.isFinite(saved) && saved > 0) return Math.round(saved);
+    const history = summary && Array.isArray(summary.historial) ? summary.historial : [];
+    const row = history.find((item) => (
+      String(item && item.accion || "").trim().toLowerCase() === "navegacion" &&
+      Number(item && item.puntos) > 0
+    ));
+    return row ? Math.round(Number(row.puntos)) : 10;
+  };
+
+  const getNavigationReason = (key) => {
+    if (key.indexOf("social:") === 0) return `abrir ${key.slice(7)}`;
+    if (key.indexOf("hoja_vida_categoria_final:") === 0) return "llegar al final de una categoría";
+    if (key.indexOf("hoja_vida_categoria:") === 0) return "cambiar el filtro de categoría";
+    const labels = {
+      portafolio_visitar: "visitar el portafolio",
+      hoja_vida_visitar: "visitar la Hoja de vida",
+      eventos_visitar: "visitar los próximos eventos",
+      grabaciones_visitar: "visitar las grabaciones",
+      productos_visitar: "visitar los productos",
+      libreria_visitar: "visitar la Librería virtual",
+      portafolio_final: "llegar al final del portafolio",
+      puntos_abrir: "abrir tus puntos",
+      ranking_abrir: "abrir el ranking",
+      perfil_abrir: "abrir tu perfil",
+      pasaporte_abrir: "abrir tu pasaporte",
+      whatsapp_abrir: "abrir WhatsApp",
+      hoja_vida_ficha: "abrir una ficha de la Hoja de vida",
+      productos_abrir: "abrir un producto",
+      productos_carrito: "abrir el carrito",
+      productos_agregar: "agregar un producto al carrito"
+    };
+    return labels[key] || "navegar por la página";
+  };
+
+  const syncPendingNavigations = async (email) => {
+    if (!currentProfile || currentProfile.email !== email) return null;
+    if (navigationSyncingEmail === email) return null;
+    if (!localState.pendingNavigation.length) return null;
+    navigationSyncingEmail = email;
+    try {
+      while (currentProfile && currentProfile.email === email && localState.pendingNavigation.length) {
+        const item = localState.pendingNavigation[0];
+        const key = item && item.key;
+        if (!key) {
+          localState.pendingNavigation.shift();
+          writeLocalState(email, localState);
+          continue;
+        }
+        let result;
+        try {
+          result = await registerPoint({
+            email,
+            usuario: currentProfile.username || currentProfile.nombre || "",
+            tipo: "navegacion",
+            clave: key
+          });
+        } catch (error) {
+          console.error("No se pudo sincronizar el punto de navegación.", error);
+          break;
+        }
+        if (!currentProfile || currentProfile.email !== email) break;
+        localState.pendingNavigation = localState.pendingNavigation.filter((entry) => entry.key !== key);
+        const awards = result && Array.isArray(result.awards) ? result.awards : [];
+        const awardedPoints = awards.length
+          ? Number(awards[0].puntos)
+          : Number(result && result.awarded);
+        if (Number.isFinite(awardedPoints) && awardedPoints > 0) {
+          localState.navigationPoints = Math.round(awardedPoints);
+        }
+        if (result && result.puntos) {
+          summary = result.puntos;
+          loading = false;
+          errorMessage = "";
+        }
+        writeLocalState(email, localState);
+        render();
+      }
+    } finally {
+      if (navigationSyncingEmail === email) navigationSyncingEmail = "";
+    }
+    return null;
+  };
+
   const awardNavigation = (key) => {
     const profile = window.Cumulo.getCurrentProfile ? window.Cumulo.getCurrentProfile() : currentProfile;
     if (!profile || !profile.email) return Promise.resolve(null);
+    const email = String(profile.email).trim().toLowerCase();
     const navigationKey = String(key || "").trim().toLowerCase();
     if (!navigationKey) return Promise.resolve(null);
     if (claimedNavigation.has(navigationKey) || awardedOnce.has(`nav:${navigationKey}`)) {
-      return Promise.resolve(null);
+      return syncPendingNavigations(email);
     }
-    return awardPoint({
-      tipo: "navegacion",
-      clave: navigationKey,
-      onceKey: `nav:${navigationKey}`
-    });
+    const points = getNavigationPointsEstimate();
+    const reason = getNavigationReason(navigationKey);
+    claimedNavigation.add(navigationKey);
+    awardedOnce.add(`nav:${navigationKey}`);
+    if (!localState.knownNavigation.includes(navigationKey)) {
+      localState.knownNavigation.push(navigationKey);
+    }
+    if (!localState.pendingNavigation.some((item) => item.key === navigationKey)) {
+      localState.pendingNavigation.push({ key: navigationKey, points });
+    }
+    if (currentProfile && currentProfile.email === email) {
+      writeLocalState(email, localState);
+      notifyAwarded(points, reason);
+    }
+    return syncPendingNavigations(email);
   };
 
-  const redeemPoints = async (points, detalle = "") => {
+  const requestRedemptionCode = async (points, detalle = "") => {
     const profile = window.Cumulo.getCurrentProfile ? window.Cumulo.getCurrentProfile() : currentProfile;
     if (!profile || !profile.email) throw new Error("Inicia sesión para canjear puntos.");
     const amount = Math.floor(Number(points) || 0);
     if (amount <= 0) throw new Error("La cantidad de puntos a canjear no es válida.");
     const email = String(profile.email).trim().toLowerCase();
-    const result = await registerPoint({
+    return requestRedemptionCodeRequest({
       email,
       usuario: profile.username || profile.nombre || "",
-      tipo: "canje",
-      puntos: amount,
+      points: amount,
       detalle
     });
-    const isCurrent = Boolean(currentProfile && currentProfile.email === email);
-    if (result && result.puntos && isCurrent) {
-      summary = result.puntos;
-      errorMessage = "";
-      writeCachedTotal(email, summary.total);
-      render();
-    }
-    return result;
   };
+
+  const redeemPoints = requestRedemptionCode;
 
   const refresh = () => {
     if (!currentProfile) return Promise.resolve(null);
@@ -817,6 +1006,9 @@
         render();
       } else if (kind === "achievements" && achievementFilter !== value) {
         achievementFilter = value;
+        render();
+      } else if (kind === "ranking" && rankingFilter !== value) {
+        rankingFilter = value;
         render();
       }
       return;
@@ -876,6 +1068,9 @@
 
   window.addEventListener("scroll", scheduleScrollCheck, { passive: true });
   window.addEventListener("resize", scheduleScrollCheck);
+  window.addEventListener("online", () => {
+    if (currentProfile) syncPendingNavigations(currentProfile.email);
+  });
 
   document.querySelectorAll("a.book__download").forEach((link) => {
     link.addEventListener("click", () => {
@@ -888,6 +1083,7 @@
     awardNavigation,
     notifyAwarded,
     refresh,
+    requestRedemptionCode,
     redeemPoints,
     getAvailablePoints,
     getSummary: () => summary,
