@@ -377,6 +377,24 @@
     const tagToggleButton = document.getElementById("cvTagToggle");
     const filtersContainer = document.getElementById("cvFilters");
     const filters = { city: "", year: "", category: "", tag: "", type: "externos", search: "" };
+        const sortByType = {
+      externos: "date-desc",
+      semillero: "date-asc"
+    };
+    const cvLayoutControls = document.querySelector('[data-layout-controls][data-layout-target="cvEventsGrid"]');
+    const cvLayoutButton = cvLayoutControls ? cvLayoutControls.querySelector("[data-layout-toggle]") : null;
+    const applyCvLayout = (layout) => {
+      const isList = layout === "list";
+      grid.classList.toggle("is-list-view", isList);
+      grid.classList.toggle("is-thumbnail-view", !isList);
+      if (!cvLayoutButton) return;
+      cvLayoutButton.dataset.layoutCurrent = layout;
+      cvLayoutButton.setAttribute("aria-pressed", String(!isList));
+      const label = isList ? "Cambiar a vista de miniaturas" : "Cambiar a vista de lista";
+      cvLayoutButton.setAttribute("aria-label", label);
+      cvLayoutButton.title = label;
+    };
+    applyCvLayout("list");
     let tagFilterOpen = false;
     const syncTagToggle = () => {
       if (!tagToggleButton) return;
@@ -576,6 +594,7 @@
         button.setAttribute("aria-pressed", String(active));
       });
       if (searchInput && searchInput.value !== filters.search) searchInput.value = filters.search;
+      if (sortSelect) sortSelect.value = sortByType[filters.type] || "date-desc";
       if (clearButton) {
         clearButton.disabled = !filters.city && !filters.year && !filters.category && !filters.tag &&
           !normalizeSearchText(filters.search) && filters.type === "externos";
@@ -596,10 +615,13 @@
 
     const renderEvents = () => {
       syncFilterOptions();
-      const isMasonry = filters.type === "externos";
+      const isMobileViewport = typeof window.matchMedia === "function" &&
+        window.matchMedia("(max-width: 760px)").matches;
+      const isMobileList = isMobileViewport && grid.classList.contains("is-list-view");
+      const isMasonry = filters.type === "externos" && !isMobileList;
       grid.classList.toggle("events-grid--masonry", isMasonry);
       const hasSearch = Boolean(normalizeSearchText(filters.search));
-      const sort = sortSelect ? sortSelect.value : "date-desc";
+      const sort = sortByType[filters.type] || (sortSelect ? sortSelect.value : "date-desc");
       const filtered = sortEvents(events.filter((event) => (
         hasSearch ? matchesEventSearch(event, filters.search) : matchesActiveFilters(event)
       )), sort);
@@ -641,6 +663,11 @@
       }, 150);
     });
 
+    window.addEventListener("cumulo:layout-changed", (event) => {
+      if (!event.detail || event.detail.targetId !== "cvEventsGrid") return;
+      renderEvents();
+    });
+
     if (citySelect) {
       citySelect.addEventListener("change", () => {
         filters.city = citySelect.value;
@@ -673,6 +700,7 @@
     typeButtons.forEach((button) => {
       button.addEventListener("click", () => {
         filters.type = button.dataset.cvType === "semillero" ? "semillero" : "externos";
+        applyCvLayout(filters.type === "semillero" ? "thumbnails" : "list");
         renderEvents();
         if (filters.type === "semillero") {
           window.CumuloPoints?.awardNavigation?.("hoja_vida_semillero");
@@ -680,7 +708,10 @@
       });
     });
     if (sortSelect) {
-      sortSelect.addEventListener("change", renderEvents);
+      sortSelect.addEventListener("change", () => {
+        sortByType[filters.type] = sortSelect.value || (filters.type === "semillero" ? "date-asc" : "date-desc");
+        renderEvents();
+      });
     }
     if (searchInput) {
       const updateSearch = () => {
@@ -701,6 +732,7 @@
         filters.tag = "";
         filters.type = "externos";
         filters.search = "";
+        applyCvLayout("list");
         renderEvents();
       });
     }
@@ -728,6 +760,8 @@
           if (CONFIG.cv && CONFIG.cv.canvaUrl) link.href = CONFIG.cv.canvaUrl;
         });
         events = eventsData.eventos.slice().sort(compareEventsNewestFirst);
+        const lead = document.getElementById("cvLead");
+        if (lead) lead.textContent = `Hasta el día de hoy hemos realizado más de ${events.length} actividades por toda Colombia.`;
         renderEvents();
         grid.setAttribute("aria-busy", "false");
       } catch (error) {
