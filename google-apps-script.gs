@@ -3955,6 +3955,30 @@ function getPassportData_(email, year) {
     });
   });
 
+  const upcomingLayout = getUpcomingEventPosterSheet_();
+  if (upcomingLayout.sheet.getLastRow() >= 2) {
+    upcomingLayout.sheet.getRange(2, 1, upcomingLayout.sheet.getLastRow() - 1, upcomingLayout.headers.length).getDisplayValues().forEach((values) => {
+      const nombre = cellText_(values, upcomingLayout.columns.titulo);
+      const date = parseEventDriveDateIso_(cellText_(values, upcomingLayout.columns.fecha));
+      if (!nombre || !date || date < startDate || date >= endDateExclusive) return;
+      const rawCategoria = cellText_(values, upcomingLayout.columns.categoria);
+      const rawSubcategoria = cellText_(values, upcomingLayout.columns.subcategoria);
+      const classification = normalizeEventClassification_(rawCategoria, rawSubcategoria, [], []);
+      const imagen = normalizeDriveImageUrl_(cellText_(values, upcomingLayout.columns.imagen) || "");
+      const key = passportEventKey_(nombre, date);
+      const existing = map.get(key);
+      if (existing && existing.imagen) return;
+      map.set(key, {
+        nombre,
+        fecha: date,
+        categoria: classification.categoria,
+        subcategoria: classification.subcategoria,
+        categorias: [classification.categoria, classification.subcategoria].filter(Boolean),
+        imagen
+      });
+    });
+  }
+
   const attendedKeys = new Set();
   const attSheet = getSpreadsheet_().getSheetByName(ATTENDANCE_SHEET_NAME);
   if (attSheet && attSheet.getLastRow() >= 2) {

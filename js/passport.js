@@ -186,6 +186,14 @@
     return pages;
   };
 
+  const passportFooter = (year) => `
+    <footer class="passport-page__footer">
+      <span>Cúmulo Bogotá</span>
+      <span class="passport-page__number" data-passport-page-number></span>
+      <span>Pasaporte ${escapeHTML(year)}</span>
+    </footer>
+  `;
+
   const renderAbilityPages = (abilities, year, counterMarkup = "") => (
     [0, 1].map((pageIndex) => `
       <section class="passport-page passport-page--abilities" aria-label="Habilidades">
@@ -196,10 +204,7 @@
         <div class="passport-empty passport-abilities-placeholder">
           <span class="passport-abilities-placeholder__text">Muy pronto podrás agregar aquí tus sellos del manejo de telescopios y equipos astronómicos.</span>
         </div>
-        <footer class="passport-page__footer">
-          <span>Cúmulo Bogotá</span>
-          <span>Pasaporte ${escapeHTML(year)}</span>
-        </footer>
+        ${passportFooter(year)}
       </section>
     `).join("")
   );
@@ -208,6 +213,7 @@
     const profile = getStoredProfile();
     const year = String(data.anio || PASSPORT_YEAR);
     const name = String(data.nombre || (profile && profile.username) || "").trim() || "Participante";
+    const email = String(data.correo || (profile && profile.email) || "").trim();
     const events = Array.isArray(data.eventos) ? data.eventos : [];
     const isAdminViewer = Boolean(
       window.Cumulo &&
@@ -263,10 +269,7 @@
             <div class="passport-stamps" aria-label="Afiches de ${escapeHTML(section.label)}">
               ${slots}
             </div>
-            <footer class="passport-page__footer">
-              <span>Cúmulo Bogotá</span>
-              <span>Pasaporte ${escapeHTML(year)}</span>
-            </footer>
+            ${passportFooter(year)}
           </section>
         `;
       }).join("")
@@ -277,22 +280,20 @@
           </div>
           ${renderCounter(categories.find((category) => category.id === "semillero"))}
           <p class="passport-empty">Aún no hay actividades ni eventos registrados para ${escapeHTML(year)}.</p>
-          <footer class="passport-page__footer">
-            <span>Cúmulo Bogotá</span>
-            <span>Pasaporte ${escapeHTML(year)}</span>
-          </footer>
+          ${passportFooter(year)}
         </section>
       `;
 
     target.removeAttribute("aria-busy");
     target.innerHTML = `
-      <div class="passport-view-controls" role="group" aria-label="Modo de vista del pasaporte">
+      <div class="passport-view-controls" role="group" aria-label="Controles del pasaporte">
         <button class="passport-view-button is-active" type="button" data-passport-view-mode="single" aria-label="Ver página individual" title="Página individual" aria-pressed="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="1.5"/><path d="M9.5 7h5"/><path d="M9.5 10.5h5"/></svg>
+          <span class="passport-view-button__icon" aria-hidden="true"></span>
         </button>
         <button class="passport-view-button" type="button" data-passport-view-mode="spread" aria-label="Ver a doble página" title="Doble página" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5c3-1 6-1 9 .5 3-1.5 6-1.5 9-.5v13c-3-1-6-1-9 .5-3-1.5-6-1.5-9-.5v-13Z"/><path d="M12 6v13"/></svg>
+          <span class="passport-view-button__icon" aria-hidden="true"></span>
         </button>
+        <button class="passport-modal__close" type="button" data-passport-close aria-label="Cerrar pasaporte" title="Cerrar">×</button>
       </div>
       <div class="passport-book" data-passport-book>
         <div class="passport-book__track" data-passport-track>
@@ -310,26 +311,21 @@
               <div class="passport-summary__identity">
                 <p class="passport-summary__heading">Titular</p>
                 <h2 class="passport-summary__name">${escapeHTML(name)}</h2>
+                ${email ? `<p class="passport-summary__email">${escapeHTML(email)}</p>` : ""}
               </div>
             </div>
             <p class="passport-summary__description">${escapeHTML(description)}</p>
             <p class="passport-summary__extra">${escapeHTML(extraInfo)}</p>
             <p class="passport-summary__invitation">${escapeHTML(invitation)}</p>
             <p class="passport-summary__fact">${escapeHTML(astronomyFact)}</p>
-            <footer class="passport-page__footer">
-              <span>Cúmulo Bogotá</span>
-              <span>Pasaporte ${escapeHTML(year)}</span>
-            </footer>
+            ${passportFooter(year)}
           </section>
 
           ${stampPagesMarkup}
           ${renderAbilityPages(abilities, year, renderCounter({ sellos: 0, total: 0 }))}
           ${((4 + stampPages.length) % 2 === 1) ? `
             <section class="passport-page passport-page--blank" data-passport-filler aria-label="Página en blanco">
-              <footer class="passport-page__footer">
-                <span>Cúmulo Bogotá</span>
-                <span>Pasaporte ${escapeHTML(year)}</span>
-              </footer>
+              ${passportFooter(year)}
             </section>
           ` : ""}
 
@@ -403,7 +399,7 @@
     if (!modalContent) return;
     const isMobile = typeof window.matchMedia === "function" &&
       window.matchMedia("(max-width: 760px)").matches;
-    const designWidth = (!modalSpread && isMobile) ? 500 : 580;
+    const designWidth = (!modalSpread && isMobile) ? 470 : 580;
     modalContent.querySelectorAll(".passport-page").forEach((page) => {
       const content = page.querySelector(":scope > .passport-page__content");
       if (!content) return;
@@ -501,6 +497,14 @@
     });
   };
 
+  const updatePageNumbers = () => {
+    const pages = modalPages.length ? modalPages : collectModalPages();
+    pages.forEach((page, index) => {
+      const number = page.querySelector("[data-passport-page-number]");
+      if (number) number.textContent = `${index + 1}/${pages.length}`;
+    });
+  };
+
   const setSpreadMode = (enabled) => {
     clearTurnPage();
     modalSpread = Boolean(enabled);
@@ -514,6 +518,7 @@
     } else {
       showModalPage(modalPageIndex);
     }
+    updatePageNumbers();
     updatePageScales();
   };
 
@@ -530,6 +535,7 @@
     }
     showModalPage(modalPageIndex);
     syncViewModeButtons();
+    updatePageNumbers();
     updatePageScales();
   };
 
@@ -659,6 +665,10 @@
     modal.addEventListener("click", (event) => {
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
+      if (target.closest("[data-passport-close]")) {
+        closeModal();
+        return;
+      }
       if (target === modal) {
         closeModal();
         return;
@@ -714,9 +724,11 @@
     modalLastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     modalPageIndex = 0;
     modalPages = [];
-    modalSpread = false;
+    const isMobileViewport = typeof window.matchMedia === "function" &&
+      window.matchMedia("(max-width: 760px)").matches;
+    modalSpread = !isMobileViewport;
     clearTurnPage();
-    dialog.classList.remove("is-spread");
+    dialog.classList.toggle("is-spread", modalSpread);
     if (!dialog.open) dialog.showModal();
     document.body.classList.add("passport-modal-open");
     dialog.focus({ preventScroll: true });
