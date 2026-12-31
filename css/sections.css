@@ -854,9 +854,9 @@
   grid-template-areas: "count switch search";
   align-items: center;
   gap: 0.75rem;
-  width: 100vw;
-  margin: 1rem calc(50% - 50vw) 1.1rem;
-  padding-inline: clamp(1rem, 2.5vw, 2.5rem);
+  width: 100%;
+  margin: 1rem 0 1.1rem;
+  padding-inline: 0;
 }
 
 .cv-type-switch {
@@ -894,6 +894,11 @@
 
 .cv-filters__group--year {
   grid-area: year;
+}
+
+.cv-filters__group--tag {
+  grid-area: tag;
+  display: none;
 }
 
 .cv-filters .select {
@@ -4031,7 +4036,11 @@ body.view-inicio .footer-partners {
   }
 
   .cv-filters {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto auto;
-    grid-template-areas: "category city year reset sort";
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto auto;
+    grid-template-areas: "category city year tag reset sort";
+  }
+
+  .cv-filters__group--tag {
+    display: flex;
   }
 }

@@ -345,12 +345,13 @@
     const citySelect = document.getElementById("cvCity");
     const yearSelect = document.getElementById("cvYear");
     const categorySelect = document.getElementById("cvCategory");
+    const tagSelect = document.getElementById("cvTag");
     const typeButtons = Array.from(document.querySelectorAll("[data-cv-type]"));
     const count = document.getElementById("cvCount");
     const clearButton = document.getElementById("cvClearFilters");
     const searchInput = document.getElementById("cvSearch");
     const sortSelect = document.getElementById("cvSort");
-    const filters = { city: "", year: "", category: "", type: "externos", search: "" };
+    const filters = { city: "", year: "", category: "", tag: "", type: "externos", search: "" };
     let events = [];
     let eventSourceData = null;
     let eventDialog = null;
@@ -410,6 +411,12 @@
       });
     };
 
+    const getEventTags = (event) => (
+      Array.isArray(event && event.etiquetas) ? event.etiquetas : []
+    );
+    const matchesTag = (event, tag) => (
+      !tag || getEventTags(event).some((value) => normalizeCategory(value) === normalizeCategory(tag))
+    );
     const matchesRegion = (value, event) => !value || getRegion(event) === value;
     const matchesEventSearch = (event, value) => matchesSearchTokens([
       event.nombre,
@@ -461,10 +468,12 @@
       const city = Object.prototype.hasOwnProperty.call(overrides, "city") ? overrides.city : filters.city;
       const year = Object.prototype.hasOwnProperty.call(overrides, "year") ? overrides.year : filters.year;
       const category = Object.prototype.hasOwnProperty.call(overrides, "category") ? overrides.category : filters.category;
+      const tag = Object.prototype.hasOwnProperty.call(overrides, "tag") ? overrides.tag : filters.tag;
       return matchesType(event, filters.type) &&
         matchesRegion(city, event) &&
         (!year || getEventYear(event) === year) &&
-        matchesCategory(event, category);
+        matchesCategory(event, category) &&
+        matchesTag(event, tag);
     };
     const matchesActiveFilters = (event) => matchesFilters(event);
     const syncFilterOptions = () => {
@@ -489,16 +498,33 @@
         label: category.label,
         count: events.filter((event) => matchesFilters(event, { category: category.value })).length
       }));
+      const tagValues = Array.from(new Set(
+        events
+          .filter((event) => matchesType(event, filters.type))
+          .flatMap((event) => getEventTags(event))
+          .map((tag) => String(tag || "").trim())
+          .filter(Boolean)
+      )).sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base" }));
+      if (!tagValues.some((tag) => normalizeCategory(tag) === normalizeCategory(filters.tag))) {
+        filters.tag = "";
+      }
+      const tagOptions = tagValues.map((tag) => ({
+        value: tag,
+        label: tag,
+        count: events.filter((event) => matchesFilters(event, { tag })).length
+      }));
 
       populateOptions(citySelect, "Ciudades", cityOptions, filters.city);
       populateOptions(yearSelect, "Años", yearOptions, filters.year);
       populateOptions(categorySelect, "Categoría", categoryOptions, filters.category);
+      populateOptions(tagSelect, "Etiquetas", tagOptions, filters.tag);
       syncControls();
     };
     const syncControls = () => {
       if (citySelect) citySelect.value = filters.city;
       if (yearSelect) yearSelect.value = filters.year;
       if (categorySelect) categorySelect.value = filters.category;
+      if (tagSelect) tagSelect.value = filters.tag;
       typeButtons.forEach((button) => {
         const active = button.dataset.cvType === filters.type;
         button.classList.toggle("is-active", active);
@@ -506,7 +532,7 @@
       });
       if (searchInput && searchInput.value !== filters.search) searchInput.value = filters.search;
       if (clearButton) {
-        clearButton.disabled = !filters.city && !filters.year && !filters.category &&
+        clearButton.disabled = !filters.city && !filters.year && !filters.category && !filters.tag &&
           !normalizeSearchText(filters.search) && filters.type === "externos";
       }
     };
@@ -525,7 +551,7 @@
       if (!filtered.length) {
         renderState(grid, {
           title: hasSearch ? "Sin eventos para tu búsqueda" : "Sin eventos para estos filtros",
-          message: hasSearch ? "Prueba con otro término o limpia la búsqueda." : "Prueba seleccionando otra ciudad, año o categoría."
+          message: hasSearch ? "Prueba con otro término o limpia la búsqueda." : "Prueba seleccionando otra ciudad, año, categoría o etiqueta."
         });
         return;
       }
@@ -558,6 +584,12 @@
         }
       });
     }
+    if (tagSelect) {
+      tagSelect.addEventListener("change", () => {
+        filters.tag = tagSelect.value;
+        renderEvents();
+      });
+    }
     typeButtons.forEach((button) => {
       button.addEventListener("click", () => {
         filters.type = button.dataset.cvType === "semillero" ? "semillero" : "externos";
@@ -586,6 +618,7 @@
         filters.city = "";
         filters.year = "";
         filters.category = "";
+        filters.tag = "";
         filters.type = "externos";
         filters.search = "";
         renderEvents();
