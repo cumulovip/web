@@ -867,25 +867,12 @@
         const result = await window.Cumulo.submitErrorReport({
           email: currentProfile.email,
           usuario: currentProfile.username || "",
-          descripcion,
-          pagina: window.location.href,
-          titulo: document.title
+          descripcion
         });
         const points = Number(result && result.awarded) || 0;
-        setStatus(points > 0
-          ? `¡Gracias! Tu reporte fue enviado y ganaste ${points.toLocaleString("es-CO")} puntos.`
-          : "¡Gracias! Tu reporte fue enviado.", "success");
-        if (result && Array.isArray(result.awards) && result.awards.length) {
-          window.CumuloPoints?.notifyAwarded?.(result.awards);
-        } else if (points > 0) {
-          window.CumuloPoints?.notifyAwarded?.(points, "reportar un error en la página");
-        }
+        dialog.close();
+        window.CumuloPoints?.notifyReportSubmitted?.(points);
         window.CumuloPoints?.refresh?.();
-        form.reset();
-        submitButton.disabled = false;
-        submitButton.textContent = originalLabel;
-        const input = form.querySelector('[name="descripcion"]');
-        if (input) input.focus();
       } catch (error) {
         setStatus(error.message, "error");
         if (submitButton.isConnected) {
@@ -917,15 +904,8 @@
           adminEmail: normalizeEmail(currentProfile.email),
           token: getAdminSessionToken()
         });
-        const points = Number(result && result.puntosRestados) || 0;
-        const userLabel = result && (result.usuario || result.correo) ? ` de ${result.usuario || result.correo}` : "";
-        setStatus(`Canje aplicado${userLabel}. Se restaron ${points.toLocaleString("es-CO")} puntos.`, "success");
-        form.reset();
-        submitButton.disabled = false;
-        submitButton.textContent = originalLabel;
+        dialog.close();
         window.CumuloPoints?.refresh?.();
-        const input = form.querySelector('[name="code"]');
-        if (input) input.focus();
       } catch (error) {
         setStatus(error.message, "error");
         if (submitButton.isConnected) {

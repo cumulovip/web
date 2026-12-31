@@ -27,8 +27,8 @@
       { name: "titulo", label: "Título", required: true },
       { name: "fecha", label: "Fecha que se muestra en la ficha", type: "date" },
       { name: "descripcion", label: "Descripción del video", type: "textarea" },
-      { name: "categoria", label: "Categoría", type: "select", options: ["Conferencias", "Astrolecturas", "Domo", "VIP"], required: true },
-      { name: "coleccion", label: "Colección (Astrolecturas)", type: "select", emptyLabel: "Sin colección", options: ["Astronomía para dummies", "Terror y astronomía", "Navidad y astronomía", "Otras lecturas"] }
+      { name: "categoria", label: "Categoría", type: "select", options: ["Conferencias", "Astrolecturas", "VIP"], required: true },
+      { name: "coleccion", label: "Colección", type: "select", emptyLabel: "Sin colección", options: ["Domo", "Momentos", "Tutoriales", "Otros", "Astronomía para dummies", "Terror y astronomía", "Navidad y astronomía", "Otras lecturas"] }
     ],
     astrochaza: [
       { name: "nombre", label: "Nombre", required: true },
@@ -138,15 +138,18 @@
   const renderImageUpload = (record) => {
     if (!imageUploadSheets.has(record.sheet)) return "";
     const values = record.values || {};
-    const imageUrl = values.imagen || values.posterUrl || "";
+    const isEvent = record.sheet === "eventos";
+    const imageUrl = values.imagen || values.afiche || values.posterUrl || "";
     const imageAlt = values.nombre || values.titulo || values.title || "la ficha";
     const imagePreview = imageUrl
-      ? `<img data-content-editor-image src="${escapeHTML(imageUrl)}" alt="Imagen de ${escapeHTML(imageAlt)}">`
+      ? `<img data-content-editor-image src="${escapeHTML(imageUrl)}" alt="${isEvent ? "Afiche" : "Imagen"} de ${escapeHTML(imageAlt)}">`
       : "";
-    const label = imageUrl ? "Cambiar imagen" : "Subir imagen";
+    const label = isEvent
+      ? (imageUrl ? "Cambiar afiche" : "Agregar afiche")
+      : (imageUrl ? "Cambiar imagen" : "Subir imagen");
     return `<div class="content-editor__thumbnail content-editor__image-upload">
-      ${record.create ? "" : "<span>Imagen</span>"}
-      ${imagePreview}
+      ${record.create ? "" : `<span>${isEvent ? "Afiche" : "Imagen"}</span>`}
+      ${imagePreview ? `<div class="content-editor__photo-grid">${imagePreview}</div>` : ""}
       <label class="btn btn--ghost btn--sm file-upload">
         <input name="contentImage" type="file" accept="image/*">
         <span data-file-upload-label data-default-label="${escapeHTML(label)}">${escapeHTML(label)}</span>
@@ -155,24 +158,25 @@
   };
 
   const renderAdditionalPhotosUpload = (record) => {
-    if (record.sheet !== "astrochaza") return "";
+    if (!["astrochaza", "eventos"].includes(record.sheet)) return "";
+    const isEvent = record.sheet === "eventos";
     const values = record.values || {};
     const rawPhotos = Array.isArray(values.fotos)
       ? values.fotos
       : String(values.fotos || "").split(/[;\n]+/).map((value) => value.trim()).filter(Boolean);
     const photos = rawPhotos.filter((url) => typeof url === "string" && url);
     const previews = photos.map((url, index) => (
-      `<img src="${escapeHTML(url)}" alt="Foto adicional ${index + 1} de ${escapeHTML(values.nombre || "el producto")}">`
+      `<img src="${escapeHTML(url)}" alt="Foto adicional ${index + 1} de ${escapeHTML(values.nombre || "la ficha")}">`
     )).join("");
-    const label = photos.length ? "Agregar más fotos" : "Subir fotos adicionales";
+    const label = isEvent ? "Agregar fotografías" : (photos.length ? "Agregar más fotos" : "Subir fotos adicionales");
     return `<div class="content-editor__thumbnail content-editor__extra-photos">
-      <span>Fotos adicionales</span>
+      <span>${isEvent ? "Fotografías" : "Fotos adicionales"}</span>
       ${previews ? `<div class="content-editor__photo-grid">${previews}</div>` : ""}
       <label class="btn btn--ghost btn--sm file-upload">
         <input name="contentPhotos" type="file" accept="image/*" multiple>
         <span data-file-upload-label data-default-label="${escapeHTML(label)}">${escapeHTML(label)}</span>
       </label>
-      <small>Se guardan como fotos 2, 3, 4… del producto.</small>
+      <small>${isEvent ? "Se guardan en la carpeta de la subcategoría como fecha_subcategoríaslug_#.webp." : "Se guardan como fotos 2, 3, 4. del producto."}</small>
     </div>`;
   };
 
@@ -286,7 +290,9 @@
     const thumbnail = record.sheet === "youtube"
       ? `<div class="content-editor__thumbnail content-editor__image-upload">
           <span>Miniatura</span>
-          <img data-content-editor-thumbnail data-original-src="${escapeHTML(currentThumbnail)}" src="${escapeHTML(currentThumbnail)}" alt="Miniatura de ${escapeHTML(record.values.titulo || "la grabación")}">
+          <div class="content-editor__photo-grid">
+            <img data-content-editor-thumbnail data-original-src="${escapeHTML(currentThumbnail)}" src="${escapeHTML(currentThumbnail)}" alt="Miniatura de ${escapeHTML(record.values.titulo || "la grabación")}">
+          </div>
           <label class="btn btn--ghost btn--sm file-upload">
             <input name="youtubeThumbnail" type="file" accept="image/*">
             <span data-file-upload-label data-default-label="${escapeHTML(thumbnailLabel)}">${escapeHTML(thumbnailLabel)}</span>
@@ -412,7 +418,7 @@
     const imageInput = form.querySelector('[name="contentImage"]');
     const imageFile = imageInput && imageInput.files ? imageInput.files[0] : null;
     const photosInput = form.querySelector('[name="contentPhotos"]');
-    const photoFiles = activeRecord.sheet === "astrochaza" && photosInput && photosInput.files
+    const photoFiles = ["astrochaza", "eventos"].includes(activeRecord.sheet) && photosInput && photosInput.files
       ? Array.from(photosInput.files)
       : [];
     const youtubeThumbnailInput = form.querySelector('[name="youtubeThumbnail"]');
@@ -482,17 +488,34 @@
         changesSaved = true;
       }
       for (const photoFile of photoFiles) {
-        const result = await window.Cumulo.uploadContentImage({
-          sheet: activeRecord.sheet,
-          row: activeRecord.row,
-          identity: activeRecord.identity,
-          eventId: activeRecord.eventId || activeRecord.values.eventId || "",
-          file: photoFile,
-          token,
-          additional: true
-        });
-        if (!result || result.ok !== true) {
-          throw new Error(result && result.error ? result.error : "Apps Script no confirmó la foto adicional.");
+        let result;
+        if (activeRecord.sheet === "eventos") {
+          result = await window.Cumulo.uploadEventPhoto({
+            row: activeRecord.row,
+            file: photoFile,
+            token
+          });
+          if (!result || result.ok !== true) {
+            throw new Error(result && result.error ? result.error : "Apps Script no confirmó la fotografía del evento.");
+          }
+          const currentPhotos = Array.isArray(activeRecord.values.fotos)
+            ? activeRecord.values.fotos.slice()
+            : String(activeRecord.values.fotos || "").split(/[;\n]+/).map((value) => value.trim()).filter(Boolean);
+          if (result.imageUrl && !currentPhotos.includes(result.imageUrl)) currentPhotos.push(result.imageUrl);
+          activeRecord.values.fotos = currentPhotos;
+        } else {
+          result = await window.Cumulo.uploadContentImage({
+            sheet: activeRecord.sheet,
+            row: activeRecord.row,
+            identity: activeRecord.identity,
+            eventId: activeRecord.eventId || activeRecord.values.eventId || "",
+            file: photoFile,
+            token,
+            additional: true
+          });
+          if (!result || result.ok !== true) {
+            throw new Error(result && result.error ? result.error : "Apps Script no confirmó la foto adicional.");
+          }
         }
         changesSaved = true;
       }

@@ -5,9 +5,10 @@
 
   const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
   const PUBLIC_CATEGORIES = ["Conferencias", "Astrolecturas"];
-  const ADMIN_CATEGORIES = ["Domo", "VIP"];
+  const ADMIN_CATEGORIES = ["VIP"];
   const ALL_COLLECTIONS = "Todas";
-  const COLLECTIONS = ["Astronomía para dummies", "Terror y astronomía", "Navidad y astronomía", "Otras lecturas"];
+  const ASTRO_COLLECTIONS = ["Astronomía para dummies", "Terror y astronomía", "Navidad y astronomía", "Otras lecturas"];
+  const VIP_COLLECTIONS = ["Domo", "Momentos", "Tutoriales", "Otros"];
   const isAdminMode = () => Boolean(window.CumuloAdmin && window.CumuloAdmin.enabled);
   const isAdminUser = () => Boolean(
     window.Cumulo &&
@@ -15,12 +16,27 @@
     window.Cumulo.isCurrentUserAdmin()
   );
   const canViewAdminCategories = () => isAdminMode() || isAdminUser();
-  const normalizeCategory = (category) => (
-    PUBLIC_CATEGORIES.concat(ADMIN_CATEGORIES).includes(category) ? category : ""
-  );
-  const normalizeCollection = (collection) => (
-    COLLECTIONS.includes(collection) ? collection : ""
-  );
+  const normalizeCategory = (category) => {
+    const value = String(category || "").trim();
+    if (value === "Domo") return "VIP";
+    return PUBLIC_CATEGORIES.concat(ADMIN_CATEGORIES).includes(value) ? value : "";
+  };
+  const getCollectionsForCategory = (category) => {
+    if (category === "VIP") return VIP_COLLECTIONS;
+    if (category === "Astrolecturas") return ASTRO_COLLECTIONS;
+    return [];
+  };
+  const normalizeCollection = (collection, category, originalCategory = "") => {
+    const value = String(collection || "").trim();
+    if (category === "VIP") {
+      if (VIP_COLLECTIONS.includes(value)) return value;
+      return String(originalCategory || "").trim() === "Domo" ? "Domo" : "Otros";
+    }
+    if (category === "Astrolecturas") {
+      return ASTRO_COLLECTIONS.includes(value) ? value : "";
+    }
+    return "";
+  };
   const normalizeSearchText = (value) => String(value || "")
     .toLowerCase()
     .normalize("NFD")
@@ -316,7 +332,7 @@
         activeCategory = "";
         activeCollection = ALL_COLLECTIONS;
       }
-      if (activeCategory !== "Astrolecturas") {
+      if (!getCollectionsForCategory(activeCategory).includes(activeCollection)) {
         activeCollection = ALL_COLLECTIONS;
       }
     };
@@ -334,7 +350,7 @@
           const selecting = activeCategory !== category;
           activeCategory = selecting ? category : "";
           activeCollection = ALL_COLLECTIONS;
-          if (selecting && (category === "Domo" || category === "VIP") && sortSelect) {
+          if (selecting && category === "VIP" && sortSelect) {
             sortSelect.value = "name-asc";
           }
           renderCategories();
@@ -351,14 +367,15 @@
 
     const renderCollections = () => {
       if (!collectionsContainer) return;
-      const visible = activeCategory === "Astrolecturas";
+      const collections = getCollectionsForCategory(activeCategory);
+      const visible = collections.length > 0;
       collectionsContainer.hidden = !visible;
       if (!visible) {
         collectionsContainer.replaceChildren();
         return;
       }
       const fragment = document.createDocumentFragment();
-      [ALL_COLLECTIONS, ...COLLECTIONS].forEach((collection) => {
+      [ALL_COLLECTIONS, ...collections].forEach((collection) => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = `chip${collection === activeCollection ? " is-active" : ""}`;
@@ -388,11 +405,7 @@
         return true;
       });
       const filtered = sortVideos(visibleVideos.filter((video) => {
-        if (
-          activeCategory === "Astrolecturas" &&
-          activeCollection !== ALL_COLLECTIONS &&
-          video.coleccion !== activeCollection
-        ) return false;
+        if (activeCollection !== ALL_COLLECTIONS && video.coleccion !== activeCollection) return false;
         if (!tokens.length) return true;
         const haystack = normalizeSearchText([video.titulo, video.descripcion, video.fecha, video.coleccion].join(" "));
         return tokens.every((token) => haystack.includes(token));
@@ -404,7 +417,8 @@
 
       if (!filtered.length) {
         const hasSearch = tokens.length > 0;
-        const hasCollection = activeCategory === "Astrolecturas" && activeCollection !== ALL_COLLECTIONS;
+        const hasCollection = getCollectionsForCategory(activeCategory).length > 0 &&
+          activeCollection !== ALL_COLLECTIONS;
         renderState(grid, {
           title: hasSearch
             ? "Sin videos para tu búsqueda"
@@ -518,11 +532,15 @@
       renderState(grid, { type: "loading", message: "Cargando videos…" });
       try {
         const data = await fetchSheet("youtube", isYouTubeData);
-        const normalizedVideos = data.videos.map((video) => ({
-          ...video,
-          categoria: normalizeCategory(video.categoria),
-          coleccion: normalizeCollection(video.coleccion)
-        })).filter((video) => video.categoria);
+        const normalizedVideos = data.videos.map((video) => {
+          const originalCategory = video.categoria;
+          const categoria = normalizeCategory(originalCategory);
+          return {
+            ...video,
+            categoria,
+            coleccion: normalizeCollection(video.coleccion, categoria, originalCategory)
+          };
+        }).filter((video) => video.categoria);
         videos = maxVideos > 0
           ? sortVideos(normalizedVideos, "views-desc").slice(0, maxVideos)
           : normalizedVideos;

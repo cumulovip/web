@@ -412,7 +412,7 @@
     });
   };
 
-  const submitErrorReport = async ({ email, usuario = "", descripcion = "", pagina = "", titulo = "" }) => {
+  const submitErrorReport = async ({ email, usuario = "", descripcion = "" }) => {
     if (!email) throw new Error("Inicia sesión para reportar un error.");
     const message = String(descripcion || "").trim();
     if (!message) throw new Error("Describe el error o la corrección.");
@@ -421,8 +421,6 @@
       correo: email,
       usuario,
       descripcion: message,
-      pagina,
-      titulo,
       operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
     });
     if (!payload || payload.ok !== true) {
@@ -612,6 +610,40 @@
       type: "image/jpeg",
       lastModified: Date.now()
     });
+  };
+
+  const uploadEventPhoto = async ({ row, file, token }) => {
+    if (!(file instanceof File)) throw new Error("Selecciona una fotografía válida.");
+    const webpFile = await convertImageToWebP(file);
+    const imageBase64 = await readFileBase64(webpFile);
+    return postAppsScript({
+      action: "uploadEventPhoto",
+      row,
+      mimeType: webpFile.type,
+      imageBase64,
+      token,
+      operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
+    });
+  };
+
+  const submitDonationReceipt = async ({ file, anonymous = false, usuario = "", email = "" }) => {
+    if (!(file instanceof File)) throw new Error("Selecciona un comprobante.");
+    if (file.size > 8 * 1024 * 1024) throw new Error("El comprobante no puede superar 8 MB.");
+    const fileBase64 = await readFileBase64(file);
+    const payload = await postAppsScript({
+      action: "submitDonationReceipt",
+      fileName: file.name || "comprobante",
+      mimeType: file.type || "application/octet-stream",
+      fileBase64,
+      anonymous: Boolean(anonymous),
+      usuario,
+      correo: email,
+      operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
+    });
+    if (!payload || payload.ok !== true) {
+      throw new Error(payload && payload.error ? payload.error : "No se pudo enviar el comprobante.");
+    }
+    return payload;
   };
 
   const uploadContentImage = async ({ sheet, row, identity = "", eventId = "", file, token, additional = false }) => {
@@ -1343,6 +1375,8 @@
     requestRedemptionCode,
     redeemPointsByCode,
     submitErrorReport,
+    submitDonationReceipt,
+    uploadEventPhoto,
     updateContent,
     createContent,
     createCalendarEvent,

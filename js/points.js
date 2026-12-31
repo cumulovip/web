@@ -98,6 +98,7 @@
   let scrollScheduled = false;
   let localState = { knownNavigation: [], pendingNavigation: [], navigationPoints: null };
   let navigationSyncingEmail = "";
+  let navigationRetryTimer = 0;
   const awardedOnce = new Set();
   const claimedNavigation = new Set();
 
@@ -196,6 +197,31 @@
 
   const showPointsDelta = () => {
     if (currentProfile) render();
+  };
+
+  const appendPointsToast = (toast, duration = 3200) => {
+    toastStack.appendChild(toast);
+    window.requestAnimationFrame(() => toast.classList.add("is-visible"));
+    window.setTimeout(() => {
+      toast.classList.remove("is-visible");
+      window.setTimeout(() => toast.remove(), 240);
+    }, duration);
+  };
+
+  const notifyReportSubmitted = (points) => {
+    const amount = Math.max(0, Math.round(Number(points) || 0));
+    const toast = document.createElement("div");
+    toast.className = "points-toast is-achievement";
+    toast.setAttribute("role", "status");
+    toast.innerHTML = `
+      <span class="points-toast__badge" aria-hidden="true">★</span>
+      <span class="points-toast__info">
+        <span class="points-toast__message">Reporte enviado.${amount > 0 ? ` Ganaste ${escapeHTML(amount)} ${amount === 1 ? "punto" : "puntos"} por tu corrección.` : ""}</span>
+        <span class="points-toast__sub">Gracias por ayudarnos a mejorar.</span>
+      </span>
+      ${amount > 0 ? `<span class="points-toast__points">+${escapeHTML(amount)}</span>` : ""}
+    `;
+    appendPointsToast(toast, 4200);
   };
 
   const notifyAwarded = (pointsOrAwards, fallbackReason = "") => {
@@ -636,13 +662,7 @@
     renderTabs();
     content.innerHTML = renderPointsView();
     toggle.setAttribute("aria-label", `Ver tus puntos: ${formatPoints(total)}`);
-    const hasPoints = getAvailablePoints() > 0;
-    wrapper.hidden = !hasPoints;
-    if (!hasPoints && !dropdown.hidden) {
-      dropdown.hidden = true;
-      toggle.setAttribute("aria-expanded", "false");
-      wrapper.classList.remove("is-open");
-    }
+    wrapper.hidden = false;
     emitPointsChange();
   };
 
@@ -723,7 +743,7 @@
   };
 
   const setOpen = (open) => {
-    if (open && (!currentProfile || getAvailablePoints() <= 0)) {
+    if (open && !currentProfile) {
       open = false;
     }
     dropdown.hidden = !open;
@@ -871,6 +891,14 @@
     return labels[key] || "navegar por la página";
   };
 
+  const scheduleNavigationRetry = (email) => {
+    if (navigationRetryTimer) return;
+    navigationRetryTimer = window.setTimeout(() => {
+      navigationRetryTimer = 0;
+      if (currentProfile && currentProfile.email === email) syncPendingNavigations(email);
+    }, 5000);
+  };
+
   const syncPendingNavigations = async (email) => {
     if (!currentProfile || currentProfile.email !== email) return null;
     if (navigationSyncingEmail === email) return null;
@@ -895,6 +923,7 @@
           });
         } catch (error) {
           console.error("No se pudo sincronizar el punto de navegación.", error);
+          scheduleNavigationRetry(email);
           break;
         }
         if (!currentProfile || currentProfile.email !== email) break;
@@ -968,7 +997,7 @@
   };
 
   toggle.addEventListener("click", () => {
-    if (!currentProfile || getAvailablePoints() <= 0) return;
+    if (!currentProfile) return;
     const opening = dropdown.hidden;
     setOpen(opening);
     if (opening) awardNavigation("puntos_abrir");
@@ -1054,8 +1083,14 @@
 
   window.addEventListener("scroll", scheduleScrollCheck, { passive: true });
   window.addEventListener("resize", scheduleScrollCheck);
-  window.addEventListener("online", () => {
+  const syncPendingForProfile = () => {
     if (currentProfile) syncPendingNavigations(currentProfile.email);
+  };
+  window.addEventListener("online", syncPendingForProfile);
+  window.addEventListener("focus", syncPendingForProfile);
+  window.addEventListener("pagehide", syncPendingForProfile);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) syncPendingForProfile();
   });
 
   document.querySelectorAll("a.book__download").forEach((link) => {
@@ -1068,6 +1103,7 @@
     awardPoint,
     awardNavigation,
     notifyAwarded,
+    notifyReportSubmitted,
     refresh,
     requestRedemptionCode,
     redeemPoints,

@@ -107,9 +107,8 @@
     const price = formatPrice(product.precio, "COP");
     const photos = normalizeProductPhotos(product);
     const image = photos[0] || normalizeImageSrc(product.imagen || "");
-    const canCycle = photos.length > 1;
     const imageMarkup = image
-      ? `<img src="${escapeHTML(image)}" data-image-source="${escapeHTML(image)}" data-product-photo-index="0" data-product-photo-count="${photos.length}"${canCycle ? ' data-product-cycle-image="true" title="Haz clic para cambiar la foto"' : ""} alt="${escapeHTML(product.nombre)}" loading="lazy" width="1200" height="1200" onerror="window.Cumulo.handleImageError(this)">`
+      ? `<img src="${escapeHTML(image)}" data-image-source="${escapeHTML(image)}" alt="${escapeHTML(product.nombre)}" loading="lazy" width="1200" height="1200" onerror="window.Cumulo.handleImageError(this)">`
       : "";
     const visibilityLabel = isVisible ? "Ocultar" : "Mostrar";
     card.innerHTML = `
@@ -372,7 +371,10 @@
           <button class="profile-dialog__close" type="button" aria-label="Cerrar" data-product-dialog-close>×</button>
         </header>
         <div class="product-dialog__layout">
-          <div class="product-dialog__gallery" data-product-dialog-gallery></div>
+          <div class="product-dialog__gallery">
+            <div class="product-dialog__gallery-inner" data-product-dialog-gallery></div>
+            <div class="product-dialog__actions" data-product-dialog-actions></div>
+          </div>
           <div class="product-dialog__info">
             <p class="product-dialog__price" data-product-dialog-price></p>
             <p class="product-dialog__description" data-product-dialog-description></p>
@@ -380,7 +382,6 @@
               <p class="product-dialog__characteristics-title">Características</p>
               <p class="product-dialog__characteristics-text" data-product-dialog-characteristics-text></p>
             </div>
-            <div class="product-dialog__actions" data-product-dialog-actions></div>
             <p class="product-dialog__status" data-product-dialog-status role="status" aria-live="polite" hidden></p>
           </div>
         </div>
@@ -413,7 +414,7 @@
       }
       const slides = photos.map((url, index) => `
         <figure class="event-carousel__slide" role="group" aria-roledescription="diapositiva" aria-label="${index + 1} de ${photos.length}">
-          <img src="${escapeHTML(url)}" data-image-source="${escapeHTML(url)}" alt="${escapeHTML(title)} - imagen ${index + 1}" loading="${index === 0 ? "eager" : "lazy"}" onerror="window.Cumulo.handleImageError(this)">
+          <img src="${escapeHTML(url)}" data-image-source="${escapeHTML(url)}" alt="${escapeHTML(title)} - imagen ${index + 1}" loading="${index === 0 ? "eager" : "lazy"}" draggable="false" onerror="window.Cumulo.handleImageError(this)">
         </figure>
       `).join("");
       const dots = photos.map((url, index) => `
@@ -424,29 +425,33 @@
           <div class="event-carousel__viewport">
             <div class="event-carousel__track" data-product-track>${slides}</div>
           </div>
-          <button class="event-carousel__btn product-dialog__nav product-dialog__nav--prev" type="button" data-product-prev aria-label="Imagen anterior">‹</button>
-          <button class="event-carousel__btn product-dialog__nav product-dialog__nav--next" type="button" data-product-next aria-label="Imagen siguiente">›</button>
           <div class="event-carousel__dots" role="group" aria-label="Seleccionar imagen">${dots}</div>
         </div>
       `;
       const carousel = productDialogGallery.querySelector(".product-dialog__carousel");
+      const viewport = productDialogGallery.querySelector(".event-carousel__viewport");
       const track = productDialogGallery.querySelector("[data-product-track]");
-      const prevButton = productDialogGallery.querySelector("[data-product-prev]");
-      const nextButton = productDialogGallery.querySelector("[data-product-next]");
       const dotButtons = Array.from(productDialogGallery.querySelectorAll("[data-product-dot]"));
       let current = 0;
+      let suppressClickUntil = 0;
       const goTo = (index) => {
         current = (index + photos.length) % photos.length;
-        if (track) track.style.transform = `translateX(-${current * 100}%)`;
+        if (track) {
+          track.style.transition = "";
+          track.style.transform = `translateX(-${current * 100}%)`;
+        }
         dotButtons.forEach((dot, dotIndex) => {
           const active = dotIndex === current;
           dot.classList.toggle("is-active", active);
           dot.setAttribute("aria-pressed", String(active));
         });
       };
-      if (prevButton) prevButton.addEventListener("click", () => goTo(current - 1));
-      if (nextButton) nextButton.addEventListener("click", () => goTo(current + 1));
-      if (track) track.addEventListener("click", () => goTo(current + 1));
+      if (track) {
+        track.addEventListener("click", () => {
+          if (Date.now() < suppressClickUntil) return;
+          goTo(current + 1);
+        });
+      }
       dotButtons.forEach((dot, index) => dot.addEventListener("click", () => goTo(index)));
       if (carousel) {
         carousel.addEventListener("keydown", (keyEvent) => {
@@ -458,6 +463,60 @@
             goTo(current + 1);
           }
         });
+      }
+      if (viewport && track) {
+        let dragState = null;
+        const finishDrag = (event, canceled) => {
+          if (!dragState || event.pointerId !== dragState.pointerId) return;
+          const drag = dragState;
+          dragState = null;
+          viewport.classList.remove("is-dragging");
+          if (!drag.moved) return;
+          if (canceled) {
+            goTo(current);
+            return;
+          }
+          suppressClickUntil = Date.now() + 320;
+          const deltaX = event.clientX - drag.startX;
+          const deltaY = event.clientY - drag.startY;
+          if (Math.abs(deltaX) < 40 || Math.abs(deltaX) <= Math.abs(deltaY)) {
+            goTo(current);
+            return;
+          }
+          goTo(current + (deltaX < 0 ? 1 : -1));
+        };
+        viewport.addEventListener("pointerdown", (event) => {
+          if (event.pointerType === "mouse" && event.button !== 0) return;
+          dragState = {
+            pointerId: event.pointerId,
+            startX: event.clientX,
+            startY: event.clientY,
+            moved: false
+          };
+        });
+        viewport.addEventListener("pointermove", (event) => {
+          if (!dragState || event.pointerId !== dragState.pointerId) return;
+          const deltaX = event.clientX - dragState.startX;
+          const deltaY = event.clientY - dragState.startY;
+          if (!dragState.moved) {
+            if (Math.abs(deltaX) < 8 && Math.abs(deltaY) < 8) return;
+            if (Math.abs(deltaY) > Math.abs(deltaX)) {
+              dragState = null;
+              return;
+            }
+            dragState.moved = true;
+            viewport.classList.add("is-dragging");
+            track.style.transition = "none";
+          }
+          event.preventDefault();
+          let offset = deltaX;
+          if ((current === 0 && deltaX > 0) || (current === photos.length - 1 && deltaX < 0)) {
+            offset = deltaX * 0.35;
+          }
+          track.style.transform = `translateX(calc(${-current * 100}% + ${offset}px))`;
+        });
+        viewport.addEventListener("pointerup", (event) => finishDrag(event, false));
+        viewport.addEventListener("pointercancel", (event) => finishDrag(event, true));
       }
     };
 
@@ -471,7 +530,9 @@
       productDialogCharacteristics.hidden = false;
       productDialogCharacteristicsText.textContent = characteristics;
       productDialogActions.innerHTML = isProductVisible(product)
-        ? `<button class="btn btn--primary btn--block" type="button" data-product-dialog-add="${escapeHTML(product.id)}">Agregar al carrito</button>`
+        ? `<button class="product-dialog__cart" type="button" data-product-dialog-add="${escapeHTML(product.id)}" aria-label="Agregar ${escapeHTML(product.nombre || "producto")} al carrito" title="Agregar al carrito">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1"/><circle cx="17" cy="20" r="1"/><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 8H6"/></svg>
+          </button>`
         : '<p class="product-dialog__hidden-note">Este producto está oculto para los visitantes.</p>';
       productDialogStatus.hidden = true;
       productDialogStatus.textContent = "";
@@ -567,23 +628,6 @@
         event.stopPropagation();
         toggleProductVisibility(visibilityButton.dataset.toggleProductVisibility);
         return;
-      }
-      const cycleImage = event.target.closest("[data-product-cycle-image]");
-      if (cycleImage && grid.contains(cycleImage)) {
-        const cycleCard = cycleImage.closest(".product-card");
-        const product = cycleCard ? getProduct(cycleCard.dataset.productId) : null;
-        const photos = product ? normalizeProductPhotos(product) : [];
-        if (photos.length > 1) {
-          event.preventDefault();
-          event.stopPropagation();
-          const currentIndex = Number(cycleImage.dataset.productPhotoIndex) || 0;
-          const nextIndex = (currentIndex + 1) % photos.length;
-          cycleImage.dataset.productPhotoIndex = String(nextIndex);
-          cycleImage.dataset.imageSource = photos[nextIndex];
-          delete cycleImage.dataset.imageFallbackIndex;
-          cycleImage.src = photos[nextIndex];
-          return;
-        }
       }
       const button = event.target.closest("[data-add-to-cart]");
       if (button && grid.contains(button)) {

@@ -78,9 +78,22 @@
 
   const normalizePhotos = (event) => {
     const rawPhotos = event.fotos;
-    const source = Array.isArray(rawPhotos)
-      ? rawPhotos
-      : String(rawPhotos || "").split(/[;\n]+/).map((value) => value.trim()).filter(Boolean);
+    const rawList = Array.isArray(rawPhotos) ? rawPhotos : [rawPhotos];
+    const source = [];
+    rawList.forEach((item) => {
+      if (typeof item !== "string") {
+        if (item) source.push(item);
+        return;
+      }
+      const text = item.trim();
+      if (!text) return;
+      const urls = text.match(/https?:\/\/[^\s;,]+/gi);
+      if (urls && urls.length) {
+        urls.forEach((url) => source.push(url));
+      } else {
+        text.split(/[;\n]+/).map((value) => value.trim()).filter(Boolean).forEach((value) => source.push(value));
+      }
+    });
     return source
       .map((item) => {
         if (typeof item === "string") {
@@ -319,8 +332,14 @@
       if (!isActive() || !container.isConnected) return;
       const nextPosterUrl = normalizeImageSrc(media.afiche || posterUrl);
       const drivePhotos = Array.isArray(media.fotos) ? media.fotos : [];
-      const nextPhotos = (drivePhotos.length ? normalizePhotos({ fotos: drivePhotos }) : photos)
-        .filter((photo) => !nextPosterUrl || photo.url !== nextPosterUrl);
+      const mergedPhotos = photos.slice();
+      const seen = new Set(mergedPhotos.map((photo) => photo.url));
+      normalizePhotos({ fotos: drivePhotos }).forEach((photo) => {
+        if (seen.has(photo.url)) return;
+        seen.add(photo.url);
+        mergedPhotos.push(photo);
+      });
+      const nextPhotos = mergedPhotos.filter((photo) => !nextPosterUrl || photo.url !== nextPosterUrl);
       const posterChanged = nextPosterUrl !== posterUrl;
       const photosChanged = nextPhotos.length !== photos.length ||
         nextPhotos.some((photo, index) => !photos[index] || photo.url !== photos[index].url);

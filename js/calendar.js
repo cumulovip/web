@@ -50,14 +50,15 @@
           <input name="fecha" type="text" readonly tabindex="-1" aria-readonly="true">
         </label>
         <div class="profile-form__terms">
-          <ul>
+          <p class="profile-form__terms-title">Términos y condiciones</p>
+          <ol>
             <li>Esta es una actividad organizada por Cúmulo y esta inscripción es un compromiso de asistencia.</li>
             <li>Antes de confirmar verifica que tienes este día disponible.</li>
-            <li>Si no asistes a esta actividad, quedarás bloqueado para la siguiente actividad de Cúmulo.</li>
+            <li>Si no asistes a esta actividad, quedarás <strong>bloqueado</strong> para la siguiente actividad de Cúmulo.</li>
             <li>Si no asistes o cancelas más de 3 veces por semestre, serás eliminado del Semillero.</li>
             <li>En caso de que no puedas asistir debes avisar al menos 24 horas antes al WhatsApp 3332503218. Si no avisas, será considerado como una inasistencia.</li>
             <li>Si quieres invitar a alguien, debe también llenar el formulario. No se dejará participar a personas que no llenen el formulario. Cada evento tiene cupos limitados.</li>
-          </ul>
+          </ol>
         </div>
         <label class="profile-check">
           <input name="terminos" type="checkbox" required>
@@ -744,12 +745,11 @@
       if (result && Number.isInteger(result.cuposDisponibles)) {
         currentEvent.cuposDisponibles = result.cuposDisponibles;
       }
-      setFormStatus(registrationStatus, "Tu inscripción quedó registrada. ¡Gracias!", "success");
-      registrationSubmit.textContent = "Inscripción enviada";
-      if (result && result.awarded) {
-        window.CumuloPoints?.notifyAwarded?.(
-          Array.isArray(result.awards) && result.awards.length ? result.awards : result.awarded
-        );
+      const awarded = result && result.awarded;
+      const awards = result && Array.isArray(result.awards) ? result.awards : null;
+      closeSignupDialog();
+      if (awarded) {
+        window.CumuloPoints?.notifyAwarded?.(awards && awards.length ? awards : awarded);
       }
       window.CumuloPoints?.refresh?.();
     } catch (error) {

@@ -3,7 +3,7 @@
 
   const PDF_URL = "data/Astronom%C3%ADa%20al%20viento.pdf";
   const TURN_MS = 260;
-  const MAX_BOOK_WIDTH = 760;
+  const MAX_BOOK_WIDTH = 880;
 
   const canvas = document.getElementById("bookCanvas");
   const stage = document.getElementById("bookStage");
@@ -128,6 +128,7 @@
   let startX = 0;
   let startY = 0;
   let dragging = false;
+  let lastSwipeAt = 0;
 
   const finishDrag = (event) => {
     if (!dragging || event.pointerId !== pointerId) return;
@@ -137,6 +138,7 @@
     const deltaX = event.clientX - startX;
     const deltaY = event.clientY - startY;
     if (Math.abs(deltaX) < 40 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
+    lastSwipeAt = Date.now();
     if (deltaX < 0) {
       nextPage();
     } else {
@@ -170,6 +172,19 @@
     viewportEl.classList.remove("is-dragging");
   });
 
+  viewportEl.addEventListener("click", (event) => {
+    if (busy || !pdf || !baseViewport) return;
+    if (Date.now() - lastSwipeAt < 350) return;
+    const rect = viewportEl.getBoundingClientRect();
+    if (!rect.width) return;
+    const relativeX = event.clientX - rect.left;
+    if (relativeX <= rect.width * 0.35) {
+      prevPage();
+    } else if (relativeX >= rect.width * 0.65) {
+      nextPage();
+    }
+  });
+
   document.addEventListener("keydown", (event) => {
     if (!section || section.hidden) return;
     if (event.key === "ArrowRight") {
@@ -199,9 +214,13 @@
   }
 
   let resizeTimer = null;
+  let lastViewportWidth = window.innerWidth;
   window.addEventListener("resize", () => {
     if (!pdf || !baseViewport) return;
     if (section && section.hidden) return;
+    const nextWidth = window.innerWidth;
+    if (nextWidth === lastViewportWidth) return;
+    lastViewportWidth = nextWidth;
     window.clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => renderPage(currentPage), 200);
   });

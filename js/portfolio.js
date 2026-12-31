@@ -246,9 +246,18 @@
     const dateText = isSemillero
       ? formatSemilleroDate(event.fechaTexto || "")
       : formatEventDate(event.fechaTexto || "");
-    const eventImage = normalizeImageSrc(event.imagen);
+    const rawPhotos = Array.isArray(event.fotos) ? event.fotos : [event.fotos];
+    let firstSheetPhoto = "";
+    rawPhotos.forEach((item) => {
+      if (firstSheetPhoto) return;
+      const text = String(item || "").trim();
+      if (!text) return;
+      const match = text.match(/https?:\/\/[^\s;,]+/i);
+      firstSheetPhoto = match ? match[0] : text.split(/[;\n]+/)[0].trim();
+    });
+    const eventImage = normalizeImageSrc(event.imagen || event.afiche || firstSheetPhoto || "");
     const imageMarkup = eventImage
-      ? `<img src="${escapeHTML(eventImage)}" data-image-source="${escapeHTML(event.imagen)}" alt="${escapeHTML(title)}" width="${isSemillero ? "800" : "1200"}" height="${isSemillero ? "1200" : "800"}" onerror="window.Cumulo.handleImageError(this${isSemillero ? ", 'placeholder'" : ""})">`
+      ? `<img src="${escapeHTML(eventImage)}" data-image-source="${escapeHTML(eventImage)}" alt="${escapeHTML(title)}" width="${isSemillero ? "800" : "1200"}" height="${isSemillero ? "1200" : "800"}" onerror="window.Cumulo.handleImageError(this${isSemillero ? ", 'placeholder'" : ""})">`
       : "";
     if (isSemillero) {
       card.classList.add("event-card--semillero", "event-flip-card", "event-flip-card--semillero");
@@ -259,7 +268,7 @@
       card.innerHTML = `
         <div class="event-flip-card__inner">
           <div class="event-flip-card__face event-flip-card__front">
-            <div class="event-card__media${event.imagen ? "" : " event-card__media--placeholder"}">
+            <div class="event-card__media${eventImage ? "" : " event-card__media--placeholder"}">
               ${imageMarkup}
             </div>
             ${dateText ? `<div class="event-flip-card__summary">

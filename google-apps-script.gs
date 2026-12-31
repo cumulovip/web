@@ -40,6 +40,8 @@ const DRIVE_IMAGE_FOLDERS = {
   astrochaza: "1s4dK7RD_hjwAS6otnvXgfTrTigjFh9Xg",
   eventos: "1g7Y8Q_l5djyPIgRQI2XYQZwdekjR6RhT"
 };
+const TREASURY_SPREADSHEET_ID = "1DiLPsYMqv1W87csd2GT_xUMr4h4pRkvdEFZd64lI0R0";
+const TREASURY_SHEET_NAME = "VIÁTICOS";
 const EVENT_DRIVE_MEDIA_ROOT_ID = "1rguIxLBTdVY82JgRCD7_yzS6qmL6_R_c";
 const EVENT_DRIVE_MEDIA_CATEGORY_FOLDERS = {
   "Actividades del semillero": "1cJThF-SS121BYCmkUVb68Xd4BYBCwNU5",
@@ -57,7 +59,7 @@ const YOUTUBE_CATEGORIES = ["Conferencias", "Astrolecturas", "Domo", "VIP"];
 const YOUTUBE_PLAYLISTS = [
   { categoria: "Conferencias", id: "PLZjIIckpV_cr1EC7rW2wH-6rA80LyMjA9" },
   { categoria: "Astrolecturas", id: "PLZjIIckpV_coFdRuz6HKXMyHWaMFwFc78" },
-  { categoria: "Domo", id: "PLBM3_dFxXpoI", optional: true },
+  { categoria: "VIP", coleccion: "Domo", id: "PLBM3_dFxXpoI", optional: true },
   { categoria: "VIP", id: "PLZX4-DA63WeI", optional: true }
 ];
 const YOUTUBE_CHANNEL_ID = "UCJqcsfZ0hc9-4fkVA_ezvQQ";
@@ -386,7 +388,7 @@ function sincronizacionYouTubeAutomatica() {
         descripcion: String(details.description || ""),
         fecha: "",
         categoria: item.categoria || "",
-        coleccion: "",
+        coleccion: item.coleccion || "",
         visualizaciones: normalizeYouTubeViewCount_(details.viewCount),
         miniatura: youtubeThumbnailUrl_(id),
         enlace: youtubeVideoUrl_(id),
@@ -600,7 +602,8 @@ function fetchYouTubeChannelItems_() {
         id,
         titulo: String(item.titulo || "").trim(),
         fecha: String(item.fecha || "").trim(),
-        categoria: playlist.categoria
+        categoria: playlist.categoria,
+        coleccion: playlist.coleccion || ""
       };
       items.push(byId[id]);
     });
@@ -758,6 +761,11 @@ function doPost(e) {
       storeOperationStatus_(payload.operationId, result);
       return jsonOutput_(result);
     }
+    if (action === "submitdonationreceipt") {
+      const result = submitDonationReceipt_(payload);
+      storeOperationStatus_(payload.operationId, result);
+      return jsonOutput_(result);
+    }
     if (action === "addevent" || action === "add_event") return jsonOutput_(addEvent_(payload, lock));
     if (action === "createcalendarevent") {
       const result = createCalendarEvent_(payload, lock);
@@ -781,6 +789,11 @@ function doPost(e) {
     }
     if (action === "uploadcontentimage") {
       const result = uploadContentImage_(payload);
+      storeOperationStatus_(payload.operationId, result);
+      return jsonOutput_(result);
+    }
+    if (action === "uploadeventphoto") {
+      const result = uploadEventPhoto_(payload);
       storeOperationStatus_(payload.operationId, result);
       return jsonOutput_(result);
     }
@@ -957,26 +970,58 @@ function submitAttendance_(payload) {
   }
 }
 
+function submitDonationReceipt_(payload) {
+  const allowedMimeTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif", "application/pdf"];
+  const mimeType = String(payload.mimeType || "").trim().toLowerCase();
+  if (allowedMimeTypes.indexOf(mimeType) < 0) {
+    throw new Error("El comprobante debe ser una imagen o un archivo PDF.");
+  }
+  const rawBase64 = String(payload.fileBase64 || "").replace(/^data:[^;]+;base64,/, "");
+  if (!rawBase64) throw new Error("Selecciona un comprobante.");
+  const bytes = Utilities.base64Decode(rawBase64);
+  if (!bytes.length || bytes.length > 8 * 1024 * 1024) {
+    throw new Error("El comprobante no puede superar 8 MB.");
+  }
+  const anonymousValue = payload.anonymous;
+  const anonymous = anonymousValue === true ||
+    ["true", "1", "si", "on", "yes"].indexOf(normalizeKey_(anonymousValue)) >= 0;
+  const admins = getAdminEmails_().filter((email, index, list) => email && list.indexOf(email) === index);
+  const recipients = admins.length ? admins : ["cumulobogota@gmail.com"];
+  const originalName = String(payload.fileName || "comprobante")
+    .replace(/[\\/:*?"<>|]+/g, " ")
+    .trim()
+    .slice(0, 120) || "comprobante";
+  const lines = [];
+  if (anonymous) {
+    lines.push("Enviado de forma anónima.");
+  } else {
+    const username = String(payload.usuario || payload.username || "").trim().slice(0, 80);
+    const email = normalizeEmail_(payload.correo || payload.email);
+    if (username) lines.push(`Usuario: ${username}`);
+    if (email && isValidEmail_(email)) lines.push(`Correo: ${email}`);
+  }
+  lines.push("", "Se adjunta el comprobante de donación.");
+  MailApp.sendEmail({
+    to: recipients.join(","),
+    subject: "Nuevo comprobante de donación",
+    body: lines.join("\n"),
+    attachments: [Utilities.newBlob(bytes, mimeType, originalName)]
+  });
+  return { ok: true, message: "Comprobante enviado." };
+}
+
 function submitErrorReport_(payload) {
   const email = normalizeEmail_(payload.correo || payload.email);
   if (!email || !isValidEmail_(email)) throw new Error("Inicia sesión para reportar un error.");
   const descripcion = normalizeText_(payload.descripcion, 1500, "descripción del error");
-  const pagina = String(payload.pagina || "").trim().slice(0, 500);
-  const titulo = String(payload.titulo || "").trim().slice(0, 200);
-  const admins = getAdminEmails_();
-  if (!admins.length) throw new Error("No hay administradores configurados para recibir el reporte.");
   const username = resolvePointUsername_(email, payload.usuario || "");
-  const fecha = formatPointDateTime_();
 
   MailApp.sendEmail({
-    to: admins.join(","),
+    to: "cumulobogota@gmail.com",
     subject: `Reporte de error o corrección - ${username}`,
     body: [
       `Usuario: ${username}`,
       `Correo: ${email}`,
-      `Página: ${titulo || "(sin título)"}`,
-      `URL: ${pagina || "(no informada)"}`,
-      `Fecha: ${fecha}`,
       "",
       "Descripción:",
       descripcion
@@ -1494,13 +1539,78 @@ function getPointRows_() {
   })).filter((row) => row.correo || row.accion || row.puntos);
 }
 
+function parseTreasuryMoney_(value) {
+  let text = String(value == null ? "" : value).trim().replace(/[^\d.,-]/g, "");
+  if (!text) return 0;
+  const lastComma = text.lastIndexOf(",");
+  const lastDot = text.lastIndexOf(".");
+  const decimalSeparator = lastComma > lastDot ? "," : (lastDot > lastComma ? "." : "");
+  if (decimalSeparator) {
+    const decimalIndex = text.lastIndexOf(decimalSeparator);
+    const fractional = text.slice(decimalIndex + 1);
+    if (/^\d{1,2}$/.test(fractional)) {
+      const integerPart = text.slice(0, decimalIndex).replace(/[.,]/g, "");
+      text = `${integerPart}.${fractional}`;
+    } else {
+      text = text.replace(/[.,]/g, "");
+    }
+  }
+  const number = Number(text);
+  return Number.isFinite(number) ? number : 0;
+}
+
+function getTreasuryViaticosMap_() {
+  const cache = CacheService.getScriptCache();
+  const cacheKey = "cumulo_treasury_viaticos_v1";
+  const cached = cache.get(cacheKey);
+  if (cached) {
+    try {
+      const parsed = JSON.parse(cached);
+      if (parsed && typeof parsed === "object") return parsed;
+    } catch (error) {}
+  }
+  const totals = {};
+  try {
+    const spreadsheet = SpreadsheetApp.openById(TREASURY_SPREADSHEET_ID);
+    const sheet = spreadsheet.getSheetByName(TREASURY_SHEET_NAME) ||
+      spreadsheet.getSheets().find((candidate) => normalizeKey_(candidate.getName()) === normalizeKey_(TREASURY_SHEET_NAME));
+    if (sheet && sheet.getLastRow() >= 1) {
+      const lastColumn = Math.max(sheet.getLastColumn(), 3);
+      const rows = sheet.getRange(1, 1, sheet.getLastRow(), lastColumn).getDisplayValues();
+      rows.forEach((row) => {
+        const email = normalizeEmail_(row[1]);
+        if (!email || !isValidEmail_(email)) return;
+        const amount = parseTreasuryMoney_(row[2]);
+        if (!Number.isFinite(amount) || amount === 0) return;
+        totals[email] = (totals[email] || 0) + amount;
+      });
+    }
+    try {
+      cache.put(cacheKey, JSON.stringify(totals), 300);
+    } catch (error) {}
+  } catch (error) {
+    return {};
+  }
+  return totals;
+}
+
+function getTreasuryViaticosPoints_(email) {
+  const normalizedEmail = normalizeEmail_(email);
+  if (!normalizedEmail || !isValidEmail_(normalizedEmail)) return 0;
+  const totals = getTreasuryViaticosMap_();
+  if (!Object.prototype.hasOwnProperty.call(totals, normalizedEmail)) return 0;
+  if (!isAdminEmail_(normalizedEmail)) return 0;
+  return Math.max(0, Math.round(Number(totals[normalizedEmail]) || 0));
+}
+
 function getPointsSummary_(email) {
   const normalizedEmail = normalizeEmail_(email);
   if (!normalizedEmail || !isValidEmail_(normalizedEmail)) throw new Error("Ingresa un correo válido.");
   const rows = getPointRows_();
   const profileNames = getProfileNamesLookup_();
   const userRows = rows.filter((row) => row.correo === normalizedEmail);
-  const total = userRows.reduce((sum, row) => sum + row.puntos, 0);
+  const viaticos = getTreasuryViaticosPoints_(normalizedEmail);
+  const total = userRows.reduce((sum, row) => sum + row.puntos, 0) + viaticos;
   const historyRows = userRows.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.row - a.row);
   const historial = historyRows.filter((row) => row.puntos !== 0).slice(0, 100).map((row) => ({
     fecha: row.fecha, accion: row.accion, puntos: row.puntos, detalle: row.detalle, categoria: getPointCategory_(row)
@@ -1559,7 +1669,7 @@ function getPointsSummary_(email) {
     navegacion.push(key);
   });
   return {
-    usuario: names[normalizedEmail], total, historial, historialTotal: userRows.length, navegacion,
+    usuario: names[normalizedEmail], total, viaticos, historial, historialTotal: userRows.length, navegacion,
     logros: buildPointsAchievements_(rows, normalizedEmail),
     ranking: rankings.global,
     rankings
@@ -1881,13 +1991,19 @@ function getContentSheetData_(sheetName) {
   }
   if (sheetName === "youtube") {
     return {
-      videos: table.rows.filter((row) => row.id && row.titulo).map((row) => ({
-        id: String(row.id), titulo: String(row.titulo), descripcion: String(row.descripcion || ""),
-        fecha: String(row.fecha || ""), fecha_subida: String(row.fecha_subida || ""),
-        categoria: String(row.categoria || "Conferencias"), coleccion: String(row.coleccion || ""),
-        visualizaciones: String(row.visualizaciones || ""), miniatura: String(row.miniatura || ""),
-        enlace: String(row.enlace || youtubeVideoUrl_(row.id)), duracion: String(row.duracion || ""), _row: row._row
-      }))
+      videos: table.rows.filter((row) => row.id && row.titulo).map((row) => {
+        const rawCategory = String(row.categoria || "Conferencias").trim();
+        const isDomo = normalizeKey_(rawCategory) === "domo";
+        const rawCollection = String(row.coleccion || "").trim();
+        return {
+          id: String(row.id), titulo: String(row.titulo), descripcion: String(row.descripcion || ""),
+          fecha: String(row.fecha || ""), fecha_subida: String(row.fecha_subida || ""),
+          categoria: isDomo ? "VIP" : rawCategory,
+          coleccion: isDomo && !rawCollection ? "Domo" : rawCollection,
+          visualizaciones: String(row.visualizaciones || ""), miniatura: String(row.miniatura || ""),
+          enlace: String(row.enlace || youtubeVideoUrl_(row.id)), duracion: String(row.duracion || ""), _row: row._row
+        };
+      })
     };
   }
   if (sheetName === "astrochaza") {
@@ -2124,12 +2240,85 @@ function createContent_(payload) {
       if (col >= 0) row[col] = validateContentField_(sheetName, field, values[field]);
     });
     const visibleCol = table.headers.indexOf("visible");
-    if (sheetName === "astrochaza" && visibleCol >= 0) row[visibleCol] = "Sí";
+    if (sheetName === "astrochaza" && visibleCol >= 0) row[visibleCol] = "true";
     const rowNumber = Math.max(table.sheet.getLastRow() + 1, 2);
     const range = table.sheet.getRange(rowNumber, 1, 1, row.length);
     range.setNumberFormat("@");
     range.setValues([row]);
     return { ok: true, row: rowNumber };
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+}
+
+function getOrCreateEventDriveCategoryFolder_(typeFolder, subcategoria) {
+  if (!typeFolder) throw new Error("No se encontró la carpeta de la categoría en Drive.");
+  const existing = findEventDriveCategoryFolder_(typeFolder, subcategoria);
+  if (existing) return existing;
+  const canonical = canonicalEventSubcategory_(subcategoria) || String(subcategoria || "").trim();
+  if (!canonical) throw new Error("La subcategoría del evento no es válida.");
+  try {
+    return typeFolder.createFolder(canonical);
+  } catch (error) {
+    throw new Error(`No se pudo crear la carpeta de la subcategoría "${canonical}" en Drive.`);
+  }
+}
+
+function uploadEventPhoto_(payload) {
+  requireAdminSession_(payload.token);
+  if (String(payload.mimeType || "").trim().toLowerCase() !== "image/webp") {
+    throw new Error("La fotografía debe estar en formato WebP.");
+  }
+  const bytes = Utilities.base64Decode(String(payload.imageBase64 || ""));
+  if (bytes.length < 12 || bytes.length > 10 * 1024 * 1024) {
+    throw new Error("Tamaño de imagen no válido.");
+  }
+  const rowNumber = Number(payload.row);
+  if (!Number.isInteger(rowNumber) || rowNumber < 2) throw new Error("Fila de evento no válida.");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const layout = getEventLayout_(getEventSheet_());
+    if (rowNumber > layout.sheet.getLastRow()) throw new Error("El evento no existe.");
+    const values = layout.sheet.getRange(rowNumber, 1, 1, layout.lastColumn).getDisplayValues()[0];
+    const legacyCategories = layout.columns.categorias >= 0
+      ? splitLegacyCategories_(cellText_(values, layout.columns.categorias))
+      : [];
+    const classification = normalizeEventClassification_(
+      cellText_(values, layout.columns.categoria),
+      cellText_(values, layout.columns.subcategoria),
+      legacyCategories,
+      cellText_(values, layout.columns.etiquetas)
+    );
+    if (!classification.categoria || !classification.subcategoria) {
+      throw new Error("Completa la categoría y la subcategoría del evento antes de subir fotografías.");
+    }
+    const dateIso = parseEventDriveDateIso_(cellText_(values, layout.columns.fecha));
+    if (!dateIso) throw new Error("La fecha del evento no es válida para nombrar las fotografías.");
+    const typeFolder = getEventDriveTypeFolder_(classification.categoria);
+    if (!typeFolder) throw new Error("No se encontró la carpeta de la categoría en Drive.");
+    const categoryFolder = getOrCreateEventDriveCategoryFolder_(typeFolder, classification.subcategoria);
+    const slug = eventSlug_(classification.subcategoria) || "evento";
+    const prefix = `${dateIso}_${slug}_`;
+    const pattern = new RegExp(`^${escapeRegExp_(prefix)}(\\d+)\\.webp$`, "i");
+    let nextIndex = 1;
+    const files = categoryFolder.getFiles();
+    while (files.hasNext()) {
+      const file = files.next();
+      if (file.isTrashed()) continue;
+      const match = pattern.exec(String(file.getName() || ""));
+      if (match) nextIndex = Math.max(nextIndex, Number(match[1]) + 1);
+    }
+    const fileName = `${prefix}${nextIndex}.webp`;
+    const file = categoryFolder.createFile(Utilities.newBlob(bytes, "image/webp", fileName));
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    const imageUrl = driveImageUrl_(file);
+    const cache = CacheService.getScriptCache();
+    [2, 3].forEach((depth) => {
+      try { cache.remove(`cumulo_event_drive_${categoryFolder.getId()}_${depth}`); } catch (error) {}
+      try { cache.remove(`cumulo_event_drive_${typeFolder.getId()}_${depth}`); } catch (error) {}
+    });
+    return { ok: true, imageUrl, fileName, row: rowNumber };
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
@@ -2518,13 +2707,28 @@ function findEventDriveMedia_(event, entries) {
 }
 
 function parseEventSheetPhotos_(raw) {
-  const source = Array.isArray(raw)
-    ? raw
-    : String(raw || "").split(/[;\n]+/).map((value) => value.trim()).filter(Boolean);
-  return source.map((item) => {
-    const text = typeof item === "string" ? item : (item && item.url ? String(item.url) : "");
-    return normalizeDriveImageUrl_(text);
-  }).filter(Boolean);
+  const rawList = Array.isArray(raw) ? raw : [raw];
+  const source = [];
+  rawList.forEach((item) => {
+    if (typeof item !== "string") {
+      if (item && item.url) source.push(String(item.url));
+      return;
+    }
+    const text = item.trim();
+    if (!text) return;
+    const matches = text.match(/https?:\/\/[^\s;,]+/gi) || [];
+    if (matches.length) {
+      matches.forEach((url) => source.push(url));
+    } else {
+      text.split(/[;\n]+/).map((value) => value.trim()).filter(Boolean).forEach((value) => source.push(value));
+    }
+  });
+  const photos = [];
+  source.forEach((item) => {
+    const url = normalizeDriveImageUrl_(item);
+    if (url && !photos.some((existing) => sameDriveImage_(existing, url))) photos.push(url);
+  });
+  return photos;
 }
 
 function sameDriveImage_(a, b) {
@@ -2711,8 +2915,8 @@ function validateContentField_(sheetName, field, value) {
   }
   if (sheetName === "astrochaza" && field === "visible") {
     const key = normalizeKey_(value);
-    if (["si", "true", "1", "visible", "mostrar", "yes"].indexOf(key) >= 0) return "Sí";
-    if (["no", "false", "0", "oculto", "ocultar", "hidden"].indexOf(key) >= 0) return "No";
+    if (["si", "true", "1", "visible", "mostrar", "yes"].indexOf(key) >= 0) return "true";
+    if (["no", "false", "0", "oculto", "ocultar", "hidden"].indexOf(key) >= 0) return "false";
     throw new Error("Visibilidad no válida.");
   }
   const text = String(value == null ? "" : value).trim();
@@ -3393,7 +3597,14 @@ function getEventsFromLayout_(layout) {
       );
       if (!nombre || !fechaTexto || (!classification.categoria && !classification.subcategoria)) return null;
       const posterImage = posterValues[index] || (posterColumn >= 0 ? cellText_(values, posterColumn) : "");
-      const imagen = normalizeDriveImageUrl_(imageValues[index] || cellText_(values, layout.columns.imagen) || posterImage);
+      const sheetPhotos = parseEventSheetPhotos_(cellText_(values, layout.columns.fotos));
+      const imagen = normalizeDriveImageUrl_(
+        imageValues[index] ||
+        cellText_(values, layout.columns.imagen) ||
+        posterImage ||
+        sheetPhotos[0] ||
+        ""
+      );
       return {
         nombre, fechaTexto,
         categoria: classification.categoria,
@@ -3405,7 +3616,7 @@ function getEventsFromLayout_(layout) {
         imagen,
         afiche: imagen,
         descripcion: cellText_(values, layout.columns.descripcion),
-        fotos: cellText_(values, layout.columns.fotos),
+        fotos: sheetPhotos,
         carpetaDrive: cellText_(values, layout.columns.carpetaDrive),
         _row: layout.firstDataRow + index
       };
