@@ -21,19 +21,21 @@
     julio: 6, agosto: 7, septiembre: 8, setiembre: 8, octubre: 9, noviembre: 10, diciembre: 11
   };
   const EVENT_MONTH_NAMES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const EVENT_WEEKDAYS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+
+  const formatFullEventDate = (year, monthIndex, day) => {
+    const date = new Date(year, monthIndex, day);
+    if (date.getFullYear() !== year || date.getMonth() !== monthIndex || date.getDate() !== day) return "";
+    return `${EVENT_WEEKDAYS[date.getDay()]} ${day} de ${EVENT_MONTH_NAMES[monthIndex]} de ${year}`;
+  };
 
   const formatEventDate = (value) => {
     const text = String(value || "").trim();
     if (!text) return "";
     const ymd = /^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[T\s].*)?$/.exec(text);
     if (ymd) {
-      const year = Number(ymd[1]);
-      const month = Number(ymd[2]);
-      const day = Number(ymd[3]);
-      const date = new Date(year, month - 1, day);
-      if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) {
-        return `${day} de ${EVENT_MONTH_NAMES[month - 1]} de ${year}`;
-      }
+      const formatted = formatFullEventDate(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+      if (formatted) return formatted;
     }
     const dmy = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/.exec(text);
     if (dmy) {
@@ -45,15 +47,16 @@
         day = month;
         month = swap;
       }
-      const date = new Date(year, month - 1, day);
-      if (date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day) {
-        return `${day} de ${EVENT_MONTH_NAMES[month - 1]} de ${year}`;
-      }
+      const formatted = formatFullEventDate(year, month - 1, day);
+      if (formatted) return formatted;
     }
     const spanishDate = /^(\d{1,2})\s+de\s+([a-záéíóúü]+)\s+de\s+(\d{4})$/i.exec(text);
     if (spanishDate) {
       const month = EVENT_MONTHS[spanishDate[2].toLowerCase()];
-      if (month !== undefined) return `${Number(spanishDate[1])} de ${EVENT_MONTH_NAMES[month]} de ${spanishDate[3]}`;
+      if (month !== undefined) {
+        const formatted = formatFullEventDate(Number(spanishDate[3]), month, Number(spanishDate[1]));
+        if (formatted) return formatted;
+      }
     }
     return text;
   };
@@ -281,10 +284,11 @@
     const dateText = formatEventDate(event.fechaTexto || "");
     const city = String(event.ciudad || "").trim();
     const place = String(event.lugar || "").trim();
-    const locationMarkup = [
-      city ? `<p class="event-detail__place">${escapeHTML(city)}</p>` : "",
-      place ? `<p class="event-detail__place">${escapeHTML(place)}</p>` : ""
-    ].join("");
+    const metaMarkup = [
+      dateText ? `<span class="event-detail__date">${escapeHTML(dateText)}</span>` : "",
+      city ? `<span class="event-detail__place">${escapeHTML(city)}</span>` : "",
+      place ? `<span class="event-detail__place">${escapeHTML(place)}</span>` : ""
+    ].filter(Boolean).join("");
     const isSemillero = isSemilleroEvent(event);
     if (updateTitle) document.title = `${title} | Cúmulo Bogotá`;
     const mediaMarkup = buildMediaMarkup(event, photos, poster);
@@ -294,9 +298,8 @@
         <div class="event-detail__body">
           <h1 class="event-detail__title">${escapeHTML(title)}</h1>
           <div class="event-detail__meta">
-            <span>${escapeHTML(dateText)}</span>
+            ${metaMarkup}
           </div>
-          ${locationMarkup}
           ${event.descripcion ? `<p class="event-detail__description">${escapeHTML(event.descripcion)}</p>` : ""}
         </div>
       </article>

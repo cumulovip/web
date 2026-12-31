@@ -248,14 +248,26 @@
       : formatEventDate(event.fechaTexto || "");
     const rawPhotos = Array.isArray(event.fotos) ? event.fotos : [event.fotos];
     let firstSheetPhoto = "";
+    const sheetPhotoUrls = [];
     rawPhotos.forEach((item) => {
-      if (firstSheetPhoto) return;
       const text = String(item || "").trim();
       if (!text) return;
-      const match = text.match(/https?:\/\/[^\s;,]+/i);
-      firstSheetPhoto = match ? match[0] : text.split(/[;\n]+/)[0].trim();
+      const urls = text.match(/https?:\/\/[^\s;,]+/gi) || [];
+      if (urls.length) {
+        urls.forEach((url) => sheetPhotoUrls.push(normalizeImageSrc(url)));
+      } else {
+        const candidate = text.split(/[;\n]+/)[0].trim();
+        if (candidate) sheetPhotoUrls.push(normalizeImageSrc(candidate));
+      }
+      if (!firstSheetPhoto) {
+        const match = text.match(/https?:\/\/[^\s;,]+/i);
+        firstSheetPhoto = match ? match[0] : text.split(/[;\n]+/)[0].trim();
+      }
     });
     const eventImage = normalizeImageSrc(event.imagen || event.afiche || firstSheetPhoto || "");
+    const hasExtraPhotos = sheetPhotoUrls.some((url) => url && url !== eventImage);
+    const isPosterOnly = !isSemillero && Boolean(eventImage) && !hasExtraPhotos;
+    if (isPosterOnly) card.classList.add("event-card--poster-only");
     const imageMarkup = eventImage
       ? `<img src="${escapeHTML(eventImage)}" data-image-source="${escapeHTML(eventImage)}" alt="${escapeHTML(title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="${isSemillero ? "800" : "1200"}" height="${isSemillero ? "1200" : "800"}" onerror="window.Cumulo.handleImageError(this${isSemillero ? ", 'placeholder'" : ""})">`
       : "";
@@ -316,7 +328,6 @@
               ${cityLabel ? `<p class="event-card__city">${escapeHTML(cityLabel)}</p>` : ""}
               ${placeLabel ? `<p class="event-card__place">${escapeHTML(placeLabel)}</p>` : ""}
             </div>` : ""}
-            ${description ? `<p class="event-card__desc">${escapeHTML(description)}</p>` : ""}
           </div>
         </a>
       `;
@@ -548,6 +559,7 @@
 
     const renderEvents = () => {
       syncFilterOptions();
+      grid.classList.toggle("events-grid--masonry", filters.type === "externos");
       const hasSearch = Boolean(normalizeSearchText(filters.search));
       const sort = sortSelect ? sortSelect.value : "date-desc";
       const filtered = sortEvents(events.filter((event) => (

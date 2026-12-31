@@ -1,9 +1,9 @@
 const SHEET_NAME = "perfiles";
-const PROFILE_HEADERS = ["nombre", "correo", "telefono"];
+const PROFILE_HEADERS = ["nombre", "correo", "telefono", "nombre_completo"];
 const EVENT_SHEET_NAME = "hoja_de_vida";
 const EVENT_HEADERS = ["nombre", "fecha", "ciudad", "lugar", "categoria", "subcategoria", "etiquetas", "descripcion", "imagen", "fotos", "carpetaDrive"];
 const UPCOMING_EVENT_SHEET_NAME = "eventos";
-const UPCOMING_EVENT_HEADERS = ["idEvento", "titulo", "fecha", "hora", "horaFin", "ciudad", "lugar", "categoria", "subcategoria", "etiquetas", "descripcion", "cupos", "imagen"];
+const UPCOMING_EVENT_HEADERS = ["idEvento", "titulo", "fecha", "hora", "horaFin", "ciudad", "lugar", "categoria", "subcategoria", "etiquetas", "descripcion", "cupos", "palabraClave", "imagen"];
 const EVENT_TYPES = ["Eventos externos", "Actividades del semillero"];
 const EVENT_SUBCATEGORY_MAP = {
   "Eventos externos": ["Conferencias", "Eventos astronómicos", "Festivales", "Visitas a colegios", "Visitas a universidades"],
@@ -255,7 +255,8 @@ function sincronizarCalendarioAlEditar(event) {
     ["ciudad", "ciudad"],
     ["lugar", "lugar"],
     ["descripcion", "description"],
-    ["cupos", "cupos"]
+    ["cupos", "cupos"],
+    ["palabraclave", "palabraClave"]
   ];
   const firstColumn = event.range.getColumn();
   const lastColumn = firstColumn + event.range.getNumColumns() - 1;
@@ -331,6 +332,7 @@ function sincronizarCalendarioAlEditar(event) {
           etiquetas: readText("etiquetas"),
           ciudad: readText("ciudad"),
           lugar: readText("lugar"),
+          palabraClave: readText("palabraclave"),
           description,
           cupos: capacity
         };
@@ -832,7 +834,8 @@ function doGet(e) {
       profile: {
         nombre: row[0],
         correo: normalizeEmail_(row[1]),
-        telefono: String(row[2] || "").trim()
+        telefono: String(row[2] || "").trim(),
+        nombre_completo: String(row[3] || "").trim()
       }
     }, callback);
   } catch (error) {
@@ -958,19 +961,31 @@ function upsertProfile_(payload, lock) {
   const telefono = rawPhone != null && String(rawPhone).trim()
     ? normalizePhone_(rawPhone)
     : existingPhone;
+  const existingFullName = existingIndex >= 0 ? String(rows[existingIndex][3] || "").trim() : "";
+  const rawFullName = payload.nombre_completo != null
+    ? payload.nombre_completo
+    : (payload.fullName != null ? payload.fullName : payload.nombreCompleto);
+  const fullName = rawFullName != null
+    ? String(rawFullName).trim()
+    : existingFullName;
+  if (fullName.length > 120) throw new Error("El nombre completo no puede superar 120 caracteres.");
 
   const profileRange = sheet.getRange(rowNumber, 1, 1, PROFILE_HEADERS.length);
   profileRange.setNumberFormat("@");
-  profileRange.setValues([[username, email, telefono]]);
+  profileRange.setValues([[username, email, telefono, fullName]]);
 
-  return { ok: true, profile: { nombre: username, correo: email, telefono } };
+  return {
+    ok: true,
+    profile: { nombre: username, correo: email, telefono, nombre_completo: fullName }
+  };
 }
 
 function submitRegistration_(payload) {
-  const nombre = normalizeText_(payload.nombre, 120, "nombre");
   const email = normalizeEmail_(payload.correo);
   if (!email || email.length > 254 || !isValidEmail_(email)) throw new Error("Ingresa un correo válido.");
-  const telefono = normalizePhone_(payload.telefono);
+  const profile = findProfileByEmail_(email);
+  const nombre = normalizeText_((profile && profile.nombre_completo) || payload.nombre, 120, "nombre");
+  const telefono = normalizePhone_((profile && profile.telefono) || payload.telefono);
   if (!isAcceptedTerms_(payload.terminos)) throw new Error("Debes aceptar los términos y condiciones.");
 
   const lock = LockService.getScriptLock();
@@ -1578,6 +1593,9 @@ function syncProfilePoints_(email, fallbackName, awards) {
   }
   const phone = profile ? String(profile.telefono || "").trim() : "";
   if (phone) addPoint(phoneRule, "telefono_registrado", { telefono: phone });
+  const fullName = profile ? String(profile.nombre_completo || profile.nombreCompleto || profile.fullName || "").trim() : "";
+  const fullNameRule = getPointRuleByKeys_(["fullName", "fullname", "nombreCompleto", "nombre_completo", "full_name"]);
+  if (fullName && fullNameRule) addPoint(fullNameRule, "nombre_completo_registrado", { nombre_completo: fullName });
   awarded += evaluateStreakAchievements_(normalizedEmail, username, awards);
   return { awarded, firstLogin };
 }
@@ -1906,7 +1924,72 @@ function buildPointsAchievements_(rows, email, rulesConfig) {
   pushAchievements(ach.videos, videos);
   pushAchievements(ach.racha, streak);
   buildNavigationAchievements_(rows, email).forEach((achievement) => logros.push(achievement));
+  buildUpcomingEventAchievements_(email, rows, config).forEach((achievement) => logros.push(achievement));
   return logros;
+}
+
+function buildUpcomingEventAchievements_(email, rows, config) {
+  const normalizedEmail = normalizeEmail_(email);
+  const layout = getUpcomingEventPosterSheet_();
+  const sheet = layout.sheet;
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  const eventRows = sheet.getRange(2, 1, lastRow - 1, layout.headers.length).getDisplayValues();
+  const events = eventRows.map((values) => {
+    const titulo = cellText_(values, layout.columns.titulo);
+    const fecha = parseEventDriveDateIso_(cellText_(values, layout.columns.fecha));
+    const idEvento = cellText_(values, layout.columns.idevento);
+    if (!titulo || !fecha) return null;
+    return { titulo, fecha, idEvento };
+  }).filter(Boolean);
+  if (!events.length) return [];
+
+  const attendedKeys = new Set();
+  const attendanceSheet = getSpreadsheet_().getSheetByName(ATTENDANCE_SHEET_NAME);
+  if (attendanceSheet && attendanceSheet.getLastRow() >= 2) {
+    const headers = attendanceSheet.getRange(1, 1, 1, attendanceSheet.getLastColumn()).getDisplayValues()[0].map(normalizeHeader_);
+    const emailColumn = headers.indexOf("correo");
+    const dateColumn = headers.indexOf("fecha");
+    const activityColumn = headers.indexOf("actividad");
+    if (emailColumn >= 0 && dateColumn >= 0 && activityColumn >= 0) {
+      attendanceSheet.getRange(2, 1, attendanceSheet.getLastRow() - 1, headers.length).getDisplayValues().forEach((row) => {
+        if (normalizeEmail_(row[emailColumn]) !== normalizedEmail) return;
+        const activityKey = normalizeKey_(row[activityColumn]);
+        const date = parseEventDriveDateIso_(row[dateColumn]) || String(row[dateColumn] || "").trim().slice(0, 10);
+        if (activityKey && date) attendedKeys.add(`${activityKey}|${date}`);
+      });
+    }
+  }
+
+  const pointAttendanceRefs = new Set();
+  (rows || []).forEach((row) => {
+    if (normalizeEmail_(row.correo) !== normalizedEmail) return;
+    const reference = String(row.referencia || "").trim();
+    if (row.accion === "asistencia" || reference.indexOf("asistencia:") === 0) pointAttendanceRefs.add(reference);
+  });
+  const attendanceRule = config && config.actions ? config.actions.attendance : null;
+  const attendancePoints = attendanceRule ? Number(attendanceRule.puntos) || 0 : 0;
+
+  return events.map((event) => {
+    const key = `${normalizeKey_(event.titulo)}|${event.fecha}`;
+    const eventKey = String(event.idEvento || "").trim() || key;
+    const attended = attendedKeys.has(key) ||
+      pointAttendanceRefs.has(`asistencia:${eventKey}`) ||
+      pointAttendanceRefs.has(`asistencia:${key}`);
+    return {
+      id: `evento_${eventKey}`,
+      grupo: "Participación",
+      categoria: "participacion",
+      nombre: `Logro: asistir a ${event.titulo}`,
+      meta: 1,
+      puntos: attendancePoints,
+      progreso: attended ? 1 : 0,
+      unidad: "evento",
+      fecha: event.fecha,
+      tipo: "evento",
+      desbloqueado: attended
+    };
+  }).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
 }
 
 function buildNavigationAchievements_(rows, email) {
@@ -2003,7 +2086,12 @@ function findProfileByEmail_(email) {
   const rows = sheet.getRange(firstDataRow, 1, lastRow - firstDataRow + 1, PROFILE_HEADERS.length).getDisplayValues();
   const row = rows.find((values) => normalizeEmail_(values[1]) === normalizedEmail);
   if (!row) return null;
-  return { nombre: String(row[0] || "").trim(), correo: normalizedEmail, telefono: String(row[2] || "").trim() };
+  return {
+    nombre: String(row[0] || "").trim(),
+    correo: normalizedEmail,
+    telefono: String(row[2] || "").trim(),
+    nombre_completo: String(row[3] || "").trim()
+  };
 }
 
 function getProfileNamesLookup_() {
@@ -2704,6 +2792,7 @@ function getDriveImageUploadTarget_(sheetName, payload) {
     row[layout.columns.etiquetas] = metadata.etiquetas.join("; ");
     row[layout.columns.descripcion] = metadata.description;
     row[layout.columns.cupos] = metadata.cupos == null ? "" : metadata.cupos;
+    row[layout.columns.palabraclave] = metadata.palabraClave || "";
     return {
       sheetName, sheet: layout.sheet, headers: layout.headers, columns: layout.columns,
       rowNumber: existingIndex >= 0 ? existingIndex + 2 : Math.max(layout.sheet.getLastRow() + 1, 2),
@@ -3639,6 +3728,7 @@ function getUpcomingCalendarEventsInternal_(syncSheet) {
       categories: metadata.categories,
       description: metadata.description,
       posterUrl: normalizeDriveImageUrl_(savedPosters[event.getId()] || metadata.posterUrl),
+      palabraClave: metadata.palabraClave || "",
       cupos: metadata.cupos, inscripciones: inscriptionCounts.get(calendarInscriptionKey_(title, eventDate)) || 0,
       cuposDisponibles: getAvailableEventSpots_(event, metadata.cupos, inscriptionCounts)
     };
@@ -3734,17 +3824,25 @@ function getPassportData_(email, year) {
   const categoryItems = getCategoriesConfig_().items;
   const includeExternal = isAdminEmail_(email);
   const events = Array.from(map.values()).map((ev) => {
-    const lookupValues = [ev.subcategoria, ev.categoria].concat(ev.categorias || []).filter(Boolean);
-    const matched = lookupValues
-      .map((c) => categoryItems.find((item) => (
-        normalizeKey_(item.nombre) === normalizeKey_(c) ||
-        item.slug === normalizeKey_(c) ||
-        item.aliases.indexOf(normalizeKey_(c)) >= 0
-      )))
-      .find(Boolean);
-    const fallbackMode = normalizeKey_(ev.categoria) === normalizeKey_(PASSPORT_SEMILLERO_CATEGORY)
-      ? "semillero" : "externos";
-    const passportMode = matched ? matched.passport : fallbackMode;
+    const eventTypeKey = normalizeKey_(ev.categoria);
+    let passportMode = eventTypeKey === normalizeKey_(PASSPORT_SEMILLERO_CATEGORY)
+      ? "semillero"
+      : (eventTypeKey === normalizeKey_(PASSPORT_EXTERNAL_CATEGORY) ? "externos" : "");
+    if (!passportMode) {
+      const eventTypeItem = categoryItems.find((item) => normalizeKey_(item.nombre) === eventTypeKey);
+      if (eventTypeItem && eventTypeItem.passport) passportMode = eventTypeItem.passport;
+    }
+    if (!passportMode) {
+      const lookupValues = [ev.subcategoria, ev.categoria].concat(ev.categorias || []).filter(Boolean);
+      const matched = lookupValues
+        .map((c) => categoryItems.find((item) => (
+          normalizeKey_(item.nombre) === normalizeKey_(c) ||
+          item.slug === normalizeKey_(c) ||
+          item.aliases.indexOf(normalizeKey_(c)) >= 0
+        )))
+        .find(Boolean);
+      passportMode = matched ? matched.passport : "externos";
+    }
     const isSemillero = passportMode === "semillero";
     return {
       nombre: ev.nombre, fecha: ev.fecha, imagen: ev.imagen,
@@ -3763,7 +3861,7 @@ function getPassportData_(email, year) {
   if (includeExternal) categories.push(summarize("externos", PASSPORT_EXTERNAL_CATEGORY));
   return {
     anio: yearNumber, nombre: (findProfileByEmail_(email) && findProfileByEmail_(email).nombre) || email,
-    correo: email, categorias: categories, eventos, habilidades: getPassportAbilities_(email)
+    correo: email, categorias: categories, eventos: events, habilidades: getPassportAbilities_(email)
   };
 }
 
@@ -3850,6 +3948,11 @@ function getUpcomingEventPosterSheet_() {
   const sheet = spreadsheet.getSheetByName(UPCOMING_EVENT_SHEET_NAME) || spreadsheet.insertSheet(UPCOMING_EVENT_SHEET_NAME);
   let headers = sheet.getLastColumn() ? sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(normalizeHeader_) : [];
   if (headers.length === 1 && !headers[0]) headers = [];
+  const legacyKeywordColumn = headers.findIndex((header) => ["inscripcion", "inscripciones"].indexOf(header) >= 0);
+  if (legacyKeywordColumn >= 0 && headers.indexOf("palabraclave") < 0) {
+    headers[legacyKeywordColumn] = "palabraclave";
+    sheet.getRange(1, legacyKeywordColumn + 1).setNumberFormat("@").setValue("palabraClave");
+  }
   UPCOMING_EVENT_HEADERS.forEach((header) => {
     const key = normalizeHeader_(header);
     if (headers.indexOf(key) < 0) {
@@ -3891,6 +3994,7 @@ function syncUpcomingCalendarSheet_(events) {
     row[layout.columns.etiquetas] = Array.isArray(event.etiquetas) ? event.etiquetas.join("; ") : "";
     row[layout.columns.descripcion] = event.description;
     row[layout.columns.cupos] = event.cupos == null ? "" : event.cupos;
+    row[layout.columns.palabraclave] = event.palabraClave || "";
     row[layout.columns.imagen] = event.posterUrl;
     return row;
   });
@@ -3984,7 +4088,20 @@ function getEventLayout_(sheet) {
 
 function getProfileSheet_() {
   const spreadsheet = getSpreadsheet_();
-  return spreadsheet.getSheetByName(SHEET_NAME) || spreadsheet.insertSheet(SHEET_NAME);
+  const sheet = spreadsheet.getSheetByName(SHEET_NAME) || spreadsheet.insertSheet(SHEET_NAME);
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, PROFILE_HEADERS.length).setValues([PROFILE_HEADERS]);
+    return sheet;
+  }
+  let lastColumn = Math.max(sheet.getLastColumn(), 1);
+  const headers = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0].map(normalizeHeader_);
+  PROFILE_HEADERS.forEach((header) => {
+    const key = normalizeHeader_(header);
+    if (headers.indexOf(key) >= 0) return;
+    sheet.getRange(1, headers.length + 1).setNumberFormat("@").setValue(header);
+    headers.push(key);
+  });
+  return sheet;
 }
 
 function getSpreadsheet_() {
@@ -4333,6 +4450,7 @@ function migrarReglasPuntosCategorias_() {
   const display = range.getDisplayValues();
   let updated = 0;
   const existingNavigationKeys = {};
+  const existingRuleKeys = {};
   const navigationDefaults = {
     points: 0,
     category: "Navegación",
@@ -4351,6 +4469,7 @@ function migrarReglasPuntosCategorias_() {
     const rowNumber = index + 2;
     const clave = claveCol >= 0 ? String(row[claveCol] || "").trim() : "";
     const claveKey = normalizeKey_(clave);
+    if (claveKey) existingRuleKeys[claveKey] = true;
     const actionRaw = accionCol >= 0 ? String(row[accionCol] || "").trim() : "";
     const actionKey = normalizeKey_(actionRaw);
     const referenciaRaw = referenciaCol >= 0 ? String(row[referenciaCol] || "").trim() : "";
@@ -4428,6 +4547,27 @@ function migrarReglasPuntosCategorias_() {
       updated += 1;
     });
   }
+  const hasFullNameRule = existingRuleKeys.fullname || existingRuleKeys.nombrecompleto || existingRuleKeys.full_name || existingRuleKeys.nombre_completo;
+  if (!hasFullNameRule) {
+    const row = new Array(headers.length).fill("");
+    const set = (header, value) => {
+      const column = col(header);
+      if (column >= 0) row[column] = value;
+    };
+    set("clave", "fullName");
+    set("tipo", "Participación");
+    set("puntos", 50);
+    set("accion_log", "nombre_completo");
+    set("referencia_log", "nombre_completo_registrado");
+    set("detalle_log", "Nombre completo agregado al perfil");
+    set("motivo", "Ganaste 50 puntos por agregar tu nombre completo al perfil.");
+    set("activa", "Sí");
+    set("meta", "");
+    const rowNumber = Math.max(sheet.getLastRow() + 1, 2);
+    sheet.getRange(rowNumber, 1, 1, headers.length).setNumberFormat("@").setValues([row]);
+    existingRuleKeys.fullname = true;
+    updated += 1;
+  }
   if (updated) CacheService.getScriptCache().remove(POINT_RULES_CACHE_KEY);
   return { ok: true, updated };
 }
@@ -4450,6 +4590,7 @@ function getPointRulesConfig_() {
   const navigationRules = {};
   let needsMigration = false;
   let hasGenericNavigationRule = false;
+  let hasFullNameRule = false;
 
   const sheet = getSpreadsheet_().getSheetByName(POINT_RULES_SHEET_NAME);
   if (sheet && sheet.getLastRow() >= 2) {
@@ -4458,6 +4599,8 @@ function getPointRulesConfig_() {
     const col = (name) => headers.indexOf(name);
     const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, lastCol).getDisplayValues();
     rows.forEach((r) => {
+      const rawClaveKey = col("clave") >= 0 ? normalizeKey_(r[col("clave")]) : "";
+      if (["fullname", "nombrecompleto", "full_name", "nombre_completo"].indexOf(rawClaveKey) >= 0) hasFullNameRule = true;
       const activeRaw = col("activa") >= 0 ? normalizeKey_(r[col("activa")]) : "si";
       if (["no", "false", "0", "inactiva", "oculto"].indexOf(activeRaw) >= 0) return;
       const clave = col("clave") >= 0 ? String(r[col("clave")] || "").trim() : "";
@@ -4520,6 +4663,7 @@ function getPointRulesConfig_() {
     });
   }
   if (hasGenericNavigationRule && Object.keys(navigationRules).length === 0) needsMigration = true;
+  if (sheet && sheet.getLastRow() >= 2 && !hasFullNameRule) needsMigration = true;
 
   if (needsMigration && !pointRulesMigrationRunning) {
     pointRulesMigrationRunning = true;

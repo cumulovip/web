@@ -537,7 +537,9 @@
             <span class="points-achievement__badge" aria-hidden="true">☆</span>
             <span class="points-achievement__info">
               <span class="points-achievement__name">${escapeHTML(achievement.nombre)}</span>
-              <span class="points-achievement__progress">${escapeHTML(achievement.grupo)} · ${escapeHTML(achievement.progreso)}/${escapeHTML(achievement.meta)} ${escapeHTML(achievement.unidad)}</span>
+              <span class="points-achievement__progress">${achievement.tipo === "evento" && achievement.fecha
+                ? `${escapeHTML(achievement.grupo)} · ${escapeHTML(formatDate(achievement.fecha))}`
+                : `${escapeHTML(achievement.grupo)} · ${escapeHTML(achievement.progreso)}/${escapeHTML(achievement.meta)} ${escapeHTML(achievement.unidad)}`}</span>
             </span>
             <span class="points-achievement__points">+${escapeHTML(formatPoints(achievement.puntos))}</span>
           </li>

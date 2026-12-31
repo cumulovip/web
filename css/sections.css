@@ -1010,6 +1010,22 @@
   gap: 1.15rem;
 }
 
+#cvEventsGrid.events-grid--masonry {
+  display: block;
+  columns: 240px;
+  column-gap: 1.15rem;
+}
+
+#cvEventsGrid.events-grid--masonry .event-card {
+  display: inline-block;
+  width: 100%;
+  margin-bottom: 1.15rem;
+  break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+  page-break-inside: avoid;
+  vertical-align: top;
+}
+
 #upcomingEventsGrid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: start;
@@ -1104,6 +1120,22 @@
 
 .event-card--upcoming .event-card__media {
   background: #0a0f24;
+}
+
+.event-card--poster-only .event-card__media {
+  aspect-ratio: auto;
+  background: transparent;
+}
+
+.event-card--poster-only .event-card__media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
+.event-card--poster-only:hover .event-card__media img {
+  transform: none;
 }
 
 .event-card--semillero .event-card__media {
@@ -2928,25 +2960,33 @@ body.view-inicio .footer-partners {
 }
 
 .event-detail__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem;
-  margin-bottom: 0.8rem;
-  color: var(--muted);
-  font-size: 0.82rem;
+  display: grid;
+  gap: 0.08rem;
+  margin-bottom: 0.75rem;
+  color: var(--text-soft);
+  font-size: 0.98rem;
+  line-height: 1.2;
+}
+
+.event-detail__date {
+  color: var(--text-soft);
+  font-size: 0.98rem;
+  font-weight: 500;
+  line-height: 1.2;
 }
 
 .event-detail__title {
   margin-bottom: 0.5rem;
-  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  font-size: clamp(1rem, 2vw, 1.45rem);
+  line-height: 1.25;
 }
 
 .event-detail__place {
-  margin-bottom: 1rem;
-  color: var(--yellow-soft);
-  font-size: 0.9rem;
-  font-weight: 600;
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.98rem;
+  font-weight: 500;
+  line-height: 1.2;
 }
 
 .event-detail__tags {
@@ -2961,7 +3001,7 @@ body.view-inicio .footer-partners {
   margin-bottom: 1.5rem;
   color: var(--text-soft);
   font-size: clamp(1.05rem, 1.6vw, 1.22rem);
-  line-height: 1.85;
+  line-height: 1.45;
   white-space: pre-line;
 }
 
@@ -4028,6 +4068,28 @@ body.view-inicio .footer-partners {
   max-height: 70vh;
 }
 
+@media (min-width: 761px) {
+  .profile-dialog--event-detail .event-detail__card,
+  .profile-dialog--event-detail .event-detail__card--semillero {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .profile-dialog--event-detail .event-detail__media {
+    align-self: start;
+  }
+
+  .profile-dialog--event-detail .event-detail__media-panel--poster img {
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: min(50vh, 455px);
+    margin: 0 auto;
+    object-fit: contain;
+  }
+}
+
 .profile-dialog--event-detail .event-detail__gallery {
   padding: 0 clamp(1.1rem, 4vw, 2rem) clamp(1.1rem, 4vw, 2rem);
 }
@@ -4062,12 +4124,25 @@ body.view-inicio .footer-partners {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.75rem;
   }
+
+  #cvEventsGrid.events-grid--masonry {
+    columns: 2;
+    column-gap: 0.75rem;
+  }
+
+  #cvEventsGrid.events-grid--masonry .event-card {
+    margin-bottom: 0.75rem;
+  }
 }
 
 @media (min-width: 561px) and (max-width: 760px) {
   .events-grid:not(.is-list-view),
   .astrochaza-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  #cvEventsGrid.events-grid--masonry {
+    columns: 3;
   }
 }
 

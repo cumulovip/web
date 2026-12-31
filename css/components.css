@@ -133,6 +133,22 @@
   margin-left: 0.5rem;
 }
 
+.profile-menu.is-open::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  left: 50%;
+  z-index: 1102;
+  width: 14px;
+  height: 14px;
+  border-top: 1px solid var(--border-strong);
+  border-left: 1px solid var(--border-strong);
+  border-radius: 2px 0 0 0;
+  background: #0b1024;
+  transform: translate(-50%, -50%) rotate(45deg);
+  pointer-events: none;
+}
+
 .profile-menu__toggle {
   display: inline-flex;
   align-items: center;
@@ -200,10 +216,8 @@
 }
 
 .profile-menu__greeting {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.45rem;
+  display: grid;
+  gap: 0.5rem;
   margin: 0;
   padding: 0.6rem 0.8rem 0.7rem;
   border-bottom: 1px solid var(--border);
@@ -212,9 +226,11 @@
   font-weight: 600;
 }
 
-.profile-menu__greeting-identity {
-  display: grid;
-  gap: 0.12rem;
+.profile-menu__greeting-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
   min-width: 0;
 }
 
@@ -224,12 +240,27 @@
 }
 
 .profile-menu__greeting-email {
+  flex: 0 1 auto;
   min-width: 0;
   color: var(--muted);
   font-size: 0.72rem;
   font-weight: 500;
   line-height: 1.25;
+  text-align: right;
   overflow-wrap: anywhere;
+}
+
+.profile-menu__greeting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.profile-menu__greeting-edit-label {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
 }
 
 .profile-menu__edit-name {

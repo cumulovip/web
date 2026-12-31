@@ -54,22 +54,32 @@
   const greeting = document.createElement("div");
   greeting.className = "profile-menu__greeting";
   greeting.hidden = true;
-  const greetingIdentity = document.createElement("div");
-  greetingIdentity.className = "profile-menu__greeting-identity";
+  const greetingHeader = document.createElement("div");
+  greetingHeader.className = "profile-menu__greeting-header";
   const greetingText = document.createElement("span");
   greetingText.className = "profile-menu__greeting-text";
   const greetingEmail = document.createElement("span");
   greetingEmail.className = "profile-menu__greeting-email";
-  greetingIdentity.append(greetingText, greetingEmail);
+  greetingHeader.append(greetingText, greetingEmail);
+  const greetingActions = document.createElement("div");
+  greetingActions.className = "profile-menu__greeting-actions";
+  const greetingEditLabel = document.createElement("span");
+  greetingEditLabel.className = "profile-menu__greeting-edit-label";
+  greetingEditLabel.textContent = "Editar:";
   const editNameButton = document.createElement("button");
   editNameButton.className = "profile-menu__edit-name";
   editNameButton.type = "button";
-  editNameButton.textContent = "Editar nombre";
+  editNameButton.textContent = "Usuario";
+  const editFullNameButton = document.createElement("button");
+  editFullNameButton.className = "profile-menu__edit-name";
+  editFullNameButton.type = "button";
+  editFullNameButton.textContent = "Nombre completo";
   const editPhoneButton = document.createElement("button");
   editPhoneButton.className = "profile-menu__edit-name";
   editPhoneButton.type = "button";
-  editPhoneButton.textContent = "Editar teléfono";
-  greeting.append(greetingIdentity, editNameButton, editPhoneButton);
+  editPhoneButton.textContent = "Teléfono";
+  greetingActions.append(greetingEditLabel, editNameButton, editFullNameButton, editPhoneButton);
+  greeting.append(greetingHeader, greetingActions);
   dropdown.prepend(greeting);
   dropdown.append(adminRedeemButton, adminModeButton, reportErrorButton, logoutButton);
 
@@ -155,7 +165,8 @@
     return {
       username,
       email,
-      phone: String(profile.phone || profile.telefono || "").trim()
+      phone: String(profile.phone || profile.telefono || "").trim(),
+      fullName: String(profile.fullName || profile.nombre_completo || profile.nombreCompleto || "").trim()
     };
   };
   const isCurrentAdmin = () => Boolean(currentProfile && adminEmails.has(normalizeEmail(currentProfile.email)));
@@ -203,7 +214,6 @@
     menuToggle.title = currentProfile ? "Abrir el menú" : "Iniciar sesión";
     greetingText.textContent = currentProfile ? `Hola ${currentProfile.username}` : "";
     greetingEmail.textContent = currentProfile ? currentProfile.email : "";
-    editPhoneButton.textContent = currentProfile && currentProfile.phone ? "Editar teléfono" : "Agregar teléfono";
     greeting.hidden = !currentProfile;
     reportErrorButton.hidden = !currentProfile;
     logoutButton.hidden = !currentProfile;
@@ -237,6 +247,7 @@
 
   const setDropdownOpen = (open) => {
     dropdown.hidden = !open;
+    menu.classList.toggle("is-open", Boolean(open));
     menuToggle.setAttribute("aria-expanded", String(open));
   };
 
@@ -306,16 +317,20 @@
     if (method === "GET") return readProfile(endpoint.toString(), values.email);
 
     try {
+      const payload = {
+        action: "upsert",
+        nombre: values.username,
+        correo: values.email,
+        telefono: values.phone || ""
+      };
+      if (Object.prototype.hasOwnProperty.call(values, "fullName")) {
+        payload.nombre_completo = values.fullName || "";
+      }
       await fetch(endpoint.toString(), {
         method: "POST",
         mode: "no-cors",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "upsert",
-          nombre: values.username,
-          correo: values.email,
-          telefono: values.phone || ""
-        })
+        body: JSON.stringify(payload)
       });
     } catch (error) {
       throw new Error("No se pudo enviar el perfil a Apps Script. Verifica la URL y el despliegue.");
@@ -324,7 +339,8 @@
     const response = await readProfile(endpoint.toString(), values.email);
     const profile = normalizeProfile(response.profile);
     if (!profile || profile.username !== values.username || profile.email !== values.email ||
-        (values.phone && profile.phone !== values.phone)) {
+        (values.phone && profile.phone !== values.phone) ||
+        (values.fullName !== undefined && profile.fullName !== String(values.fullName || "").trim())) {
       throw new Error("Apps Script no confirmó los datos enviados. Revisa la implementación del endpoint.");
     }
     return { ok: true, profile };
@@ -548,13 +564,16 @@
   const renderRegisterForm = (prefilledEmail = "") => {
     dialogTitle.textContent = "Crear nombre de usuario";
     dialogBody.innerHTML = `
-      <p class="profile-dialog__intro">Registra tu nombre de usuario, correo y teléfono.</p>
+      <p class="profile-dialog__intro">Registra tu nombre de usuario, correo, nombre completo (opcional) y teléfono.</p>
       <form class="profile-form" data-profile-form="register">
         <label class="profile-form__field">Nombre de usuario
           <input name="username" type="text" autocomplete="username" maxlength="80" required>
         </label>
         <label class="profile-form__field">Correo
           <input name="email" type="email" autocomplete="email" maxlength="254" value="${escapeHTML(prefilledEmail)}" required>
+        </label>
+        <label class="profile-form__field">Nombre completo (opcional)
+          <input name="nombre_completo" type="text" autocomplete="name" maxlength="120">
         </label>
         <label class="profile-form__field">Teléfono (opcional)
           <input name="telefono" type="tel" inputmode="tel" autocomplete="tel" maxlength="30">
@@ -569,7 +588,7 @@
 
   const renderEditNameForm = () => {
     if (!currentProfile) return;
-    dialogTitle.textContent = "Editar nombre";
+    dialogTitle.textContent = "Editar nombre de usuario";
     dialogBody.innerHTML = `
       <p class="profile-dialog__intro">Cambia el nombre de usuario de ${escapeHTML(currentProfile.email)}.</p>
       <form class="profile-form" data-profile-form="edit-name">
@@ -577,13 +596,33 @@
           <input name="username" type="text" autocomplete="username" maxlength="80" value="${escapeHTML(currentProfile.username)}" required>
         </label>
         <p class="profile-dialog__status" id="profileActionStatus" data-type="error" role="status" hidden></p>
-        <button class="btn btn--primary btn--block" type="submit">Guardar nombre</button>
+        <button class="btn btn--primary btn--block" type="submit">Guardar nombre de usuario</button>
         <button class="profile-form__back" type="button" data-profile-action="close">Cancelar</button>
       </form>
     `;
     const input = dialogBody.querySelector('[name="username"]');
     input.focus();
     input.select();
+  };
+
+  const renderEditFullNameForm = () => {
+    if (!currentProfile) return;
+    const hasFullName = Boolean(currentProfile.fullName);
+    dialogTitle.textContent = hasFullName ? "Editar nombre completo" : "Agregar nombre completo";
+    dialogBody.innerHTML = `
+      <p class="profile-dialog__intro">${hasFullName ? "Cambia" : "Agrega"} tu nombre completo.</p>
+      <form class="profile-form" data-profile-form="edit-full-name">
+        <label class="profile-form__field">Nombre completo (opcional)
+          <input name="nombre_completo" type="text" autocomplete="name" maxlength="120" value="${escapeHTML(currentProfile.fullName || "")}">
+        </label>
+        <p class="profile-dialog__status" id="profileActionStatus" data-type="error" role="status" hidden></p>
+        <button class="btn btn--primary btn--block" type="submit">Guardar nombre completo</button>
+        <button class="profile-form__back" type="button" data-profile-action="close">Cancelar</button>
+      </form>
+    `;
+    const input = dialogBody.querySelector('[name="nombre_completo"]');
+    input.focus();
+    if (hasFullName) input.select();
   };
 
   const renderEditPhoneForm = () => {
@@ -828,6 +867,12 @@
     renderEditNameForm();
     if (!dialog.open) dialog.showModal();
   });
+  editFullNameButton.addEventListener("click", () => {
+    if (!currentProfile) return;
+    setDropdownOpen(false);
+    renderEditFullNameForm();
+    if (!dialog.open) dialog.showModal();
+  });
   editPhoneButton.addEventListener("click", () => {
     if (!currentProfile) return;
     setDropdownOpen(false);
@@ -975,6 +1020,20 @@
         const storageMessage = saveSession(profile);
         if (storageMessage) setStatus(storageMessage, "error");
         else dialog.close();
+      } else if (form.dataset.profileForm === "edit-full-name") {
+        if (!currentProfile) throw new Error("No hay una sesión activa para editar el nombre completo.");
+        const fullName = String(formData.get("nombre_completo") || "").trim();
+        const response = await requestProfile("POST", {
+          username: currentProfile.username,
+          email: currentProfile.email,
+          phone: currentProfile.phone || "",
+          fullName
+        });
+        const profile = normalizeProfile(response.profile);
+        if (!profile) throw new Error("Apps Script no devolvió un perfil válido después de actualizarlo.");
+        const storageMessage = saveSession(profile);
+        if (storageMessage) setStatus(storageMessage, "error");
+        else dialog.close();
       } else if (form.dataset.profileForm === "edit-phone") {
         if (!currentProfile) throw new Error("No hay una sesión activa para editar el teléfono.");
         const phone = String(formData.get("telefono") || "").trim();
@@ -993,7 +1052,8 @@
         const values = {
           username: String(formData.get("username") || "").trim(),
           email: normalizeEmail(formData.get("email")),
-          phone: String(formData.get("telefono") || "").trim()
+          phone: String(formData.get("telefono") || "").trim(),
+          fullName: String(formData.get("nombre_completo") || "").trim()
         };
         const response = await requestProfile("POST", values);
         const profile = normalizeProfile(response.profile);

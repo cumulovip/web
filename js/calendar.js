@@ -588,9 +588,29 @@
     registrationEmailInput.readOnly = Boolean(email);
     registrationEmailInput.required = !email;
     if (email) registrationEmailInput.value = email;
+    const nameInput = registrationForm.querySelector('[name="nombre"]');
+    const profileFullName = String(profile && (profile.fullName || profile.nombre_completo || profile.nombreCompleto) || "").trim();
+    if (nameInput) {
+      if (profileFullName) {
+        nameInput.value = profileFullName;
+        nameInput.readOnly = true;
+        nameInput.tabIndex = -1;
+        nameInput.setAttribute("aria-readonly", "true");
+      } else {
+        nameInput.readOnly = false;
+        nameInput.removeAttribute("aria-readonly");
+        nameInput.tabIndex = 0;
+      }
+    }
     const phoneInput = registrationForm.querySelector('[name="telefono"]');
     const profilePhone = String(profile && (profile.phone || profile.telefono) || "").trim();
-    if (phoneInput && profilePhone) phoneInput.value = profilePhone;
+    if (phoneInput) {
+      phoneInput.value = profilePhone;
+      phoneInput.readOnly = true;
+      phoneInput.tabIndex = -1;
+      phoneInput.setAttribute("aria-readonly", "true");
+      phoneInput.placeholder = profilePhone ? "" : "Agrégalo desde tu perfil";
+    }
     populateEventFields(registrationForm);
     if (registrationSubmitted) {
       setFormStatus(registrationStatus, "Tu inscripción ya quedó registrada.", "success");
@@ -606,7 +626,12 @@
       registrationSubmit.textContent = "Enviar inscripción";
     }
     showDialogView("registration");
-    if (!registrationSubmitted && !registrationPending) registrationForm.querySelector('[name="nombre"]').focus();
+    if (!registrationSubmitted && !registrationPending) {
+      const focusTarget = nameInput && !nameInput.readOnly
+        ? nameInput
+        : registrationForm.querySelector('[name="terminos"]');
+      if (focusTarget) focusTarget.focus();
+    }
   };
 
   const openAttendanceForm = () => {
