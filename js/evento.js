@@ -2,6 +2,7 @@
   "use strict";
 
   const { fetchEvents, fetchEventMedia, escapeHTML, normalizeImageSrc, renderState, renderSkeletons } = window.Cumulo;
+  const DEFAULT_EVENT_MEDIA = "https://lh3.googleusercontent.com/d/1dX2T2NyLnEv31Z8qy-MePC7NTslU2Gzm=w1600";
 
   const getEventTitle = (event) => event.nombre || "";
   const normalizeCategory = (value) => String(value || "")
@@ -231,8 +232,18 @@
   const buildMediaMarkup = (event, photos, poster) => {
     const hasPoster = Boolean(poster && poster.url);
     const hasPhotos = photos.length > 0;
+    if (!hasPoster && !hasPhotos) {
+      return `
+        <div class="event-detail__media event-detail__media--external event-detail__media--poster-only event-detail__media--fallback">
+          <div class="event-detail__media-panel event-detail__media-panel--poster">
+            <img src="${DEFAULT_EVENT_MEDIA}" data-image-source="${DEFAULT_EVENT_MEDIA}" alt="Imagen predeterminada de ${escapeHTML(getEventTitle(event))}" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="window.Cumulo.handleImageError(this)">
+          </div>
+        </div>
+      `;
+    }
     const showTabs = hasPoster && hasPhotos;
     const activeTab = hasPhotos ? "fotos" : "afiches";
+    const posterOnlyClass = hasPoster && !hasPhotos ? " event-detail__media--poster-only" : "";
     const tabsMarkup = showTabs
       ? `
         <div class="event-detail__media-tabs" role="tablist" aria-label="Contenido visual del evento">
@@ -256,7 +267,7 @@
       `
       : "";
     return `
-      <div class="event-detail__media event-detail__media--external">
+      <div class="event-detail__media event-detail__media--external${posterOnlyClass}">
         ${tabsMarkup}
         ${photosPanel}
         ${posterPanel}

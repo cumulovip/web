@@ -2466,6 +2466,19 @@ function sanitizeDriveUploadName_(value, fallback) {
 }
 
 function createDriveImageThenRename_(folder, bytes, tempName, finalName) {
+  if (finalName) {
+    const targetKey = String(finalName).trim().toLowerCase();
+    try {
+      const existingFiles = folder.getFiles();
+      while (existingFiles.hasNext()) {
+        const existing = existingFiles.next();
+        if (!existing || existing.isTrashed()) continue;
+        if (String(existing.getName() || "").trim().toLowerCase() === targetKey) {
+          existing.setTrashed(true);
+        }
+      }
+    } catch (error) {}
+  }
   const initialName = sanitizeDriveUploadName_(tempName, `imagen_${Date.now()}.webp`);
   const file = folder.createFile(Utilities.newBlob(bytes, "image/webp", initialName));
   if (finalName && file.getName() !== finalName) file.setName(finalName);
@@ -3691,21 +3704,21 @@ function getPassportData_(email, year) {
   if (!isValidEmail_(email)) throw new Error("Ingresa un correo válido.");
   const yearNumber = normalizePassportYear_(year);
   const targetYear = String(yearNumber);
-  const timeZone = Session.getScriptTimeZone();
+  const startDate = `${Number(targetYear) - 1}-12-31`;
+  const endDateExclusive = `${Number(targetYear) + 1}-01-01`;
   const map = new Map();
 
   getEventsFromLayout_(getEventLayout_(getEventSheet_())).forEach((event) => {
-    const date = normalizeCalendarSheetDate_(event.fechaTexto, event.fechaTexto, timeZone);
-    if (date.startsWith(targetYear)) {
-      map.set(passportEventKey_(event.nombre, date), {
-        nombre: event.nombre,
-        fecha: date,
-        categoria: event.categoria,
-        subcategoria: event.subcategoria,
-        categorias: event.categorias,
-        imagen: event.imagen
-      });
-    }
+    const date = parseEventDriveDateIso_(event.fechaTexto);
+    if (!date || date < startDate || date >= endDateExclusive) return;
+    map.set(passportEventKey_(event.nombre, date), {
+      nombre: event.nombre,
+      fecha: date,
+      categoria: event.categoria,
+      subcategoria: event.subcategoria,
+      categorias: event.categorias,
+      imagen: event.imagen
+    });
   });
 
   const attendedKeys = new Set();

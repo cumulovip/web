@@ -2878,6 +2878,21 @@ body.view-inicio .footer-partners {
   object-fit: contain;
 }
 
+.event-detail__media--poster-only,
+.event-detail__media--poster-only .event-detail__media-panel--poster {
+  background: transparent;
+}
+
+.event-detail__media--poster-only .event-detail__media-panel--poster img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: min(82vh, 820px);
+  margin: 0 auto;
+  object-fit: contain;
+}
+
 .event-detail__media-tabs {
   position: absolute;
   top: 0.75rem;

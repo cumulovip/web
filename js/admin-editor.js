@@ -174,7 +174,7 @@
         <input name="contentPhotos" type="file" accept="image/*" multiple>
         <span data-file-upload-label data-default-label="${escapeHTML(label)}">${escapeHTML(label)}</span>
       </label>
-      <small>${isEvent ? "Se guardan en la carpeta de la subcategoría como fecha_subcategoríaslug_#.webp." : "Se guardan como fotos 2, 3, 4. del producto."}</small>
+      ${isEvent ? "" : "<small>Se guardan como fotos 2, 3, 4. del producto.</small>"}
     </div>`;
   };
 
