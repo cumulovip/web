@@ -86,10 +86,19 @@
         <label class="profile-form__field">Nombre del evento
           <input name="nombre" type="text" maxlength="180" required>
         </label>
+        <label class="profile-form__field">Categoría
+          <select name="categoria" required></select>
+        </label>
+        <label class="profile-form__field">Subcategoría
+          <select name="subcategoria" required disabled></select>
+        </label>
         <fieldset class="profile-form__field profile-form__categories">
-          <legend>Categorías</legend>
-          <div class="profile-form__checks" data-event-categories></div>
+          <legend>Etiquetas</legend>
+          <div class="profile-form__checks" data-event-tags></div>
         </fieldset>
+        <label class="profile-form__field">Ciudad
+          <input name="ciudad" type="text" maxlength="120" required>
+        </label>
         <label class="profile-form__field">Lugar
           <input name="lugar" type="text" maxlength="200" required>
         </label>
@@ -304,20 +313,48 @@
   };
 
   const eventCategoryLabels = () => (
-    Array.isArray(CONFIG.eventCategories) ? CONFIG.eventCategories.map((category) => category.label) : []
+    typeof window.Cumulo.getEventTypeOptions === "function"
+      ? window.Cumulo.getEventTypeOptions()
+      : []
   );
 
-  const populateEventCategories = () => {
-    const container = eventForm.querySelector("[data-event-categories]");
-    if (!container) return;
-    container.innerHTML = eventCategoryLabels()
-      .map((category) => `
+  const populateEventFormOptions = () => {
+    const categorySelect = eventForm.querySelector('[name="categoria"]');
+    const subcategorySelect = eventForm.querySelector('[name="subcategoria"]');
+    const tagsContainer = eventForm.querySelector("[data-event-tags]");
+    if (categorySelect) {
+      categorySelect.innerHTML = `<option value="" disabled selected>Selecciona una categoría</option>` +
+        eventCategoryLabels().map((category) => (
+          `<option value="${escapeHTML(category)}">${escapeHTML(category)}</option>`
+        )).join("");
+    }
+    const updateSubcategories = () => {
+      if (!subcategorySelect) return;
+      const options = typeof window.Cumulo.getEventSubcategoryOptions === "function"
+        ? window.Cumulo.getEventSubcategoryOptions(categorySelect ? categorySelect.value : "")
+        : [];
+      subcategorySelect.innerHTML = `<option value="" disabled selected>Selecciona una subcategoría</option>` +
+        options.map((option) => (
+          `<option value="${escapeHTML(option.label)}">${escapeHTML(option.label)}</option>`
+        )).join("");
+      subcategorySelect.disabled = !options.length;
+      if (!options.length) subcategorySelect.value = "";
+    };
+    if (categorySelect) {
+      categorySelect.onchange = updateSubcategories;
+      updateSubcategories();
+    }
+    if (tagsContainer) {
+      const tags = typeof window.Cumulo.getEventTagOptions === "function"
+        ? window.Cumulo.getEventTagOptions()
+        : [];
+      tagsContainer.innerHTML = tags.map((tag) => `
         <label class="profile-check">
-          <input type="checkbox" name="categorias" value="${escapeHTML(category)}">
-          <span>${escapeHTML(category)}</span>
+          <input type="checkbox" name="etiquetas" value="${escapeHTML(tag)}">
+          <span>${escapeHTML(tag)}</span>
         </label>
-      `)
-      .join("");
+      `).join("");
+    }
   };
 
   const requestAddEvent = async (values) => {
@@ -340,7 +377,10 @@
           token: getAdminSessionToken(),
           nombre: values.nombre,
           fecha: values.fecha,
-          categorias: values.categorias,
+          categoria: values.categoria,
+          subcategoria: values.subcategoria,
+          etiquetas: values.etiquetas,
+          ciudad: values.ciudad,
           lugar: values.lugar,
           descripcion: values.descripcion
         })
@@ -367,7 +407,7 @@
     if (!currentProfile || !adminEmails.has(normalizeEmail(currentProfile.email)) || !isEditingMode() || !getAdminSessionToken()) return;
     setDropdownOpen(false);
     eventForm.reset();
-    populateEventCategories();
+    populateEventFormOptions();
     setEventStatus("", "error");
     const submitButton = eventForm.querySelector('[type="submit"]');
     if (submitButton) {
@@ -627,23 +667,37 @@
     const values = {
       fecha: String(formData.get("fecha") || "").trim(),
       nombre: String(formData.get("nombre") || "").trim(),
-      categorias: formData.getAll("categorias").map((value) => String(value || "").trim()).filter(Boolean),
+      categoria: String(formData.get("categoria") || "").trim(),
+      subcategoria: String(formData.get("subcategoria") || "").trim(),
+      etiquetas: formData.getAll("etiquetas").map((value) => String(value || "").trim()).filter(Boolean),
+      ciudad: String(formData.get("ciudad") || "").trim(),
       lugar: String(formData.get("lugar") || "").trim(),
       descripcion: String(formData.get("descripcion") || "").trim()
     };
     const imageFileValue = formData.get("contentImage");
     const imageFile = imageFileValue instanceof File && imageFileValue.name ? imageFileValue : null;
-    if (!values.fecha || !values.nombre || !values.lugar || !values.descripcion) {
+    if (!values.fecha || !values.nombre || !values.categoria || !values.subcategoria ||
+        !values.ciudad || !values.lugar || !values.descripcion) {
       setEventStatus("Completa todos los campos para guardar el evento.", "error");
       return;
     }
-    if (!values.categorias.length) {
-      setEventStatus("Selecciona al menos una categoría.", "error");
+    const allowedCategories = eventCategoryLabels();
+    if (!allowedCategories.includes(values.categoria)) {
+      setEventStatus("Selecciona una categoría válida.", "error");
       return;
     }
-    const allowedCategories = eventCategoryLabels();
-    if (values.categorias.some((category) => !allowedCategories.includes(category))) {
-      setEventStatus("Selecciona únicamente las categorías disponibles.", "error");
+    const allowedSubcategories = typeof window.Cumulo.getEventSubcategoryOptions === "function"
+      ? window.Cumulo.getEventSubcategoryOptions(values.categoria).map((option) => option.label)
+      : [];
+    if (!allowedSubcategories.includes(values.subcategoria)) {
+      setEventStatus("Selecciona una subcategoría válida para la categoría elegida.", "error");
+      return;
+    }
+    const allowedTags = typeof window.Cumulo.getEventTagOptions === "function"
+      ? window.Cumulo.getEventTagOptions()
+      : [];
+    if (values.etiquetas.some((tag) => !allowedTags.includes(tag))) {
+      setEventStatus("Selecciona únicamente las etiquetas disponibles.", "error");
       return;
     }
 

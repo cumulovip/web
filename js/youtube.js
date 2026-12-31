@@ -4,7 +4,6 @@
   const { CONFIG, fetchSheet, escapeHTML, renderState, observeReveals } = window.Cumulo;
 
   const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
-  const ALL_CATEGORY = "Todos";
   const PUBLIC_CATEGORIES = ["Conferencias", "Astrolecturas"];
   const ADMIN_CATEGORIES = ["Domo", "VIP"];
   const ALL_COLLECTIONS = "Todas";
@@ -109,11 +108,17 @@
         return compareVideosByViews(a, b);
       });
     }
-    if (sort === "duration-desc") {
-      return sorted.sort((a, b) => (
-        (getDurationSeconds(b.duracion) - getDurationSeconds(a.duracion)) ||
-        compareVideosByViews(a, b)
-      ));
+    if (sort === "duration-desc" || sort === "duration-asc") {
+      const shortestFirst = sort === "duration-asc";
+      return sorted.sort((a, b) => {
+        const durationA = getDurationSeconds(a.duracion);
+        const durationB = getDurationSeconds(b.duracion);
+        if (!durationA && !durationB) return compareVideosByViews(a, b);
+        if (!durationA) return 1;
+        if (!durationB) return -1;
+        return (shortestFirst ? durationA - durationB : durationB - durationA) ||
+          compareVideosByViews(a, b);
+      });
     }
     return sorted.sort(compareVideosByViews);
   };
@@ -132,7 +137,7 @@
 
     let videos = [];
     let categories = [];
-    let activeCategory = ALL_CATEGORY;
+    let activeCategory = "";
     let activeCollection = ALL_COLLECTIONS;
     let selectedId = null;
     let playingId = null;
@@ -298,15 +303,14 @@
     };
 
     const getAvailableCategories = () => [
-      ALL_CATEGORY,
       ...PUBLIC_CATEGORIES,
       ...(canViewAdminCategories() ? ADMIN_CATEGORIES : [])
     ];
 
     const rebuildCategories = () => {
       categories = getAvailableCategories();
-      if (!categories.includes(activeCategory)) {
-        activeCategory = ALL_CATEGORY;
+      if (activeCategory && !categories.includes(activeCategory)) {
+        activeCategory = "";
         activeCollection = ALL_COLLECTIONS;
       }
       if (activeCategory !== "Astrolecturas") {
@@ -324,13 +328,13 @@
         button.textContent = category;
         button.setAttribute("aria-pressed", String(category === activeCategory));
         button.addEventListener("click", () => {
-          const changed = activeCategory !== category;
-          activeCategory = category;
-          if (changed) activeCollection = ALL_COLLECTIONS;
+          const selecting = activeCategory !== category;
+          activeCategory = selecting ? category : "";
+          activeCollection = ALL_COLLECTIONS;
           renderCategories();
           renderCollections();
           renderGallery();
-          if (changed && category === "Astrolecturas") {
+          if (selecting && category === "Astrolecturas") {
             window.CumuloPoints?.awardNavigation?.("grabaciones_playlist_astrolecturas");
           }
         });
@@ -371,7 +375,7 @@
       const sort = sortSelect ? sortSelect.value : "views-desc";
       const visibleVideos = videos.filter((video) => canViewAdminCategories() || PUBLIC_CATEGORIES.includes(video.categoria));
       const filtered = sortVideos(visibleVideos.filter((video) => {
-        if (activeCategory !== ALL_CATEGORY && video.categoria !== activeCategory) return false;
+        if (activeCategory && video.categoria !== activeCategory) return false;
         if (
           activeCategory === "Astrolecturas" &&
           activeCollection !== ALL_COLLECTIONS &&
@@ -394,12 +398,16 @@
             ? "Sin videos para tu búsqueda"
             : hasCollection
               ? "Sin videos en esta colección"
-              : "Sin videos en esta categoría",
+              : activeCategory
+                ? "Sin videos en esta categoría"
+                : "Sin videos disponibles",
           message: hasSearch
             ? "Prueba con otro término o cambia de categoría."
             : hasCollection
               ? "Elige otra colección o vuelve a Todas."
-              : "Selecciona otra categoría para explorar más contenidos."
+              : activeCategory
+                ? "Selecciona otra categoría para explorar más contenidos."
+                : "Vuelve más tarde para descubrir nuevas grabaciones."
         });
         return;
       }
@@ -506,7 +514,7 @@
         videos = maxVideos > 0
           ? sortVideos(normalizedVideos, "views-desc").slice(0, maxVideos)
           : normalizedVideos;
-        activeCategory = ALL_CATEGORY;
+        activeCategory = "";
         activeCollection = ALL_COLLECTIONS;
         rebuildCategories();
         renderCategories();

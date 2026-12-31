@@ -119,10 +119,22 @@
         <label class="profile-form__field">Descripción
           <textarea name="description" maxlength="2000" required></textarea>
         </label>
+        <label class="profile-form__field">Categoría
+          <select name="categoria" required></select>
+        </label>
+        <label class="profile-form__field">Subcategoría
+          <select name="subcategoria" required disabled></select>
+        </label>
         <fieldset class="profile-form__field profile-form__categories">
-          <legend>Categorías</legend>
-          <div class="profile-form__checks" data-calendar-event-categories></div>
+          <legend>Etiquetas</legend>
+          <div class="profile-form__checks" data-calendar-event-tags></div>
         </fieldset>
+        <label class="profile-form__field">Ciudad
+          <input name="ciudad" type="text" maxlength="120" required>
+        </label>
+        <label class="profile-form__field">Lugar
+          <input name="lugar" type="text" maxlength="200" required>
+        </label>
         <label class="profile-form__field">Cupos disponibles
           <input name="cupos" type="number" min="1" step="1" inputmode="numeric" required>
         </label>
@@ -139,12 +151,36 @@
   const createEventForm = createEventDialog.querySelector("[data-calendar-event-form]");
   const createEventStatus = createEventDialog.querySelector("[data-calendar-event-status]");
   const createEventSubmit = createEventForm.querySelector('[type="submit"]');
-  const createEventCategories = createEventForm.querySelector("[data-calendar-event-categories]");
-  const eventCategoryOptions = window.Cumulo.CONFIG.eventCategories.map((category) => category.label);
-  createEventCategories.innerHTML = eventCategoryOptions.map((category) => `
+  const createEventCategory = createEventForm.querySelector('[name="categoria"]');
+  const createEventSubcategory = createEventForm.querySelector('[name="subcategoria"]');
+  const createEventTags = createEventForm.querySelector("[data-calendar-event-tags]");
+  const eventCategoryOptions = typeof window.Cumulo.getEventTypeOptions === "function"
+    ? window.Cumulo.getEventTypeOptions()
+    : [];
+  const eventTagOptions = typeof window.Cumulo.getEventTagOptions === "function"
+    ? window.Cumulo.getEventTagOptions()
+    : [];
+  createEventCategory.innerHTML = `<option value="" disabled selected>Selecciona una categoría</option>` +
+    eventCategoryOptions.map((category) => (
+      `<option value="${escapeHTML(category)}">${escapeHTML(category)}</option>`
+    )).join("");
+  const updateCreateEventSubcategories = () => {
+    const options = typeof window.Cumulo.getEventSubcategoryOptions === "function"
+      ? window.Cumulo.getEventSubcategoryOptions(createEventCategory.value)
+      : [];
+    createEventSubcategory.innerHTML = `<option value="" disabled selected>Selecciona una subcategoría</option>` +
+      options.map((option) => (
+        `<option value="${escapeHTML(option.label)}">${escapeHTML(option.label)}</option>`
+      )).join("");
+    createEventSubcategory.disabled = !options.length;
+    if (!options.length) createEventSubcategory.value = "";
+  };
+  createEventCategory.addEventListener("change", updateCreateEventSubcategories);
+  updateCreateEventSubcategories();
+  createEventTags.innerHTML = eventTagOptions.map((tag) => `
     <label class="profile-check">
-      <input type="checkbox" name="categories" value="${escapeHTML(category)}">
-      <span>${escapeHTML(category)}</span>
+      <input type="checkbox" name="etiquetas" value="${escapeHTML(tag)}">
+      <span>${escapeHTML(tag)}</span>
     </label>
   `).join("");
   const setCreateEventStatus = (message) => {
@@ -163,6 +199,7 @@
     const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     dateInput.min = today;
     dateInput.value = today;
+    updateCreateEventSubcategories();
     if (!createEventDialog.open) createEventDialog.showModal();
     createEventForm.querySelector('[name="title"]').focus();
   });
@@ -186,11 +223,26 @@
       startTime: String(formData.get("startTime") || "").trim(),
       endTime: String(formData.get("endTime") || "").trim(),
       description: String(formData.get("description") || "").trim(),
-      cupos: String(formData.get("cupos") || "").trim(),
-      categories: formData.getAll("categories").map((category) => String(category).trim()).filter(Boolean)
+      categoria: String(formData.get("categoria") || "").trim(),
+      subcategoria: String(formData.get("subcategoria") || "").trim(),
+      etiquetas: formData.getAll("etiquetas").map((tag) => String(tag).trim()).filter(Boolean),
+      ciudad: String(formData.get("ciudad") || "").trim(),
+      lugar: String(formData.get("lugar") || "").trim(),
+      cupos: String(formData.get("cupos") || "").trim()
     };
-    if (!values.categories.length) {
-      setCreateEventStatus("Selecciona al menos una categoría.");
+    const allowedSubcategories = typeof window.Cumulo.getEventSubcategoryOptions === "function"
+      ? window.Cumulo.getEventSubcategoryOptions(values.categoria).map((option) => option.label)
+      : [];
+    if (!eventCategoryOptions.includes(values.categoria) || !allowedSubcategories.includes(values.subcategoria)) {
+      setCreateEventStatus("Selecciona una categoría y una subcategoría válidas.");
+      return;
+    }
+    if (!values.ciudad || !values.lugar) {
+      setCreateEventStatus("Completa la ciudad y el lugar del evento.");
+      return;
+    }
+    if (values.etiquetas.some((tag) => !eventTagOptions.includes(tag))) {
+      setCreateEventStatus("Selecciona únicamente las etiquetas disponibles.");
       return;
     }
     if (Boolean(values.startTime) !== Boolean(values.endTime)) {
@@ -826,7 +878,8 @@
     const spots = document.createElement("p");
     const backBody = document.createElement("div");
     const title = document.createElement("h3");
-    const locationText = document.createElement("p");
+    const cityText = document.createElement("p");
+    const placeText = document.createElement("p");
     const description = document.createElement("p");
     const actions = document.createElement("div");
     const attendanceAction = document.createElement("button");
@@ -882,10 +935,15 @@
     title.className = "event-card__title event-flip-card__title";
     title.textContent = event.title;
     backBody.appendChild(title);
-    if (event.location) {
-      locationText.className = "event-flip-card__location";
-      locationText.textContent = `Lugar: ${event.location}`;
-      backBody.appendChild(locationText);
+    if (event.ciudad) {
+      cityText.className = "event-flip-card__location";
+      cityText.textContent = `Ciudad: ${event.ciudad}`;
+      backBody.appendChild(cityText);
+    }
+    if (event.lugar) {
+      placeText.className = "event-flip-card__location";
+      placeText.textContent = `Lugar: ${event.lugar}`;
+      backBody.appendChild(placeText);
     }
     if (event.description) {
       description.className = "event-card__desc event-flip-card__description";
@@ -963,10 +1021,13 @@
           eventDate: event.eventDate,
           startTime: event.allDay ? "" : event.startTime,
           endTime: event.allDay ? "" : event.endTime,
-          location: event.location,
+          categoria: event.categoria,
+          subcategoria: event.subcategoria,
+          etiquetas: event.etiquetas,
+          ciudad: event.ciudad,
+          lugar: event.lugar,
           description: event.description,
-          cupos: event.cupos,
-          categories: event.categories
+          cupos: event.cupos
         }
       });
     }
@@ -978,21 +1039,81 @@
   let loadSequence = 0;
   let silentRefreshInFlight = false;
 
-  const normalizeUpcomingEvent = (event) => ({
-    ...event,
-    eventId: String(event.eventId || ""),
-    title: String(event.title || "").trim(),
-    description: String(event.description || "").trim(),
-    startTime: String(event.startTime || ""),
-    endTime: String(event.endTime || ""),
-    allDay: Boolean(event.allDay),
-    eventDate: String(event.eventDate || ""),
-    posterUrl: String(event.posterUrl || ""),
-    location: String(event.location || ""),
-    cupos: Number.isInteger(Number(event.cupos)) && Number(event.cupos) > 0 ? Number(event.cupos) : null,
-    cuposDisponibles: normalizeAvailableSpots(event.cuposDisponibles),
-    categories: Array.isArray(event.categories) ? event.categories : []
-  });
+  const normalizeTaxonomyKey = (value) => String(value || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  const normalizeUpcomingEvent = (event) => {
+    const legacyCategories = Array.isArray(event.categories)
+      ? event.categories
+      : (Array.isArray(event.categorias) ? event.categorias : []);
+    const resolveType = (value) => {
+      const key = normalizeTaxonomyKey(value);
+      if (!key) return "";
+      return eventCategoryOptions.find((option) => normalizeTaxonomyKey(option) === key) || "";
+    };
+    const allSubcategories = typeof window.Cumulo.getEventSubcategoryOptions === "function"
+      ? window.Cumulo.getEventSubcategoryOptions()
+      : [];
+    const resolveSubcategory = (value) => {
+      const key = normalizeTaxonomyKey(value);
+      if (!key) return null;
+      return allSubcategories.find((option) => (
+        normalizeTaxonomyKey(option.label) === key ||
+        normalizeTaxonomyKey(option.value) === key
+      )) || null;
+    };
+    let subcategoryOption = resolveSubcategory(event.subcategoria);
+    if (!subcategoryOption) {
+      subcategoryOption = legacyCategories.map(resolveSubcategory).find(Boolean) || null;
+    }
+    const legacySemillero = legacyCategories.some((category) => (
+      normalizeTaxonomyKey(category) === normalizeTaxonomyKey("Actividades del semillero")
+    ));
+    let categoria = resolveType(event.categoria);
+    if (!categoria) {
+      if (subcategoryOption) categoria = subcategoryOption.category;
+      else if (legacySemillero) categoria = "Actividades del semillero";
+      else if (legacyCategories.length) categoria = "Eventos externos";
+    }
+    const subcategoria = subcategoryOption
+      ? subcategoryOption.label
+      : String(event.subcategoria || "").trim();
+    const rawTags = Array.isArray(event.etiquetas)
+      ? event.etiquetas
+      : String(event.etiquetas || "").split(/[,;\n]+/);
+    const etiquetas = [];
+    rawTags.forEach((rawTag) => {
+      String(rawTag || "").trim().split(/[,;\n]+/).forEach((text) => {
+        if (!text) return;
+        const key = normalizeTaxonomyKey(text);
+        const match = eventTagOptions.find((tag) => normalizeTaxonomyKey(tag) === key);
+        const tag = match || text;
+        if (!etiquetas.includes(tag)) etiquetas.push(tag);
+      });
+    });
+    return {
+      ...event,
+      eventId: String(event.eventId || ""),
+      title: String(event.title || "").trim(),
+      description: String(event.description || "").trim(),
+      startTime: String(event.startTime || ""),
+      endTime: String(event.endTime || ""),
+      allDay: Boolean(event.allDay),
+      eventDate: String(event.eventDate || ""),
+      posterUrl: String(event.posterUrl || ""),
+      categoria,
+      subcategoria,
+      etiquetas,
+      ciudad: String(event.ciudad || "").trim(),
+      lugar: String(event.lugar || event.location || "").trim(),
+      categories: [categoria, subcategoria].filter(Boolean),
+      cupos: Number.isInteger(Number(event.cupos)) && Number(event.cupos) > 0 ? Number(event.cupos) : null,
+      cuposDisponibles: normalizeAvailableSpots(event.cuposDisponibles)
+    };
+  };
 
   const syncOpenSignupEvent = (events) => {
     if (!currentEvent) return;

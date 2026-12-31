@@ -186,17 +186,24 @@
         <div class="section-head" data-reveal>
           <h2 class="section-title" id="cv-title">Hoja de vida de <span>eventos</span></h2>
           <p class="section-lead" id="cvLead">Eventos y actividades de Cúmulo Bogotá registrados en la hoja de vida. Haz clic en las actividades del semillero para girar su ficha; los eventos externos abren una ventana con la información completa y una galería de imágenes.</p>
-          <div class="chip-row cv-type-switch" id="cvTypeSwitch" role="group" aria-label="Tipo de evento">
-            <button class="chip is-active" type="button" data-cv-type="externos" aria-pressed="true">Eventos externos</button>
-            <button class="chip" type="button" data-cv-type="semillero" aria-pressed="false">Actividades del semillero</button>
-          </div>
           <div class="section-actions admin-create-actions" hidden>
             <button class="btn btn--ghost admin-create-button" id="createEventButton" type="button" hidden>Agregar una actividad</button>
           </div>
         </div>
+        <div class="cv-toolbar" data-reveal>
+          <p class="filters__count cv-filters__count" id="cvCount" aria-live="polite"></p>
+          <div class="chip-row cv-type-switch" id="cvTypeSwitch" role="group" aria-label="Tipo de evento">
+            <button class="chip is-active" type="button" data-cv-type="externos" aria-pressed="true">Eventos externos</button>
+            <button class="chip" type="button" data-cv-type="semillero" aria-pressed="false">Actividades del semillero</button>
+          </div>
+          <label class="search-field cv-filters__search" for="cvSearch">
+            <span class="search-field__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span>
+            <input class="search-input" id="cvSearch" type="search" placeholder="Buscar eventos..." aria-label="Buscar eventos de la hoja de vida" autocomplete="off">
+          </label>
+        </div>
         <div class="cv-filters" id="cvFilters" data-reveal>
           <div class="cv-filters__group cv-filters__group--category">
-            <select class="select" id="cvCategory" aria-label="Filtrar por categoría" disabled></select>
+            <select class="select" id="cvCategory" aria-label="Filtrar por subcategoría" disabled></select>
           </div>
           <div class="cv-filters__group cv-filters__group--city">
             <select class="select" id="cvCity" aria-label="Filtrar por ciudad" disabled></select>
@@ -204,18 +211,13 @@
           <div class="cv-filters__group cv-filters__group--year">
             <select class="select" id="cvYear" aria-label="Filtrar por año" disabled></select>
           </div>
-          <p class="filters__count cv-filters__count" id="cvCount" aria-live="polite"></p>
-          <label class="search-field cv-filters__search" for="cvSearch">
-            <span class="search-field__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></span>
-            <input class="search-input" id="cvSearch" type="search" placeholder="Buscar eventos..." aria-label="Buscar eventos de la hoja de vida" autocomplete="off">
-          </label>
-          <button class="btn btn--ghost btn--sm" id="cvClearFilters" type="button">Reiniciar</button>
-          <div class="view-layout-toggle cv-filters__layout" data-layout-controls data-layout-target="cvEventsGrid" role="group" aria-label="Presentación de la hoja de vida">
-            <button class="view-layout-toggle__button is-active" type="button" data-layout-option="list" aria-label="Vista de lista" title="Vista de lista" aria-pressed="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>
-            </button>
-            <button class="view-layout-toggle__button" type="button" data-layout-option="thumbnails" aria-label="Vista de miniaturas" title="Vista de miniaturas" aria-pressed="false">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <button class="btn btn--ghost btn--sm cv-reset-button" id="cvClearFilters" type="button" aria-label="Reiniciar filtros" title="Reiniciar filtros">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          </button>
+          <div class="view-layout-toggle cv-filters__layout" data-layout-controls data-layout-target="cvEventsGrid">
+            <button class="view-layout-toggle__button" type="button" data-layout-toggle data-layout-current="list" aria-label="Cambiar a vista de miniaturas" title="Cambiar a vista de miniaturas" aria-pressed="false">
+              <svg class="view-layout-toggle__icon view-layout-toggle__icon--list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>
+              <svg class="view-layout-toggle__icon view-layout-toggle__icon--thumbnails" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
             </button>
           </div>
           <label class="cv-sort" for="cvSort" title="Ordenar eventos">
@@ -264,23 +266,22 @@
             <input class="search-input" id="youtubeSearch" type="search" placeholder="Buscar videos..." aria-label="Buscar videos" autocomplete="off">
           </label>
           <span class="filters__count" id="youtubeCount" aria-live="polite"></span>
-          <div class="view-layout-toggle" data-layout-controls data-layout-target="youtubeGrid" role="group" aria-label="Presentación de grabaciones">
-            <button class="view-layout-toggle__button is-active" type="button" data-layout-option="list" aria-label="Vista de lista" title="Vista de lista" aria-pressed="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>
-            </button>
-            <button class="view-layout-toggle__button" type="button" data-layout-option="thumbnails" aria-label="Vista de miniaturas" title="Vista de miniaturas" aria-pressed="false">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <div class="view-layout-toggle" data-layout-controls data-layout-target="youtubeGrid">
+            <button class="view-layout-toggle__button" type="button" data-layout-toggle data-layout-current="list" aria-label="Cambiar a vista de miniaturas" title="Cambiar a vista de miniaturas" aria-pressed="false">
+              <svg class="view-layout-toggle__icon view-layout-toggle__icon--list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>
+              <svg class="view-layout-toggle__icon view-layout-toggle__icon--thumbnails" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
             </button>
           </div>
           <label class="youtube-sort" for="youtubeSort" title="Ordenar grabaciones">
             <span class="youtube-sort__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M6 12h12"/><path d="M10 18h4"/></svg></span>
             <span class="sr-only">Ordenar grabaciones</span>
             <select class="select" id="youtubeSort">
-              <option value="name-asc">Por nombre</option>
+              <option value="name-asc">Por nombre (A-Z)</option>
               <option value="date-desc">Más recientes primero</option>
               <option value="date-asc">Más antiguos primero</option>
               <option value="views-desc" selected>Por visualizaciones</option>
-              <option value="duration-desc">Por duración</option>
+              <option value="duration-asc">Más cortos primero</option>
+              <option value="duration-desc">Más largos primero</option>
             </select>
           </label>
         </div>

@@ -207,19 +207,27 @@
     }
   };
 
-    const OTHER_CITIES = [
-      "Palmira", "Fómeque", "Villa de Leyva", "Cajicá", "Mosquera",
-      "Chía", "Villavieja", "Prado", "Macaravita", "Ráquira", "Sopó", "Tocancipá"
-    ];
-
-    const getCityLabel = (event) => String(event.lugar || "").trim();
+    const normalizeCategory = (value) => String(value || "")
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+    const getCityLabel = (event) => String(event.ciudad || "").trim();
+    const getPlaceLabel = (event) => String(event.lugar || "").trim();
+    const isSemilleroEvent = (event) => (
+      normalizeCategory(event.categoria) === normalizeCategory("Actividades del semillero") ||
+      (Array.isArray(event.categorias) && event.categorias.some(
+        (category) => normalizeCategory(category) === normalizeCategory("Actividades del semillero")
+      ))
+    );
 
     const getRegion = (event) => {
       const place = getCityLabel(event);
-      if (/virtual/i.test(place)) return "virtual";
-      const text = `${place} ${event.nombre || ""}`.toLowerCase();
-      if (OTHER_CITIES.some((city) => text.includes(city.toLowerCase()))) return "fuera-bogota";
-      return "bogota";
+      const key = normalizeCategory(place);
+      if (!key) return "bogota";
+      if (/virtual/.test(key)) return "virtual";
+      if (/^bogota(?:\b|$)/.test(key)) return "bogota";
+      return "fuera-bogota";
     };
 
     const createEventCard = (event, index) => {
@@ -232,9 +240,8 @@
     const detailUrl = `evento.html?id=${encodeURIComponent(title)}`;
     const description = event.descripcion || "";
     const cityLabel = getCityLabel(event);
-    const isSemillero = Array.isArray(event.categorias) && event.categorias.some(
-      (category) => normalizeCategory(category) === normalizeCategory("Actividades del semillero")
-    );
+    const placeLabel = getPlaceLabel(event);
+    const isSemillero = isSemilleroEvent(event);
     const dateText = isSemillero
       ? formatSemilleroDate(event.fechaTexto || "")
       : formatEventDate(event.fechaTexto || "");
@@ -260,8 +267,9 @@
           <div class="event-flip-card__face event-flip-card__back">
             <div class="event-flip-card__back-body">
               <h3 class="event-card__title event-flip-card__title">${escapeHTML(title)}</h3>
-              ${cityLabel ? `<p class="event-flip-card__location">Lugar: ${escapeHTML(cityLabel)}</p>` : ""}
               ${dateText ? `<p class="event-flip-card__meta">${escapeHTML(dateText)}</p>` : ""}
+              ${cityLabel ? `<p class="event-flip-card__location">Ciudad: ${escapeHTML(cityLabel)}</p>` : ""}
+              ${placeLabel ? `<p class="event-flip-card__location">Lugar: ${escapeHTML(placeLabel)}</p>` : ""}
               ${description ? `<p class="event-card__desc event-flip-card__description">${escapeHTML(description)}</p>` : ""}
             </div>
           </div>
@@ -292,9 +300,10 @@
           </div>
           <div class="event-card__body">
             <h3 class="event-card__title">${escapeHTML(title)}</h3>
-            ${dateText || cityLabel ? `<div class="event-card__when">
-              ${cityLabel ? `<p class="event-card__city">${escapeHTML(cityLabel)}</p>` : ""}
+            ${dateText || cityLabel || placeLabel ? `<div class="event-card__when">
               ${dateText ? `<p class="event-card__date">${escapeHTML(dateText)}</p>` : ""}
+              ${cityLabel ? `<p class="event-card__city">${escapeHTML(cityLabel)}</p>` : ""}
+              ${placeLabel ? `<p class="event-card__place">${escapeHTML(placeLabel)}</p>` : ""}
             </div>` : ""}
             ${description ? `<p class="event-card__desc">${escapeHTML(description)}</p>` : ""}
           </div>
@@ -317,17 +326,16 @@
   ];
 
   const CV_CATEGORIES = Array.isArray(CONFIG.eventCategories) ? CONFIG.eventCategories : [];
-  const CV_EXTERNAL_CATEGORIES = CV_CATEGORIES.filter((category) => !category.semilleroOnly && !category.semilleroMarker);
-  const CV_SEMILLERO_CATEGORIES = [
-    "astrolecturas", "conferencias", "capacitaciones", "talleres", "astrocine",
-    "visitas-a-observatorios", "observacion-por-telescopio"
-  ].map((value) => CV_CATEGORIES.find((category) => category.value === value)).filter(Boolean);
-  const SEMILLERO_MARKER = "Actividades del semillero";
-  const normalizeCategory = (value) => String(value || "")
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
+  const CV_SUBCATEGORIES = CV_CATEGORIES.flatMap((category) => (
+    Array.isArray(category.subcategories) ? category.subcategories : []
+  ));
+  const getCategoriesForType = (type) => {
+    const categoryLabel = type === "semillero" ? "Actividades del semillero" : "Eventos externos";
+    const category = CV_CATEGORIES.find((item) => (
+      normalizeCategory(item.label) === normalizeCategory(categoryLabel)
+    ));
+    return category && Array.isArray(category.subcategories) ? category.subcategories : [];
+  };
 
   const initCV = () => {
     const grid = document.getElementById("cvEventsGrid");
@@ -403,9 +411,13 @@
     const matchesRegion = (value, event) => !value || getRegion(event) === value;
     const matchesEventSearch = (event, value) => matchesSearchTokens([
       event.nombre,
+      event.ciudad,
       event.lugar,
       event.descripcion,
       event.fechaTexto,
+      event.categoria,
+      event.subcategoria,
+      ...(Array.isArray(event.etiquetas) ? event.etiquetas : []),
       ...(Array.isArray(event.categorias) ? event.categorias : [])
     ], getSearchTokens(value));
     const populateOptions = (select, placeholderLabel, options, selectedValue) => {
@@ -414,56 +426,71 @@
       const clearOption = selectedValue
         ? '<option value="">Quitar filtro</option>'
         : "";
-      const rendered = options.map((option) => (
-        `<option value="${escapeHTML(option.value)}">${escapeHTML(option.label)}</option>`
-      )).join("");
+      const rendered = options.map((option) => {
+        const label = Number.isFinite(option.count)
+          ? `${option.label} (${option.count})`
+          : option.label;
+        return `<option value="${escapeHTML(option.value)}">${escapeHTML(label)}</option>`;
+      }).join("");
       select.innerHTML = `${placeholder}${clearOption}${rendered}`;
       select.disabled = !options.length;
       select.value = selectedValue || "";
     };
-    const matchesCategoryValue = (event, category) => {
-      if (!category) return true;
-      const categories = Array.isArray(event.categorias) ? event.categorias : [];
-      return categories.some((eventCategory) => {
-        const key = normalizeCategory(eventCategory);
-        return [category.label].concat(category.aliases || []).some((value) => normalizeCategory(value) === key);
-      });
+    const matchesCategoryValue = (event, subcategory) => {
+      if (!subcategory) return true;
+      const keys = [
+        event.subcategoria,
+        event.categoria,
+        ...(Array.isArray(event.categorias) ? event.categorias : [])
+      ].map(normalizeCategory).filter(Boolean);
+      return [subcategory.label].concat(subcategory.aliases || [])
+        .some((value) => keys.includes(normalizeCategory(value)));
     };
-    const matchesCategory = (event) => {
-      if (!filters.category) return true;
-      const category = CV_CATEGORIES.find((item) => item.value === filters.category);
-      if (!category) return true;
-      return matchesCategoryValue(event, category);
+    const matchesCategory = (event, categoryValue = filters.category) => {
+      if (!categoryValue) return true;
+      const subcategory = CV_SUBCATEGORIES.find((item) => item.value === categoryValue);
+      if (!subcategory) return true;
+      return matchesCategoryValue(event, subcategory);
     };
-    const hasSemilleroMarker = (event) => (
-      Array.isArray(event.categorias) &&
-      event.categorias.some((category) => normalizeCategory(category) === normalizeCategory(SEMILLERO_MARKER))
-    );
     const matchesType = (event, type) => (
-      type === "semillero" ? hasSemilleroMarker(event) : !hasSemilleroMarker(event)
+      type === "semillero" ? isSemilleroEvent(event) : !isSemilleroEvent(event)
     );
-    const matchesActiveFilters = (event) => (
-      matchesType(event, filters.type) &&
-      matchesRegion(filters.city, event) &&
-      (!filters.year || getEventYear(event) === filters.year) &&
-      matchesCategory(event)
-    );
+    const matchesFilters = (event, overrides = {}) => {
+      const city = Object.prototype.hasOwnProperty.call(overrides, "city") ? overrides.city : filters.city;
+      const year = Object.prototype.hasOwnProperty.call(overrides, "year") ? overrides.year : filters.year;
+      const category = Object.prototype.hasOwnProperty.call(overrides, "category") ? overrides.category : filters.category;
+      return matchesType(event, filters.type) &&
+        matchesRegion(city, event) &&
+        (!year || getEventYear(event) === year) &&
+        matchesCategory(event, category);
+    };
+    const matchesActiveFilters = (event) => matchesFilters(event);
     const syncFilterOptions = () => {
-      const cityOptions = CV_REGIONS.map((region) => ({ ...region }));
-      const years = new Set(events.map(getEventYear).filter(Boolean));
+      const categories = getCategoriesForType(filters.type);
+      if (!categories.some((category) => category.value === filters.category)) filters.category = "";
+      const cityOptions = CV_REGIONS.map((region) => ({
+        ...region,
+        count: events.filter((event) => matchesFilters(event, { city: region.value })).length
+      }));
+      const years = new Set(
+        events.filter((event) => matchesType(event, filters.type)).map(getEventYear).filter(Boolean)
+      );
       const yearOptions = Array.from(years)
         .sort((a, b) => Number(b) - Number(a))
-        .map((year) => ({ value: year, label: year }));
-      const categories = filters.type === "semillero" ? CV_SEMILLERO_CATEGORIES : CV_EXTERNAL_CATEGORIES;
-      if (!categories.some((category) => category.value === filters.category)) filters.category = "";
+        .map((year) => ({
+          value: year,
+          label: year,
+          count: events.filter((event) => matchesFilters(event, { year })).length
+        }));
       const categoryOptions = categories.map((category) => ({
         value: category.value,
-        label: category.label
+        label: category.label,
+        count: events.filter((event) => matchesFilters(event, { category: category.value })).length
       }));
 
       populateOptions(citySelect, "Ciudades", cityOptions, filters.city);
       populateOptions(yearSelect, "Años", yearOptions, filters.year);
-      populateOptions(categorySelect, "Categorías", categoryOptions, filters.category);
+      populateOptions(categorySelect, "Subcategorías", categoryOptions, filters.category);
       syncControls();
     };
     const syncControls = () => {

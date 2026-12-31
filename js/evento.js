@@ -10,8 +10,9 @@
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
   const isSemilleroEvent = (event) => (
-    Array.isArray(event.categorias) &&
-    event.categorias.some((category) => normalizeCategory(category) === normalizeCategory("Actividades del semillero"))
+    normalizeCategory(event && event.categoria) === normalizeCategory("Actividades del semillero") ||
+    (Array.isArray(event && event.categorias) &&
+      event.categorias.some((category) => normalizeCategory(category) === normalizeCategory("Actividades del semillero")))
   );
 
   const EVENT_MONTHS = {
@@ -222,7 +223,12 @@
     if (!container) return;
     const title = getEventTitle(event);
     const dateText = formatEventDate(event.fechaTexto || "");
-    const place = event.lugar || "";
+    const city = String(event.ciudad || "").trim();
+    const place = String(event.lugar || "").trim();
+    const locationMarkup = [
+      city ? `<p class="event-detail__place">${escapeHTML(city)}</p>` : "",
+      place ? `<p class="event-detail__place">${escapeHTML(place)}</p>` : ""
+    ].join("");
     const isSemillero = isSemilleroEvent(event);
     const imageMarkup = event.imagen
       ? `<img src="${escapeHTML(event.imagen)}" alt="${isSemillero ? "Afiche de " : ""}${escapeHTML(title)}" width="${isSemillero ? "800" : "1400"}" height="${isSemillero ? "1200" : "900"}" onerror="this.remove();">`
@@ -235,9 +241,9 @@
             ${imageMarkup}
           </div>
           <div class="event-detail__body">
-            <div class="event-detail__meta"><span>${escapeHTML(dateText)}</span></div>
             <h1 class="event-detail__title">${escapeHTML(title)}</h1>
-            ${place ? `<p class="event-detail__place">${escapeHTML(place)}</p>` : ""}
+            <div class="event-detail__meta"><span>${escapeHTML(dateText)}</span></div>
+            ${locationMarkup}
             ${event.descripcion ? `<p class="event-detail__description">${escapeHTML(event.descripcion)}</p>` : ""}
           </div>
         </article>
@@ -266,10 +272,10 @@
         </div>
         <div class="event-detail__body">
           <h1 class="event-detail__title">${escapeHTML(title)}</h1>
-          ${place ? `<p class="event-detail__place">${escapeHTML(place)}</p>` : ""}
           <div class="event-detail__meta">
             <span>${escapeHTML(dateText)}</span>
           </div>
+          ${locationMarkup}
           ${event.descripcion ? `<p class="event-detail__description">${escapeHTML(event.descripcion)}</p>` : ""}
         </div>
       </article>

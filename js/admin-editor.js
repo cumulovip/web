@@ -5,6 +5,17 @@
   const cards = new Map();
   let enabled = false;
   let activeRecord = null;
+  const getEventTypeLabels = () => (
+    typeof window.Cumulo.getEventTypeOptions === "function" ? window.Cumulo.getEventTypeOptions() : []
+  );
+  const getEventSubcategoryLabels = (category = "") => (
+    typeof window.Cumulo.getEventSubcategoryOptions === "function"
+      ? window.Cumulo.getEventSubcategoryOptions(category).map((option) => option.label)
+      : []
+  );
+  const getEventTagLabels = () => (
+    typeof window.Cumulo.getEventTagOptions === "function" ? window.Cumulo.getEventTagOptions() : []
+  );
 
   const fieldsBySheet = {
     actividades: [
@@ -28,7 +39,10 @@
     eventos: [
       { name: "nombre", label: "Título", required: true },
       { name: "fecha", label: "Fecha", type: "date", required: true },
-      { name: "categorias", label: "Categorías", type: "checkboxes", options: window.Cumulo.CONFIG.eventCategories.map((category) => category.label), required: true },
+      { name: "categoria", label: "Categoría", type: "select", options: getEventTypeLabels(), required: true },
+      { name: "subcategoria", label: "Subcategoría", type: "select", options: [], dependsOn: "categoria", required: true },
+      { name: "etiquetas", label: "Etiquetas", type: "checkboxes", options: getEventTagLabels() },
+      { name: "ciudad", label: "Ciudad", required: true },
       { name: "lugar", label: "Lugar", required: true },
       { name: "descripcion", label: "Descripción", type: "textarea" }
     ],
@@ -37,10 +51,13 @@
       { name: "date", label: "Fecha", type: "date", required: true },
       { name: "startTime", label: "Hora de inicio", type: "time" },
       { name: "endTime", label: "Hora de finalización", type: "time" },
-      { name: "location", label: "Lugar" },
+      { name: "categoria", label: "Categoría", type: "select", options: getEventTypeLabels(), required: true },
+      { name: "subcategoria", label: "Subcategoría", type: "select", options: [], dependsOn: "categoria", required: true },
+      { name: "etiquetas", label: "Etiquetas", type: "checkboxes", options: getEventTagLabels() },
+      { name: "ciudad", label: "Ciudad", required: true },
+      { name: "lugar", label: "Lugar", required: true },
       { name: "description", label: "Descripción", type: "textarea", required: true },
-      { name: "cupos", label: "Cupos disponibles", type: "number", min: 1, required: true },
-      { name: "categories", label: "Categorías", type: "checkboxes", options: window.Cumulo.CONFIG.eventCategories.map((category) => category.label), required: true }
+      { name: "cupos", label: "Cupos disponibles", type: "number", min: 1, required: true }
     ]
   };
   const imageUploadSheets = new Set(["actividades", "astrochaza", "eventos", "calendario"]);
@@ -102,10 +119,16 @@
       return `<label class="profile-form__field">${escapeHTML(field.label)}<textarea name="${field.name}"${required}>${escapeHTML(value)}</textarea></label>`;
     }
     if (field.type === "select") {
-      const emptyOption = field.emptyLabel
-        ? `<option value=""${value === "" ? " selected" : ""}>${escapeHTML(field.emptyLabel)}</option>`
-        : "";
-      return `<label class="profile-form__field">${escapeHTML(field.label)}<select name="${escapeHTML(field.name)}"${required}>${emptyOption}${field.options.map((option) => `<option value="${escapeHTML(option)}"${option === value ? " selected" : ""}>${escapeHTML(option)}</option>`).join("")}</select></label>`;
+      const fieldOptions = field.dependsOn
+        ? getEventSubcategoryLabels(record[field.dependsOn] || "")
+        : (field.options || []);
+      const emptyOption = field.dependsOn
+        ? `<option value=""${value === "" ? " selected" : ""}>Selecciona una subcategoría</option>`
+        : field.emptyLabel
+          ? `<option value=""${value === "" ? " selected" : ""}>${escapeHTML(field.emptyLabel)}</option>`
+          : "";
+      const dependsAttr = field.dependsOn ? ` data-depends-on="${escapeHTML(field.dependsOn)}"` : "";
+      return `<label class="profile-form__field">${escapeHTML(field.label)}<select name="${escapeHTML(field.name)}"${dependsAttr}${required}>${emptyOption}${fieldOptions.map((option) => `<option value="${escapeHTML(option)}"${option === value ? " selected" : ""}>${escapeHTML(option)}</option>`).join("")}</select></label>`;
     }
     const type = field.type || "text";
     const min = field.min === undefined ? "" : ` min="${field.min}"`;
@@ -322,6 +345,18 @@
     }
   });
 
+  form.addEventListener("change", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLSelectElement) || target.name !== "categoria") return;
+    const subcategorySelect = form.querySelector('select[name="subcategoria"]');
+    if (!subcategorySelect) return;
+    const previous = subcategorySelect.value;
+    const options = getEventSubcategoryLabels(target.value);
+    subcategorySelect.innerHTML = `<option value="">Selecciona una subcategoría</option>` +
+      options.map((option) => `<option value="${escapeHTML(option)}">${escapeHTML(option)}</option>`).join("");
+    if (options.includes(previous)) subcategorySelect.value = previous;
+  });
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!activeRecord || !enabled) return;
@@ -332,12 +367,29 @@
     const updates = {};
     const fields = fieldsBySheet[activeRecord.sheet] || [];
     const formData = new FormData(form);
-    const categoryField = activeRecord.sheet === "calendario" ? "categories" : "categorias";
-    if (["eventos", "calendario"].includes(activeRecord.sheet) && !formData.getAll(categoryField).length) {
-      submitButton.disabled = false;
-      submitButton.textContent = originalLabel;
-      setStatus("Selecciona al menos una categoría.");
-      return;
+    if (["eventos", "calendario"].includes(activeRecord.sheet)) {
+      const categoria = String(formData.get("categoria") || "").trim();
+      const subcategoria = String(formData.get("subcategoria") || "").trim();
+      const allowedSubcategories = getEventSubcategoryLabels(categoria);
+      if (!getEventTypeLabels().includes(categoria) || !allowedSubcategories.includes(subcategoria)) {
+        submitButton.disabled = false;
+        submitButton.textContent = originalLabel;
+        setStatus("Selecciona una categoría y una subcategoría válidas.");
+        return;
+      }
+      if (!String(formData.get("ciudad") || "").trim() || !String(formData.get("lugar") || "").trim()) {
+        submitButton.disabled = false;
+        submitButton.textContent = originalLabel;
+        setStatus("Completa la ciudad y el lugar.");
+        return;
+      }
+      const selectedTags = formData.getAll("etiquetas").map((value) => String(value).trim());
+      if (selectedTags.some((tag) => !getEventTagLabels().includes(tag))) {
+        submitButton.disabled = false;
+        submitButton.textContent = originalLabel;
+        setStatus("Selecciona únicamente las etiquetas disponibles.");
+        return;
+      }
     }
     if (activeRecord.sheet === "calendario" &&
         Boolean(formData.get("startTime")) !== Boolean(formData.get("endTime"))) {

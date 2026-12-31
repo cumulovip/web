@@ -60,20 +60,29 @@
       canvaUrl: "https://canva.link/39stqt8iw43altp"
     },
     eventCategories: [
-      { value: "festival", label: "Festival", aliases: ["Festival"] },
-      { value: "conferencias", label: "Conferencias", aliases: ["Conferencia", "Charla"] },
-      { value: "talleres", label: "Talleres", aliases: ["Taller"] },
-      { value: "eventos-astronomicos", label: "Eventos astronómicos", aliases: ["Observación", "Observatorio", "Encuentro", "Feria", "Comunidad", "Medio"] },
-      { value: "observacion-por-telescopio", label: "Observación por telescopio", aliases: ["Observación con telescopio", "Observaciones por telescopio", "Telescopio"] },
-      { value: "visitas-colegios", label: "Visitas a colegios", aliases: ["Visita a colegio", "Colegio"] },
-      { value: "visitas-universidades", label: "Visitas a universidades", aliases: ["Visita a universidad", "Visita"] },
-      { value: "visitas-a-observatorios", label: "Visitas a observatorios", aliases: ["Visita a observatorio", "Visitas a observatorio"] },
-      { value: "domo-planetario", label: "Domo planetario", aliases: ["Domo"] },
-      { value: "actividades-del-semillero", label: "Actividades del semillero", aliases: [], semilleroMarker: true },
-      { value: "astrolecturas", label: "Astrolecturas", aliases: [], semilleroOnly: true },
-      { value: "capacitaciones", label: "Capacitaciones", aliases: [], semilleroOnly: true },
-      { value: "astrocine", label: "Astrocine", aliases: [], semilleroOnly: true }
-    ]
+      {
+        value: "eventos-externos",
+        label: "Eventos externos",
+        aliases: ["Externos"],
+        subcategories: [
+          { value: "conferencias", label: "Conferencias", aliases: ["Conferencia", "Charla"] },
+          { value: "eventos-astronomicos", label: "Eventos astronómicos", aliases: ["Observación", "Observatorio", "Encuentro", "Feria", "Comunidad", "Medio"] },
+          { value: "festivales", label: "Festivales", aliases: ["Festival"] },
+          { value: "visitas-a-colegios", label: "Visitas a colegios", aliases: ["Visita a colegio", "Colegio"] },
+          { value: "visitas-a-universidades", label: "Visitas a universidades", aliases: ["Visita a universidad", "Visita"] }
+        ]
+      },
+      {
+        value: "actividades-del-semillero",
+        label: "Actividades del semillero",
+        aliases: ["Semillero"],
+        subcategories: [
+          { value: "astrolecturas", label: "Astrolecturas", aliases: [] },
+          { value: "astrocine", label: "Astrocine", aliases: [] }
+        ]
+      }
+    ],
+    eventTags: ["Galileo", "Atlas", "Apolo", "Domo", "Astrochaza", "Evento pago", "Dobson", "SvBony"]
   };
 
   const icons = {
@@ -527,22 +536,71 @@
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
-  const normalizeCategories = (item) => {
-    const categories = Array.isArray(CONFIG.eventCategories) ? CONFIG.eventCategories : [];
-    const rawValue = item.categorias != null ? item.categorias : item.categoria;
-    const rawValues = Array.isArray(rawValue) ? rawValue : [rawValue];
+  const getEventTypeOptions = () => (
+    Array.isArray(CONFIG.eventCategories) ? CONFIG.eventCategories.map((category) => category.label) : []
+  );
+
+  const getEventCategoryConfig = (value) => {
+    const key = categoryKey(value);
+    if (!key) return null;
+    return (Array.isArray(CONFIG.eventCategories) ? CONFIG.eventCategories : []).find((category) => (
+      categoryKey(category.label) === key ||
+      categoryKey(category.value) === key ||
+      (Array.isArray(category.aliases) && category.aliases.some((alias) => categoryKey(alias) === key))
+    )) || null;
+  };
+
+  const getEventSubcategoryOptions = (typeLabel = "") => {
+    const typeConfig = typeLabel ? getEventCategoryConfig(typeLabel) : null;
+    const categories = typeConfig
+      ? [typeConfig]
+      : (Array.isArray(CONFIG.eventCategories) ? CONFIG.eventCategories : []);
+    const options = [];
+    categories.forEach((category) => {
+      (Array.isArray(category.subcategories) ? category.subcategories : []).forEach((subcategory) => {
+        options.push({
+          value: subcategory.value,
+          label: subcategory.label,
+          category: category.label,
+          aliases: Array.isArray(subcategory.aliases) ? subcategory.aliases : []
+        });
+      });
+    });
+    return options.sort((a, b) => a.label.localeCompare(b.label, "es"));
+  };
+
+  const getEventTagOptions = () => (
+    Array.isArray(CONFIG.eventTags) ? CONFIG.eventTags.slice() : []
+  );
+
+  const resolveEventType = (value) => {
+    const config = getEventCategoryConfig(value);
+    return config ? config.label : "";
+  };
+
+  const resolveEventSubcategory = (value) => {
+    const key = categoryKey(value);
+    if (!key) return "";
+    const match = getEventSubcategoryOptions().find((option) => (
+      categoryKey(option.label) === key ||
+      categoryKey(option.value) === key ||
+      option.aliases.some((alias) => categoryKey(alias) === key)
+    ));
+    return match ? match.label : String(value || "").trim();
+  };
+
+  const normalizeEventTags = (value) => {
+    const rawValues = Array.isArray(value) ? value : [value];
+    const knownTags = getEventTagOptions();
     const resolved = [];
     rawValues.forEach((raw) => {
       String(raw || "").split(/[,;\n]+/).forEach((part) => {
         const text = part.trim();
         if (!text) return;
         const key = categoryKey(text);
-        const match = categories.find((category) => (
-          categoryKey(category.label) === key ||
-          (Array.isArray(category.aliases) && category.aliases.some((alias) => categoryKey(alias) === key))
-        ));
-        const category = match ? match.label : text;
-        if (!resolved.includes(category)) resolved.push(category);
+        const match = knownTags.find((tag) => categoryKey(tag) === key);
+        const tag = match || text;
+        if (!resolved.includes(tag)) resolved.push(tag);
       });
     });
     return resolved;
@@ -552,8 +610,31 @@
     if (!item || typeof item !== "object") return null;
     const nombre = String(item.nombre || "").trim();
     const fechaTexto = String(item.fechaTexto || item.fecha || "").trim();
-    const categorias = normalizeCategories(item);
-    if (!nombre || !fechaTexto || !categorias.length) return null;
+    if (!nombre || !fechaTexto) return null;
+    const legacyCategories = item.categorias == null
+      ? []
+      : (Array.isArray(item.categorias) ? item.categorias : [item.categorias]);
+    const legacySubcategory = legacyCategories
+      .map((category) => resolveEventSubcategory(category))
+      .find((category) => category && getEventSubcategoryOptions().some((option) => option.label === category)) || "";
+    const legacySemillero = legacyCategories.some((category) => (
+      categoryKey(category) === categoryKey("Actividades del semillero")
+    ));
+    let subcategoria = resolveEventSubcategory(item.subcategoria) || legacySubcategory;
+    if (!subcategoria && item.categoria) {
+      const categoryAsSubcategory = resolveEventSubcategory(item.categoria);
+      if (getEventSubcategoryOptions().some((option) => option.label === categoryAsSubcategory)) {
+        subcategoria = categoryAsSubcategory;
+      }
+    }
+    let categoria = resolveEventType(item.categoria);
+    if (!getEventTypeOptions().includes(categoria)) {
+      const subcategoryConfig = getEventSubcategoryOptions().find((option) => option.label === subcategoria);
+      if (subcategoryConfig) categoria = subcategoryConfig.category;
+      else if (legacySemillero) categoria = "Actividades del semillero";
+      else if (!categoria) categoria = "Eventos externos";
+    }
+    const etiquetas = normalizeEventTags(item.etiquetas);
     const imageUrl = String(item.imagen || "").trim();
     const imagen = /^https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com)\//i.test(imageUrl)
       ? imageUrl
@@ -565,8 +646,12 @@
     return {
       nombre,
       fechaTexto,
+      categoria,
+      subcategoria,
+      etiquetas,
+      ciudad: String(item.ciudad || "").trim(),
       lugar: String(item.lugar || "").trim(),
-      categorias,
+      categorias: [categoria, subcategoria].filter(Boolean),
       imagen,
       afiche,
       descripcion: String(item.descripcion || "").trim(),
@@ -1072,25 +1157,24 @@
       const target = document.getElementById(controls.dataset.layoutTarget || "");
       if (!target) return;
       const isVideosLayout = controls.dataset.layoutTarget === "youtubeGrid";
-      const buttons = Array.from(controls.querySelectorAll("[data-layout-option]"));
+      const button = controls.querySelector("[data-layout-toggle]");
+      if (!button) return;
       const setLayout = (layout) => {
         const isList = layout === "list";
         target.classList.toggle("is-list-view", isList);
         target.classList.toggle("is-thumbnail-view", !isList);
-        buttons.forEach((button) => {
-          const active = button.dataset.layoutOption === layout;
-          button.classList.toggle("is-active", active);
-          button.setAttribute("aria-pressed", String(active));
-        });
+        button.dataset.layoutCurrent = layout;
+        button.setAttribute("aria-pressed", String(!isList));
+        const label = isList ? "Cambiar a vista de miniaturas" : "Cambiar a vista de lista";
+        button.setAttribute("aria-label", label);
+        button.title = label;
       };
-      buttons.forEach((button) => {
-        button.addEventListener("click", () => {
-          const changed = !button.classList.contains("is-active");
-          setLayout(button.dataset.layoutOption);
-          if (changed && isVideosLayout) {
-            window.CumuloPoints?.awardNavigation?.("grabaciones_layout");
-          }
-        });
+      button.addEventListener("click", () => {
+        const isList = target.classList.contains("is-list-view");
+        setLayout(isList ? "thumbnails" : "list");
+        if (isVideosLayout) {
+          window.CumuloPoints?.awardNavigation?.("grabaciones_layout");
+        }
       });
       const isMobile = typeof window.matchMedia === "function" &&
         window.matchMedia("(max-width: 760px)").matches;
@@ -1121,6 +1205,14 @@
     updateCalendarEvent,
     submitRegistration,
     submitAttendance,
+    getEventTypeOptions,
+    getEventCategoryConfig,
+    getEventSubcategoryOptions,
+    getEventTagOptions,
+    resolveEventType,
+    resolveEventSubcategory,
+    normalizeEventTags,
+    normalizeEvent,
     uploadContentImage,
     uploadYouTubeThumbnail,
     escapeHTML,
