@@ -95,6 +95,9 @@
     if (sort === "name-asc") {
       return sorted.sort((a, b) => compareTitles(a, b) || compareVideosByViews(a, b));
     }
+    if (sort === "name-desc") {
+      return sorted.sort((a, b) => compareTitles(b, a) || compareVideosByViews(a, b));
+    }
     if (sort === "date-desc" || sort === "date-asc") {
       const newestFirst = sort === "date-desc";
       return sorted.sort((a, b) => {
@@ -331,6 +334,9 @@
           const selecting = activeCategory !== category;
           activeCategory = selecting ? category : "";
           activeCollection = ALL_COLLECTIONS;
+          if (selecting && (category === "Domo" || category === "VIP") && sortSelect) {
+            sortSelect.value = "name-asc";
+          }
           renderCategories();
           renderCollections();
           renderGallery();
@@ -373,9 +379,15 @@
       if (inlinePlayer) closeInlinePlayer();
       const tokens = getSearchTokens(searchInput ? searchInput.value : "");
       const sort = sortSelect ? sortSelect.value : "views-desc";
-      const visibleVideos = videos.filter((video) => canViewAdminCategories() || PUBLIC_CATEGORIES.includes(video.categoria));
-      const filtered = sortVideos(visibleVideos.filter((video) => {
+      const visibleVideos = videos.filter((video) => {
+        const visibleCategory = activeCategory
+          ? canViewAdminCategories() || PUBLIC_CATEGORIES.includes(video.categoria)
+          : PUBLIC_CATEGORIES.includes(video.categoria);
+        if (!visibleCategory) return false;
         if (activeCategory && video.categoria !== activeCategory) return false;
+        return true;
+      });
+      const filtered = sortVideos(visibleVideos.filter((video) => {
         if (
           activeCategory === "Astrolecturas" &&
           activeCollection !== ALL_COLLECTIONS &&

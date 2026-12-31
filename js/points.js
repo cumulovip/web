@@ -101,6 +101,11 @@
   const awardedOnce = new Set();
   const claimedNavigation = new Set();
 
+  const isRemovedNavigationKey = (value) => {
+    const key = String(value || "").trim().toLowerCase();
+    return key === "portafolio_final" || key.indexOf("hoja_vida_categoria_final:") === 0;
+  };
+
   const createEmptyLocalState = () => ({
     knownNavigation: [],
     pendingNavigation: [],
@@ -113,12 +118,12 @@
     const known = Array.isArray(raw.knownNavigation) ? raw.knownNavigation : [];
     known.forEach((value) => {
       const key = String(value || "").trim().toLowerCase();
-      if (key && !state.knownNavigation.includes(key)) state.knownNavigation.push(key);
+      if (key && !isRemovedNavigationKey(key) && !state.knownNavigation.includes(key)) state.knownNavigation.push(key);
     });
     const pending = Array.isArray(raw.pendingNavigation) ? raw.pendingNavigation : [];
     pending.forEach((item) => {
       const key = String(item && (item.key || item.clave) || "").trim().toLowerCase();
-      if (!key || state.pendingNavigation.some((entry) => entry.key === key)) return;
+      if (!key || isRemovedNavigationKey(key) || state.pendingNavigation.some((entry) => entry.key === key)) return;
       const points = Math.max(0, Math.round(Number(item && (item.points != null ? item.points : item.puntos)) || 0));
       state.pendingNavigation.push({ key, points });
       if (!state.knownNavigation.includes(key)) state.knownNavigation.push(key);
@@ -378,23 +383,6 @@
 
   const checkScrollRewards = () => {
     scrollScheduled = false;
-    if (!currentProfile) return;
-    const activeId = getActiveViewId();
-    if (activeId === "portafolio") {
-      const section = document.getElementById("portafolio");
-      if (!section || section.hidden) return;
-      const rect = section.getBoundingClientRect();
-      if (rect.bottom <= window.innerHeight + 4) awardNavigation("portafolio_final");
-    } else if (activeId === "hoja-de-vida") {
-      const section = document.getElementById("hoja-de-vida");
-      const category = document.getElementById("cvCategory");
-      const value = category ? category.value : "";
-      if (!section || section.hidden || !value) return;
-      const rect = section.getBoundingClientRect();
-      if (rect.bottom <= window.innerHeight + 4) {
-        awardNavigation(`hoja_vida_categoria_final:${value}`);
-      }
-    }
   };
 
   const scheduleScrollCheck = () => {
@@ -862,7 +850,6 @@
 
   const getNavigationReason = (key) => {
     if (key.indexOf("social:") === 0) return `abrir ${key.slice(7)}`;
-    if (key.indexOf("hoja_vida_categoria_final:") === 0) return "llegar al final de una categoría";
     if (key.indexOf("hoja_vida_categoria:") === 0) return "cambiar el filtro de categoría";
     const labels = {
       portafolio_visitar: "visitar el portafolio",
@@ -871,7 +858,6 @@
       grabaciones_visitar: "visitar las grabaciones",
       productos_visitar: "visitar los productos",
       libreria_visitar: "visitar la Librería virtual",
-      portafolio_final: "llegar al final del portafolio",
       puntos_abrir: "abrir tus puntos",
       ranking_abrir: "abrir el ranking",
       perfil_abrir: "abrir tu perfil",
@@ -939,7 +925,7 @@
     if (!profile || !profile.email) return Promise.resolve(null);
     const email = String(profile.email).trim().toLowerCase();
     const navigationKey = String(key || "").trim().toLowerCase();
-    if (!navigationKey) return Promise.resolve(null);
+    if (!navigationKey || isRemovedNavigationKey(navigationKey)) return Promise.resolve(null);
     if (claimedNavigation.has(navigationKey) || awardedOnce.has(`nav:${navigationKey}`)) {
       return syncPendingNavigations(email);
     }

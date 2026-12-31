@@ -649,6 +649,22 @@ function doGet(e) {
     if (action === "upcomingevents") {
       return jsonOutput_({ ok: true, eventos: getUpcomingCalendarEvents_() }, callback);
     }
+    if (action === "eventmedia" || action === "eventomedia") {
+      const nombre = String(e.parameter.nombre || e.parameter.title || "").trim();
+      if (!nombre) throw new Error("Falta el nombre del evento.");
+      const event = {
+        nombre,
+        fechaTexto: String(e.parameter.fechaTexto || e.parameter.fecha || "").trim(),
+        categoria: String(e.parameter.categoria || "").trim(),
+        subcategoria: String(e.parameter.subcategoria || "").trim()
+      };
+      const enriched = applyEventDriveMedia_([event])[0] || event;
+      return jsonOutput_({
+        ok: true,
+        afiche: enriched.afiche || "",
+        fotos: Array.isArray(enriched.fotos) ? enriched.fotos : []
+      }, callback);
+    }
     if (action === "categories" || action === "categorias") {
       return jsonOutput_({ ok: true, categorias: getCategoriesConfig_().items }, callback);
     }
@@ -1037,9 +1053,26 @@ function registerPointAction_(payload) {
       if (!videoId || videoId.length > 100 || !/^[\w-]+$/.test(videoId)) throw new Error("El video no es válido.");
       const title = String(payload.titulo || "").trim().slice(0, 180);
       const username = resolvePointUsername_(email, fallbackName);
-      const detail = title ? `Abrió por primera vez la grabación: ${title}` : (rule.detalle || "Abrió por primera vez una grabación");
-      const result = recordPoint_(email, rule.accion || "video", rule.puntos, `video:${videoId}`, detail, { username });
-      if (collectPointAward_(awards, result, rule.motivo || "abrir por primera vez una grabación")) awarded += result.points;
+      const videoAction = rule.accion || "video";
+      const rows = getPointRows_();
+      const hasOpenedVideo = rows.some((row) => (
+        row.correo === email &&
+        (row.accion === videoAction || String(row.referencia || "").indexOf("video:") === 0)
+      ));
+      const detail = title
+        ? `${hasOpenedVideo ? "Abrió la grabación" : "Abrió por primera vez la grabación"}: ${title}`
+        : (rule.detalle || "Abrió una grabación");
+      const result = recordPoint_(
+        email,
+        videoAction,
+        hasOpenedVideo ? 0 : rule.puntos,
+        `video:${videoId}`,
+        detail,
+        { username, allowZero: hasOpenedVideo }
+      );
+      if (!hasOpenedVideo && collectPointAward_(awards, result, rule.motivo || "abrir por primera vez una grabación")) {
+        awarded += result.points;
+      }
       awarded += evaluateVideoAchievements_(email, username, awards);
     } else if (["canje", "canjear", "redimir"].indexOf(type) >= 0) {
       const pointsToRedeem = Math.floor(Number(payload.puntos != null ? payload.puntos : payload.points));
@@ -1074,20 +1107,26 @@ function registerPointAction_(payload) {
   }
 }
 
+function isRetiredNavigationKey_(rawKey) {
+  const key = String(rawKey == null ? "" : rawKey).trim().toLowerCase();
+  return key === "portafolio_final" || key.indexOf("hoja_vida_categoria_final:") === 0;
+}
+
 function resolveNavigationReward_(rawKey) {
   const key = String(rawKey == null ? "" : rawKey).trim().toLowerCase().slice(0, 120);
-  if (!key || !/^[a-z0-9][a-z0-9:_-]*$/.test(key)) return null;
+  if (!key || isRetiredNavigationKey_(key) || !/^[a-z0-9][a-z0-9:_-]*$/.test(key)) return null;
 
   // Las categorías se resuelven desde la hoja categorias; las demás claves
   // de navegación se aceptan de forma dinámica para no duplicar catálogos aquí.
-  let match = /^hoja_vida_categoria(?::|_final:)([a-z0-9-]+)$/.exec(key);
+  let match = /^hoja_vida_categoria:([a-z0-9-]+)$/.exec(key);
   if (match) {
     const category = getCategoriesConfig_().items.find((item) => item.slug === match[1]);
     if (!category) return null;
-    const isFinal = key.indexOf("hoja_vida_categoria_final:") === 0;
-    const verb = isFinal ? "Llegó al final de la categoría" : "Cambió el filtro de categoría";
-    const reason = isFinal ? "llegar al final de la categoría" : "cambiar al filtro de categoría";
-    return { clave: key, detalle: `${verb}: ${category.nombre}`, motivo: `${reason}: ${category.nombre}` };
+    return {
+      clave: key,
+      detalle: `Cambió el filtro de categoría: ${category.nombre}`,
+      motivo: `cambiar al filtro de categoría: ${category.nombre}`
+    };
   }
 
   const label = navigationKeyToLabel_(key);
@@ -1417,7 +1456,10 @@ function recordPoint_(email, action, points, reference, detail, options) {
   const safeReference = String(reference || "").trim();
   if (!safeAction) throw new Error("Acción de puntos no válida.");
   const allowNegative = Boolean(options && options.allowNegative);
-  if (safePoints === 0 || (!allowNegative && safePoints < 0)) throw new Error("Los puntos deben ser mayores que cero.");
+  const allowZero = Boolean(options && options.allowZero);
+  if ((safePoints === 0 && !allowZero) || (!allowNegative && safePoints < 0)) {
+    throw new Error("Los puntos deben ser mayores que cero.");
+  }
 
   const rows = getPointRows_();
   if (safeReference && rows.some((row) => row.correo === normalizedEmail && row.referencia === safeReference)) {
@@ -1460,7 +1502,7 @@ function getPointsSummary_(email) {
   const userRows = rows.filter((row) => row.correo === normalizedEmail);
   const total = userRows.reduce((sum, row) => sum + row.puntos, 0);
   const historyRows = userRows.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.row - a.row);
-  const historial = historyRows.slice(0, 100).map((row) => ({
+  const historial = historyRows.filter((row) => row.puntos !== 0).slice(0, 100).map((row) => ({
     fecha: row.fecha, accion: row.accion, puntos: row.puntos, detalle: row.detalle, categoria: getPointCategory_(row)
   }));
   const rankingYear = String(PASSPORT_YEAR);
@@ -1530,6 +1572,7 @@ function getPointCategory_(row) {
   if (action === "logro") {
     const reference = String(row.referencia || "");
     if (reference.indexOf("logro_video_") === 0) return "retos";
+    if (reference.indexOf("logro_racha_") === 0) return "retos";
     if (reference.indexOf("logro_asistencia_") === 0) return "participacion";
     return "navegacion";
   }
@@ -1552,7 +1595,7 @@ function buildPointsAchievements_(rows, email) {
     nombre: `${meta} grabaciones abiertas`, meta, puntos, progreso: Math.min(videos, meta), unidad: "grabaciones", desbloqueado: videos >= meta
   }));
   (ach.racha || []).forEach(({ meta, puntos }) => logros.push({
-    id: `racha_${meta}`, grupo: "Navegación", categoria: "navegacion",
+    id: `racha_${meta}`, grupo: "Retos", categoria: "retos",
     nombre: `${meta} días seguidos`, meta, puntos, progreso: Math.min(streak, meta), unidad: "días", desbloqueado: streak >= meta
   }));
   buildNavigationAchievements_(rows, email).forEach((achievement) => logros.push(achievement));
@@ -1564,27 +1607,25 @@ function buildNavigationAchievements_(rows, email) {
   const userNavigationRows = rows.filter((row) => row.correo === email && row.accion === "navegacion" && String(row.referencia || "").indexOf("nav:") === 0);
   userNavigationRows.forEach((row) => {
     const key = String(row.referencia).slice(4);
-    if (key) claimed[key] = row.detalle || navigationKeyToLabel_(key);
+    if (key && !isRetiredNavigationKey_(key)) claimed[key] = row.detalle || navigationKeyToLabel_(key);
   });
 
-  // Las categorías disponibles proceden de la hoja categorias. Se incluyen
-  // sus dos hitos dinámicos; los demás hitos se muestran cuando ya hay
+  // Las categorías disponibles proceden de la hoja categorias. Se incluye
+  // el hito dinámico de filtro; los demás hitos se muestran cuando ya hay
   // registros, sin mantener un inventario duplicado dentro del script.
   getCategoriesConfig_().items.forEach((category) => {
     const filterKey = `hoja_vida_categoria:${category.slug}`;
-    const finalKey = `hoja_vida_categoria_final:${category.slug}`;
     if (claimed[filterKey] === undefined) claimed[filterKey] = null;
-    if (claimed[finalKey] === undefined) claimed[finalKey] = null;
   });
 
   const navPoints = Number(getRequiredPointRule_("navigation").puntos);
   return Object.keys(claimed).map((key) => {
     const unlocked = Boolean(userNavigationRows.some((row) => String(row.referencia) === `nav:${key}`));
-    const categoryMatch = /^hoja_vida_categoria(?::|_final:)([a-z0-9-]+)$/.exec(key);
+    const categoryMatch = /^hoja_vida_categoria:([a-z0-9-]+)$/.exec(key);
     let name = claimed[key] || navigationKeyToLabel_(key);
     if (categoryMatch) {
       const category = getCategoriesConfig_().items.find((item) => item.slug === categoryMatch[1]);
-      if (category) name = key.indexOf("_final:") >= 0 ? `Llegar al final de ${category.nombre}` : `Filtrar la categoría ${category.nombre}`;
+      if (category) name = `Filtrar la categoría ${category.nombre}`;
     }
     return {
       id: `navegacion_${key.replace(/[^a-z0-9]+/g, "_")}`, grupo: "Navegación", categoria: "navegacion",
@@ -2243,15 +2284,29 @@ function productPhotoPattern_(baseName) {
 
 function listDriveFolderImages_(folderId) {
   const images = [];
-  try {
-    const files = DriveApp.getFolderById(folderId).getFiles();
-    while (files.hasNext()) {
-      const file = files.next();
-      if (!file.isTrashed() && /\.(?:webp|jpe?g|png|gif|avif)$/i.test(file.getName())) {
-        images.push({ id: file.getId(), name: file.getName(), url: driveImageUrl_(file) });
+  const imagePattern = /\.(?:webp|jpe?g|png|gif|avif)$/i;
+  const visit = (folder, depth) => {
+    if (!folder) return;
+    try {
+      const files = folder.getFiles();
+      while (files.hasNext()) {
+        const file = files.next();
+        if (!file.isTrashed() && imagePattern.test(file.getName())) {
+          images.push({ id: file.getId(), name: file.getName(), url: driveImageUrl_(file) });
+        }
       }
-    }
-  } catch (e) {}
+    } catch (error) {}
+    if (depth <= 0) return;
+    try {
+      const folders = folder.getFolders();
+      while (folders.hasNext()) {
+        const child = folders.next();
+        if (!child.isTrashed()) visit(child, depth - 1);
+      }
+    } catch (error) {}
+  };
+  const root = getDriveFolderByIdSafe_(folderId);
+  if (root) visit(root, 2);
   return images;
 }
 
@@ -2525,14 +2580,36 @@ function applyEventDriveMedia_(events) {
 }
 
 function findAstrochazaExtraPhotos_(row, folderImages) {
-  if (!folderImages || !folderImages.length) return [];
+  const files = Array.isArray(folderImages) ? folderImages.slice() : [];
   const primaryId = driveImageIdFromUrl_(row.imagen);
-  const primaryFile = folderImages.find((file) => file.id === primaryId);
-  const baseName = primaryFile ? primaryFile.name.replace(/\.[^.]+$/, "") : driveImageSlug_(row.nombre);
-  const pattern = productPhotoPattern_(baseName);
-  return folderImages
-    .filter((file) => file.id !== primaryId && pattern.test(file.name))
-    .map((file) => file.url);
+  const primaryFile = files.find((file) => file.id === primaryId);
+  const baseNames = [];
+  if (primaryFile) baseNames.push(primaryFile.name.replace(/\.[^.]+$/, ""));
+  const slugBase = driveImageSlug_(row.nombre);
+  if (slugBase && baseNames.indexOf(slugBase) < 0) baseNames.push(slugBase);
+  const patterns = baseNames.map((base) => productPhotoPattern_(base));
+  const compactBases = baseNames.map((base) => normalizeKey_(base).replace(/[^a-z0-9]+/g, "")).filter(Boolean);
+  const photos = [];
+  files
+    .slice()
+    .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "es", { numeric: true }))
+    .forEach((file) => {
+      if (!file || !file.url || !file.name) return;
+      if (file.id === primaryId || (row.imagen && sameDriveImage_(file.url, row.imagen))) return;
+      const rawBase = file.name.replace(/\.[^.]+$/, "");
+      const compactFile = normalizeKey_(rawBase).replace(/[^a-z0-9]+/g, "");
+      const matched = patterns.some((pattern) => pattern.test(file.name)) || compactBases.some((base) => (
+        compactFile.indexOf(base) === 0 && /\d/.test(compactFile.slice(base.length))
+      ));
+      if (!matched) return;
+      if (!photos.some((existing) => sameDriveImage_(existing, file.url))) photos.push(file.url);
+    });
+  parseEventSheetPhotos_(row.fotos).forEach((url) => {
+    if (!url) return;
+    if (row.imagen && sameDriveImage_(url, row.imagen)) return;
+    if (!photos.some((existing) => sameDriveImage_(existing, url))) photos.push(url);
+  });
+  return photos;
 }
 
 function getNextDriveImageSuffix_(folder, baseName) {
@@ -2712,7 +2789,7 @@ function appendVideoFromFeed_(rawId, updates, preservedValues) {
 }
 
 function getEvents_() {
-  return applyEventDriveMedia_(getEventsFromLayout_(getEventLayout_(getEventSheet_())));
+  return getEventsFromLayout_(getEventLayout_(getEventSheet_()));
 }
 
 function createCalendarEvent_(payload, lock) {

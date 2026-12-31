@@ -424,17 +424,13 @@
           <div class="event-carousel__viewport">
             <div class="event-carousel__track" data-product-track>${slides}</div>
           </div>
-          <div class="event-carousel__controls">
-            <button class="event-carousel__btn" type="button" data-product-prev aria-label="Imagen anterior">‹</button>
-            <span class="event-carousel__counter" data-product-counter aria-live="polite">1 / ${photos.length}</span>
-            <button class="event-carousel__btn" type="button" data-product-next aria-label="Imagen siguiente">›</button>
-          </div>
+          <button class="event-carousel__btn product-dialog__nav product-dialog__nav--prev" type="button" data-product-prev aria-label="Imagen anterior">‹</button>
+          <button class="event-carousel__btn product-dialog__nav product-dialog__nav--next" type="button" data-product-next aria-label="Imagen siguiente">›</button>
           <div class="event-carousel__dots" role="group" aria-label="Seleccionar imagen">${dots}</div>
         </div>
       `;
       const carousel = productDialogGallery.querySelector(".product-dialog__carousel");
       const track = productDialogGallery.querySelector("[data-product-track]");
-      const counter = productDialogGallery.querySelector("[data-product-counter]");
       const prevButton = productDialogGallery.querySelector("[data-product-prev]");
       const nextButton = productDialogGallery.querySelector("[data-product-next]");
       const dotButtons = Array.from(productDialogGallery.querySelectorAll("[data-product-dot]"));
@@ -442,7 +438,6 @@
       const goTo = (index) => {
         current = (index + photos.length) % photos.length;
         if (track) track.style.transform = `translateX(-${current * 100}%)`;
-        if (counter) counter.textContent = `${current + 1} / ${photos.length}`;
         dotButtons.forEach((dot, dotIndex) => {
           const active = dotIndex === current;
           dot.classList.toggle("is-active", active);

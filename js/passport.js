@@ -6,6 +6,7 @@
   const PASSPORT_YEAR = 2027;
   const DEFAULT_POSTER = "assets/img/afiche-default.svg";
   const COVER_IMAGE = "assets/img/pasaporte.webp";
+  const BACK_COVER_IMAGE = "assets/img/contraportada.webp";
 
   let modal = null;
   let modalContent = null;
@@ -240,9 +241,7 @@
           ${renderAbilityPages(abilities, year)}
 
           <section class="passport-page passport-page--back" aria-label="Contraportada del pasaporte">
-            <div class="passport-back__logo">
-              <img src="assets/img/logo.webp" alt="Logo de Cúmulo" width="320" height="320">
-            </div>
+            <img class="passport-back__image" src="${BACK_COVER_IMAGE}" alt="Contraportada del Pasaporte Cúmulo ${escapeHTML(year)}" width="880" height="1250" loading="lazy" decoding="async" draggable="false">
           </section>
         </div>
       </div>

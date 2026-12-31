@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const { fetchEvents, escapeHTML, normalizeImageSrc, renderState, renderSkeletons } = window.Cumulo;
+  const { fetchEvents, fetchEventMedia, escapeHTML, normalizeImageSrc, renderState, renderSkeletons } = window.Cumulo;
 
   const getEventTitle = (event) => event.nombre || "";
   const normalizeCategory = (value) => String(value || "")
@@ -308,6 +308,34 @@
     const poster = posterUrl ? { url: posterUrl, alt: "" } : null;
     const photos = normalizePhotos(event).filter((photo) => !poster || photo.url !== poster.url);
     renderEvent(event, photos, driveUrl, container, updateTitle, poster);
+    if (typeof fetchEventMedia !== "function") return;
+    try {
+      const media = await fetchEventMedia({
+        nombre: getEventTitle(event),
+        fechaTexto: event.fechaTexto || "",
+        categoria: event.categoria || "",
+        subcategoria: event.subcategoria || ""
+      });
+      if (!isActive() || !container.isConnected) return;
+      const nextPosterUrl = normalizeImageSrc(media.afiche || posterUrl);
+      const drivePhotos = Array.isArray(media.fotos) ? media.fotos : [];
+      const nextPhotos = (drivePhotos.length ? normalizePhotos({ fotos: drivePhotos }) : photos)
+        .filter((photo) => !nextPosterUrl || photo.url !== nextPosterUrl);
+      const posterChanged = nextPosterUrl !== posterUrl;
+      const photosChanged = nextPhotos.length !== photos.length ||
+        nextPhotos.some((photo, index) => !photos[index] || photo.url !== photos[index].url);
+      if (!posterChanged && !photosChanged) return;
+      renderEvent(
+        event,
+        nextPhotos,
+        driveUrl,
+        container,
+        updateTitle,
+        nextPosterUrl ? { url: nextPosterUrl, alt: "" } : null
+      );
+    } catch (error) {
+      console.warn("No se pudieron cargar las imágenes de Drive del evento:", error && error.message ? error.message : error);
+    }
   };
 
   const initEventDetail = () => {

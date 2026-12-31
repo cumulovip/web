@@ -796,6 +796,31 @@
     };
   }
 
+  const fetchEventMedia = async ({ nombre = "", fechaTexto = "", categoria = "", subcategoria = "" }) => {
+    const title = String(nombre || "").trim();
+    if (!title) throw new Error("No se pudo identificar el evento.");
+    let payload;
+    try {
+      payload = await requestJSONP(getAppsScriptEndpoint(), {
+        action: "eventMedia",
+        nombre: title,
+        fechaTexto,
+        categoria,
+        subcategoria,
+        _: Date.now()
+      });
+    } catch (error) {
+      throw new Error(error && error.message ? error.message : "No se pudieron cargar las imágenes del evento.");
+    }
+    if (!payload || payload.ok !== true) {
+      throw new Error(payload && payload.error ? payload.error : "Apps Script no devolvió las imágenes del evento.");
+    }
+    return {
+      afiche: normalizeImageSrc(String(payload.afiche || "")),
+      fotos: Array.isArray(payload.fotos) ? payload.fotos : []
+    };
+  };
+
   async function fetchUpcomingEvents() {
     let payload;
     try {
@@ -1307,6 +1332,7 @@
   window.Cumulo = {
     CONFIG,
     fetchEvents,
+    fetchEventMedia,
     fetchUpcomingEvents,
     fetchSheet,
     fetchPassport,
