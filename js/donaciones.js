@@ -44,7 +44,7 @@
           <p>Hola <strong data-donation-username>amig@</strong>. Queremos contarte que Cúmulo es un grupo sin ánimo de lucro, pero la labor de la divulgación requiere mejorar y reparar nuestro equipamiento constantemente o pagar el transporte a diversos lugares. Si quieres apoyarnos puedes enviar el monto que quieras a esta llave <strong>3175557122</strong>, que es de nuestra Tesorería. Queremos ser muy transparentes, por lo que puedes subir tu comprobante aquí, así se le enviará un correo a todos los coordinadores del grupo para que estén enterados.</p>
           <div class="donation-dialog__share">
             <input type="file" accept="image/*,application/pdf" data-donation-file hidden>
-            <button class="btn btn--primary" type="button" data-donation-share>Compartir comprobante</button>
+            <button class="btn btn--ghost" type="button" data-donation-share>Compartir comprobante</button>
             <label class="profile-check donation-dialog__anonymous">
               <input type="checkbox" data-donation-anonymous>
               <span>Enviar de forma anónima</span>
@@ -53,7 +53,7 @@
           </div>
           <p>Puedes estar segur@ de que tu aporte apoyará la labor de llevar la astronomía a cada rincón posible de Colombia. Siempre puedes revisar nuestra hoja de vida, para estar enterad@ de nuestros eventos realizados.</p>
           <div class="donation-dialog__actions">
-            <button class="btn btn--ghost" type="button" data-donation-portfolio>Ver hoja de vida</button>
+            <button class="btn btn--ghost" type="button" data-donation-portfolio>Conoce nuestra hoja de vida</button>
           </div>
           <p class="donation-dialog__thanks">¡Muchas gracias por tu apoyo <strong data-donation-username>amig@</strong>!</p>
         </div>

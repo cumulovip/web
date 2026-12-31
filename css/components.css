@@ -344,6 +344,25 @@
   height: 1.1rem;
 }
 
+.profile-menu__item-spinner {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  margin-left: auto;
+  border: 2px solid rgba(129, 140, 248, 0.28);
+  border-top-color: var(--yellow);
+  border-radius: 50%;
+  animation: profileMenuSpin 0.75s linear infinite;
+}
+
+.profile-menu__item-spinner[hidden] {
+  display: none;
+}
+
+@keyframes profileMenuSpin {
+  to { transform: rotate(360deg); }
+}
+
 .profile-menu__item[data-profile-action="logout"] {
   margin-top: 0.2rem;
   border-top: 1px solid var(--border);
@@ -656,6 +675,10 @@
 
 .points-redeem__viaticos strong {
   color: var(--yellow-soft);
+}
+
+.points-redeem__action {
+  margin-top: 0.3rem;
 }
 
 .points-section__head {
@@ -1011,6 +1034,65 @@
   width: min(620px, calc(100vw - 2rem));
 }
 
+.profile-dialog--calendar-prompt {
+  width: min(480px, calc(100vw - 2rem));
+}
+
+.calendar-prompt__body {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.profile-dialog--quiz {
+  width: min(620px, calc(100vw - 2rem));
+}
+
+.quiz-dialog__question {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.quiz-dialog .profile-form textarea {
+  min-height: 9.5rem;
+}
+
+.quiz-dialog__counter {
+  margin: -0.35rem 0 0;
+  justify-self: end;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.quiz-dialog__counter.is-ready {
+  color: #86efac;
+}
+
+.quiz-dialog__warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  border-radius: 10px;
+  background: rgba(250, 204, 21, 0.1);
+  color: var(--yellow-soft);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.quiz-dialog__warning-icon {
+  flex: 0 0 1.05rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin-top: 0.1rem;
+}
+
 .profile-dialog--editor {
   width: min(620px, calc(100vw - 2rem));
 }
@@ -1057,6 +1139,88 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   background: rgba(5, 6, 15, 0.38);
+}
+
+.content-editor__image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.content-editor__event-image-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.content-editor__event-image-item {
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.content-editor__image-frame {
+  position: relative;
+  width: 100%;
+}
+
+.content-editor__image-frame img {
+  display: block;
+  width: 100%;
+  max-height: 190px;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #0a0f24;
+}
+
+.content-editor__image-frame img[hidden] {
+  display: none;
+}
+
+.content-editor__image-delete {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  z-index: 2;
+  display: inline-grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  border-radius: 50%;
+  background: rgba(5, 6, 15, 0.82);
+  color: #fca5a5;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.content-editor__image-delete:hover,
+.content-editor__image-delete:focus-visible {
+  background: rgba(127, 29, 29, 0.9);
+  color: #fff;
+}
+
+.content-editor__image-delete[hidden] {
+  display: none;
+}
+
+.content-editor__image-delete svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.content-editor__thumbnail .content-editor__photo-grid img[data-existing-photo-url] {
+  cursor: pointer;
+}
+
+.content-editor__thumbnail .content-editor__photo-grid img.is-selected {
+  border-color: var(--yellow);
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.35);
 }
 
 .content-editor__photo-grid {
@@ -1195,22 +1359,30 @@
 
 .donation-dialog__share {
   display: grid;
-  justify-items: start;
+  justify-items: center;
   gap: 0.7rem;
-  padding: 0.9rem;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: rgba(5, 6, 15, 0.42);
+  margin-top: -0.4rem;
 }
 
-.donation-dialog__anonymous {
-  width: 100%;
+.donation-dialog .donation-dialog__anonymous,
+.donation-dialog .donation-dialog__anonymous:has(input:checked) {
+  width: auto;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
   background: transparent;
+}
+
+.donation-dialog .donation-dialog__anonymous input {
+  margin: 0;
 }
 
 .donation-dialog__actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 0.65rem;
 }
 

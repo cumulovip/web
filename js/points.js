@@ -25,6 +25,7 @@
     logro: "Logro",
     navegacion: "Navegación",
     canje: "Canje",
+    penalizacion_inasistencia: "Penalización",
     reporte_error: "Reporte de error"
   };
   const POINT_FILTERS = [
@@ -537,7 +538,7 @@
             <span class="points-achievement__badge" aria-hidden="true">☆</span>
             <span class="points-achievement__info">
               <span class="points-achievement__name">${escapeHTML(achievement.nombre)}</span>
-              <span class="points-achievement__progress">${achievement.tipo === "evento" && achievement.fecha
+              <span class="points-achievement__progress">${(achievement.tipo === "evento" || achievement.tipo === "fecha") && achievement.fecha
                 ? `${escapeHTML(achievement.grupo)} · ${escapeHTML(formatDate(achievement.fecha))}`
                 : `${escapeHTML(achievement.grupo)} · ${escapeHTML(achievement.progreso)}/${escapeHTML(achievement.meta)} ${escapeHTML(achievement.unidad)}`}</span>
             </span>
@@ -559,8 +560,6 @@
   const renderRankingView = () => {
     const rankings = summary.rankings || {};
     const ranking = rankings[rankingFilter] || {};
-    const activeFilter = RANKING_FILTERS.find((filter) => filter.value === rankingFilter) || RANKING_FILTERS[0];
-    const title = rankingFilter === "historico" ? "Ranking histórico" : `Ranking ${activeFilter.label}`;
     const top = Array.isArray(ranking.top) ? ranking.top.slice(0, 5) : [];
     const current = ranking.usuario || null;
     const currentInTop = top.some((entry) => entry.esActual);
@@ -587,10 +586,6 @@
     return `
       <section class="points-section">
         ${renderFilterBar("ranking", rankingFilter)}
-        <div class="points-section__head">
-          <h3 class="points-section__title">${escapeHTML(title)}</h3>
-          <p class="points-section__hint">Top 5</p>
-        </div>
         <ol class="points-ranking-list">${rowsHTML}</ol>
       </section>
     `;
@@ -606,14 +601,15 @@
     const viaticosMarkup = isAdmin
       ? `<p class="points-redeem__viaticos"><strong>Tienes $${escapeHTML(formatPoints(viaticos))} de viáticos.</strong> Recuerda que puedes usar este saldo para las salidas de Cúmulo o puedes solicitar tu saldo cuando quieras a la Tesorería cuando lo necesites.</p>`
       : "";
+    const redeemActionMarkup = '<a class="btn btn--primary btn--block points-redeem__action" href="#astrochaza" data-points-redeem-link>Ir a redimir mis puntos</a>';
     return `
       <section class="points-section">
         <div class="points-redeem">
           <span class="points-redeem__badge" aria-hidden="true">${REDEEM_ICON}</span>
           <h3 class="points-redeem__title">Canjea tus puntos</h3>
           <p class="points-redeem__lead">Cada punto equivale a <strong>1 peso colombiano</strong>.</p>
-          <p class="points-redeem__hint">Agrega productos al carrito y los puntos disponibles se aplicarán como descuento. Al comprar por WhatsApp se generará un código de 6 dígitos válido por 1 día; un administrador lo verificará para restar todos tus puntos.</p>
           ${viaticosMarkup}
+          ${redeemActionMarkup}
         </div>
       </section>
     `;
@@ -1043,6 +1039,14 @@
     if (target.closest("[data-points-close]")) {
       setOpen(false);
       toggle.focus();
+      return;
+    }
+    if (target.closest("[data-points-redeem-link]")) {
+      event.preventDefault();
+      setOpen(false);
+      const productsSection = document.getElementById("astrochaza");
+      if (window.location.hash !== "#astrochaza") window.location.hash = "astrochaza";
+      else if (productsSection) productsSection.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
     const filterButton = target.closest("[data-points-filter]");

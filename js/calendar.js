@@ -54,7 +54,7 @@
           <ol>
             <li>Esta es una actividad organizada por Cúmulo y esta inscripción es un compromiso de asistencia.</li>
             <li>Antes de confirmar verifica que tienes este día disponible.</li>
-            <li>Si no asistes a esta actividad, quedarás <strong>bloqueado</strong> para la siguiente actividad de Cúmulo.</li>
+            <li>Si no asistes a esta actividad, se te restarán <strong>500 puntos</strong> y quedarás <strong>bloqueado</strong> para la siguiente actividad de Cúmulo.</li>
             <li>Si no asistes o cancelas más de 3 veces por semestre, serás eliminado del Semillero.</li>
             <li>En caso de que no puedas asistir debes avisar al menos 24 horas antes al WhatsApp 3332503218. Si no avisas, será considerado como una inasistencia.</li>
             <li>Si quieres invitar a alguien, debe también llenar el formulario. No se dejará participar a personas que no llenen el formulario. Cada evento tiene cupos limitados.</li>
@@ -94,6 +94,54 @@
     </div>
   `;
   document.body.appendChild(signupDialog);
+
+  const calendarPromptDialog = document.createElement("dialog");
+  calendarPromptDialog.className = "profile-dialog profile-dialog--calendar-prompt";
+  calendarPromptDialog.setAttribute("aria-labelledby", "calendarPromptTitle");
+  calendarPromptDialog.innerHTML = `
+    <div class="profile-dialog__panel">
+      <header class="profile-dialog__header">
+        <div>
+          <p class="profile-dialog__eyebrow">Inscripción registrada</p>
+          <h2 class="profile-dialog__title" id="calendarPromptTitle">¿Agregar este evento a tu Google Calendar?</h2>
+        </div>
+        <button class="profile-dialog__close" type="button" aria-label="Cerrar" data-calendar-prompt-close>×</button>
+      </header>
+      <div class="calendar-prompt__body">
+        <p class="profile-dialog__intro" data-calendar-prompt-message></p>
+        <a class="btn btn--primary btn--block" data-calendar-prompt-link href="#" target="_blank" rel="noopener noreferrer">Añadir a Google Calendar</a>
+        <button class="profile-form__back" type="button" data-calendar-prompt-close>Ahora no</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(calendarPromptDialog);
+  const calendarPromptMessage = calendarPromptDialog.querySelector("[data-calendar-prompt-message]");
+  const calendarPromptLink = calendarPromptDialog.querySelector("[data-calendar-prompt-link]");
+  const closeCalendarPrompt = () => {
+    if (calendarPromptDialog.open) calendarPromptDialog.close();
+  };
+  calendarPromptDialog.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if ((target && target.closest("[data-calendar-prompt-close]")) || event.target === calendarPromptDialog) {
+      closeCalendarPrompt();
+    }
+  });
+  calendarPromptDialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closeCalendarPrompt();
+  });
+  calendarPromptLink.addEventListener("click", () => closeCalendarPrompt());
+
+  const openCalendarPrompt = (event) => {
+    if (!event) return;
+    const url = getGoogleCalendarEventUrl(event);
+    if (!url || url === "#") return;
+    calendarPromptMessage.textContent = `Tu inscripción a “${event.title}” quedó registrada. Puedes añadir este evento a tu Google Calendar.`;
+    calendarPromptLink.href = url;
+    if (typeof calendarPromptDialog.showModal === "function" && !calendarPromptDialog.open) {
+      calendarPromptDialog.showModal();
+    }
+  };
 
   const signupPanel = signupDialog.querySelector(".profile-dialog__panel");
   const signupDialogTitle = signupDialog.querySelector("#upcomingEventDialogTitle");
@@ -155,8 +203,8 @@
         <label class="profile-form__field">Lugar
           <input name="lugar" type="text" maxlength="200" required>
         </label>
-        <label class="profile-form__field">Cupos disponibles
-          <input name="cupos" type="number" min="1" step="1" inputmode="numeric" required>
+        <label class="profile-form__field">Cupos disponibles (opcional)
+          <input name="cupos" type="number" min="1" step="1" inputmode="numeric" placeholder="Sin límite">
         </label>
         <label class="profile-form__field">Palabra clave para la asistencia
           <input name="palabraClave" type="text" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" required>
@@ -375,6 +423,35 @@
     }).format(date);
   };
 
+  const getGoogleCalendarEventUrl = (event) => {
+    if (!event || !event.title) return "#";
+    let dates = "";
+    if (event.allDay) {
+      const dateIso = event.eventDateIso || event.eventDate || (event.startTime ? getBogotaDateIso(new Date(event.startTime)) : "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) return "#";
+      const parts = dateIso.split("-").map(Number);
+      const nextDate = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + 1));
+      const startDate = dateIso.replace(/-/g, "");
+      const endDate = `${nextDate.getUTCFullYear()}${String(nextDate.getUTCMonth() + 1).padStart(2, "0")}${String(nextDate.getUTCDate()).padStart(2, "0")}`;
+      dates = `${startDate}/${endDate}`;
+    } else {
+      const start = new Date(event.startTime);
+      const end = new Date(event.endTime);
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return "#";
+      const formatDate = (date) => date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+      dates = `${formatDate(start)}/${formatDate(end)}`;
+    }
+    const location = [event.ciudad, event.lugar].filter(Boolean).join(", ");
+    const params = new URLSearchParams({
+      action: "TEMPLATE",
+      text: event.title || "",
+      dates,
+      details: event.description || "",
+      location
+    });
+    return `https://calendar.google.com/calendar/render?${params.toString()}`;
+  };
+
   const getBogotaDateIso = (dateValue) => {
     const date = dateValue instanceof Date ? dateValue : new Date(dateValue);
     if (Number.isNaN(date.getTime())) return "";
@@ -429,7 +506,7 @@
   };
 
   const formatAvailableSpots = (count) => {
-    if (!Number.isFinite(count)) return "";
+    if (!Number.isFinite(count)) return "Sin límite de cupos";
     return `Cupos disponibles: ${Math.max(0, Math.floor(count))}`;
   };
 
@@ -691,6 +768,8 @@
       allDay: Boolean(event.allDay),
       eventDate: String(event.eventDate || ""),
       eventDateIso: getEventDateIso(event),
+      ciudad: String(event.ciudad || "").trim(),
+      lugar: String(event.lugar || event.location || "").trim(),
       cuposDisponibles: normalizeAvailableSpots(event.cuposDisponibles)
     };
     registrationSubmitted = false;
@@ -770,9 +849,11 @@
       if (result && Number.isInteger(result.cuposDisponibles)) {
         currentEvent.cuposDisponibles = result.cuposDisponibles;
       }
+      const registeredEvent = { ...currentEvent };
       const awarded = result && result.awarded;
       const awards = result && Array.isArray(result.awards) ? result.awards : null;
       closeSignupDialog();
+      openCalendarPrompt(registeredEvent);
       if (awarded) {
         window.CumuloPoints?.notifyAwarded?.(awards && awards.length ? awards : awarded);
       }
@@ -876,11 +957,9 @@
     const { event } = record;
     if (record.spots) {
       const spotsKnown = event.cuposDisponibles != null;
-      record.spots.hidden = !spotsKnown;
-      if (spotsKnown) {
-        record.spots.textContent = formatAvailableSpots(event.cuposDisponibles);
-        record.spots.classList.toggle("is-empty", event.cuposDisponibles === 0);
-      }
+      record.spots.hidden = false;
+      record.spots.textContent = formatAvailableSpots(event.cuposDisponibles);
+      record.spots.classList.toggle("is-empty", spotsKnown && event.cuposDisponibles === 0);
     }
     const isFull = event.cuposDisponibles === 0;
     const registrationAvailable = getRegistrationAvailability(event).allowed;
@@ -991,10 +1070,8 @@
     date.className = "event-card__date event-flip-card__date";
     date.textContent = formatEventSchedule(event);
     summary.appendChild(date);
-    if (event.cuposDisponibles != null) {
-      spots.className = "event-card__spots event-flip-card__spots";
-      summary.appendChild(spots);
-    }
+    spots.className = "event-card__spots event-flip-card__spots";
+    summary.appendChild(spots);
     front.appendChild(media);
 
     backBody.className = "event-flip-card__back-body";
@@ -1067,7 +1144,7 @@
       key,
       card,
       event,
-      spots: event.cuposDisponibles != null ? spots : null,
+      spots,
       attendanceButton: attendanceAction,
       registrationButton: registrationAction
     };
@@ -1192,6 +1269,11 @@
     currentEvent.description = updated.description;
     currentEvent.startTime = updated.startTime;
     currentEvent.endTime = updated.endTime;
+    currentEvent.allDay = Boolean(updated.allDay);
+    currentEvent.eventDate = String(updated.eventDate || "");
+    currentEvent.eventDateIso = getEventDateIso(updated);
+    currentEvent.ciudad = String(updated.ciudad || "").trim();
+    currentEvent.lugar = String(updated.lugar || updated.location || "").trim();
     currentEvent.allDay = updated.allDay;
     currentEvent.eventDate = updated.eventDate;
     currentEvent.eventDateIso = getEventDateIso(updated);

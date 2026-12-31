@@ -162,6 +162,52 @@
     let playingId = null;
     const channelUrl = section.dataset.youtubeChannelUrl || CONFIG.links.youtube.url;
     const maxVideos = Number(section.dataset.youtubeMaxVideos || 0);
+    const shortVideoIds = new Set();
+    const shortProbeState = new Map();
+    const isMomentosVideo = (video) => normalizeSearchText(video && video.coleccion) === "momentos";
+    const getShortThumbnailUrl = (video) => `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/oar2.jpg`;
+    const isShortMomentosVideo = (video) => Boolean(
+      video &&
+      isMomentosVideo(video) &&
+      (shortVideoIds.has(video.id) || /\/shorts\//i.test(String(video.enlace || "")))
+    );
+    const applyShortCard = (card, video) => {
+      if (!card || !video) return;
+      card.classList.add("video-card--short");
+      const image = card.querySelector(".video-card__media img");
+      if (image) image.src = getShortThumbnailUrl(video);
+    };
+    const applyShortToOpenPlayer = (video) => {
+      if (!video || selectedId !== video.id) return;
+      player.classList.add("youtube-player--vertical");
+      const poster = player.querySelector(".youtube-player__poster");
+      if (poster) poster.style.backgroundImage = `url("${getShortThumbnailUrl(video)}")`;
+    };
+    const probeShortVideo = (video, card) => {
+      if (!video || !isMomentosVideo(video)) return;
+      if (isShortMomentosVideo(video)) {
+        applyShortCard(card, video);
+        return;
+      }
+      if (shortProbeState.has(video.id)) {
+        if (shortProbeState.get(video.id)) applyShortCard(card, video);
+        return;
+      }
+      shortProbeState.set(video.id, false);
+      const probe = new Image();
+      probe.onload = () => {
+        const isVertical = probe.naturalHeight > probe.naturalWidth;
+        shortProbeState.set(video.id, isVertical);
+        if (!isVertical) return;
+        shortVideoIds.add(video.id);
+        grid.querySelectorAll(".video-card").forEach((existingCard) => {
+          if (existingCard.dataset.videoId === video.id) applyShortCard(existingCard, video);
+        });
+        applyShortToOpenPlayer(video);
+      };
+      probe.onerror = () => shortProbeState.set(video.id, false);
+      probe.src = getShortThumbnailUrl(video);
+    };
 
     const channelButton = document.querySelector("[data-youtube-channel]");
     if (channelButton) channelButton.href = channelUrl;
@@ -180,14 +226,10 @@
       window.matchMedia("(max-width: 760px)").matches
     );
     let inlinePlayer = null;
-    const setQuizVisibility = (card, visible, hideMessage = true) => {
+    const setQuizVisibility = (card, visible) => {
       if (!card) return;
       const quiz = card.querySelector("[data-video-quiz]");
       if (quiz) quiz.hidden = !visible;
-      if (hideMessage) {
-        const message = card.querySelector("[data-video-quiz-message]");
-        if (message) message.hidden = true;
-      }
     };
     const clearActiveVideo = () => {
       selectedId = null;
@@ -212,6 +254,7 @@
     };
     const closeFeaturedPlayer = () => {
       player.replaceChildren();
+      player.classList.remove("youtube-player--vertical");
       featured.classList.remove("is-visible");
       featured.classList.add("is-hidden");
       clearActiveVideo();
@@ -227,7 +270,8 @@
     };
     const renderInlinePlayer = (video, shell, card) => {
       restoreInlinePlayer();
-      const expandToFullWidth = isMobileLayout() && grid.classList.contains("is-thumbnail-view");
+      const isShortCard = card.classList.contains("video-card--short");
+      const expandToFullWidth = isMobileLayout() && grid.classList.contains("is-thumbnail-view") && !isShortCard;
       if (expandToFullWidth) shell.classList.add("video-card-shell--expanded");
       const startPlayback = () => {
         if (!shell.isConnected || card.parentNode !== shell) {
@@ -239,7 +283,7 @@
         selectedId = video.id;
         playingId = video.id;
         const playingCard = document.createElement("div");
-        playingCard.className = "video-card video-card--playing";
+        playingCard.className = `video-card video-card--playing${isShortCard ? " video-card--short" : ""}`;
         playingCard.dataset.videoId = video.id;
         const media = document.createElement("span");
         media.className = "video-card__media";
@@ -274,6 +318,8 @@
       if (!video) return;
       selectedId = video.id;
       playingId = autoplay ? video.id : null;
+      const shortPresentation = isShortMomentosVideo(video);
+      player.classList.toggle("youtube-player--vertical", shortPresentation);
       if (autoplay) {
         const iframe = document.createElement("iframe");
         iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(video.id)}?autoplay=1&rel=0&modestbranding=1&iv_load_policy=3&playsinline=1&enablejsapi=1`;
@@ -296,7 +342,9 @@
         requestPlay();
         window.CumuloPoints?.awardPoint?.({ tipo: "video", videoId: video.id, titulo: video.titulo });
       } else {
-        const thumb = video.miniatura || `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/hqdefault.jpg`;
+        const thumb = shortPresentation
+          ? getShortThumbnailUrl(video)
+          : (video.miniatura || `https://i.ytimg.com/vi/${encodeURIComponent(video.id)}/hqdefault.jpg`);
         player.innerHTML = `
           <button type="button" class="youtube-player__poster" style="background-image:url('${thumb}')" aria-label="Reproducir video: ${escapeHTML(video.titulo)}">
             <span class="youtube-player__play">${PLAY_ICON}</span>
@@ -470,9 +518,9 @@
             <span class="video-card__meta">${meta}</span>
             ${video.descripcion ? `<span class="video-card__description">${escapeHTML(video.descripcion)}</span>` : ""}
             <button class="video-card__quiz" type="button" data-video-quiz="${escapeHTML(video.id)}"${video.id === playingId ? "" : " hidden"}>Responde el cuestionario y gana puntos</button>
-            <span class="video-card__quiz-message" data-video-quiz-message role="status" hidden>Cuestionario no disponible aún</span>
           </span>
         `;
+        probeShortVideo(video, card);
         card.addEventListener("click", (event) => {
           const target = event.target instanceof Element ? event.target : null;
           if (target && target.closest("[data-video-quiz]")) return;
@@ -505,9 +553,17 @@
       if (!quizButton || !grid.contains(quizButton)) return;
       event.preventDefault();
       event.stopPropagation();
-      const body = quizButton.closest(".video-card__body");
-      const message = body ? body.querySelector("[data-video-quiz-message]") : null;
-      if (message) message.hidden = false;
+      const videoId = String(quizButton.dataset.videoQuiz || "").trim();
+      const video = videos.find((item) => item.id === videoId);
+      if (!video) return;
+      window.Cumulo.openQuizDialog({
+        kind: "video",
+        referenceId: video.id,
+        referenceTitle: video.titulo,
+        title: "Cuestionario del video",
+        question: "Escribe a continuación en mínimo 50 palabras qué aprendiste en este video y cómo lo mencionaron.",
+        warning: "Tu respuesta se evaluará y si notamos que es trampa te quitaremos los puntos."
+      });
     });
 
     if (searchInput) {

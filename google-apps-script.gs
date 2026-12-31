@@ -1,7 +1,7 @@
 const SHEET_NAME = "perfiles";
 const PROFILE_HEADERS = ["nombre", "correo", "telefono", "nombre_completo"];
 const EVENT_SHEET_NAME = "hoja_de_vida";
-const EVENT_HEADERS = ["nombre", "fecha", "ciudad", "lugar", "categoria", "subcategoria", "etiquetas", "descripcion", "imagen", "fotos", "carpetaDrive"];
+const EVENT_HEADERS = ["nombre", "fecha", "ciudad", "lugar", "categoria", "subcategoria", "etiquetas", "descripcion", "imagen", "afiche", "fotos", "carpetaDrive"];
 const UPCOMING_EVENT_SHEET_NAME = "eventos";
 const UPCOMING_EVENT_HEADERS = ["idEvento", "titulo", "fecha", "hora", "horaFin", "ciudad", "lugar", "categoria", "subcategoria", "etiquetas", "descripcion", "cupos", "palabraClave", "imagen"];
 const EVENT_TYPES = ["Eventos externos", "Actividades del semillero"];
@@ -20,6 +20,8 @@ const ABILITIES_SHEET_NAME = "habilidades";
 const ABILITIES_HEADERS = ["correo", "habilidad"];
 const REDEMPTION_CODES_SHEET_NAME = "codigos_canje";
 const REDEMPTION_CODES_HEADERS = ["codigo", "correo", "usuario", "puntos", "detalle", "fecha", "expira", "usado", "fechauso", "admin"];
+const QUIZ_RESPONSES_SHEET_NAME = "cuestionarios";
+const QUIZ_RESPONSES_HEADERS = ["fecha", "correo", "usuario", "tipo", "referencia", "titulo", "palabras", "respuesta"];
 const REDEMPTION_CODE_TTL_MS = 24 * 60 * 60 * 1000;
 
 const POINT_RULES_SHEET_NAME = "reglas_puntos";
@@ -885,6 +887,11 @@ function doPost(e) {
       storeOperationStatus_(payload.operationId, result);
       return jsonOutput_(result);
     }
+    if (action === "submitquizresponse") {
+      const result = submitQuizResponse_(payload);
+      storeOperationStatus_(payload.operationId, result);
+      return jsonOutput_(result);
+    }
     if (action === "addevent" || action === "add_event") return jsonOutput_(addEvent_(payload, lock));
     if (action === "createcalendarevent") {
       const result = createCalendarEvent_(payload, lock);
@@ -908,6 +915,11 @@ function doPost(e) {
     }
     if (action === "uploadcontentimage") {
       const result = uploadContentImage_(payload);
+      storeOperationStatus_(payload.operationId, result);
+      return jsonOutput_(result);
+    }
+    if (action === "deletecontentimage") {
+      const result = deleteContentImage_(payload);
       storeOperationStatus_(payload.operationId, result);
       return jsonOutput_(result);
     }
@@ -978,6 +990,33 @@ function upsertProfile_(payload, lock) {
     ok: true,
     profile: { nombre: username, correo: email, telefono, nombre_completo: fullName }
   };
+}
+
+function submitQuizResponse_(payload) {
+  const email = normalizeEmail_(payload.correo || payload.email);
+  if (!isValidEmail_(email)) throw new Error("Inicia sesión para enviar tu respuesta.");
+  const tipo = normalizeKey_(payload.tipo) === "libro" ? "libro"
+    : (normalizeKey_(payload.tipo) === "video" ? "video" : "");
+  if (!tipo) throw new Error("Tipo de cuestionario no válido.");
+  const respuesta = String(payload.respuesta || "").trim();
+  const palabras = respuesta.split(/\s+/).filter(Boolean).length;
+  if (palabras < 50) throw new Error("La respuesta debe tener al menos 50 palabras.");
+  if (respuesta.length > 10000) throw new Error("La respuesta es demasiado larga.");
+  const referencia = String(payload.referencia || "").trim().slice(0, 120);
+  const titulo = String(payload.titulo || "").trim().slice(0, 200);
+  const usuario = resolvePointUsername_(email, payload.usuario || "");
+  const fecha = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "America/Bogota", "yyyy-MM-dd HH:mm:ss");
+  appendFormRow_(QUIZ_RESPONSES_SHEET_NAME, QUIZ_RESPONSES_HEADERS, {
+    fecha,
+    correo: email,
+    usuario,
+    tipo,
+    referencia,
+    titulo,
+    palabras,
+    respuesta
+  });
+  return { ok: true, palabras };
 }
 
 function submitRegistration_(payload) {
@@ -2009,7 +2048,7 @@ function buildNavigationAchievements_(rows, email) {
   });
 
   const defaultNavigationRule = getRequiredPointRule_("navigation");
-  return Object.keys(claimed).map((key) => {
+  const achievements = Object.keys(claimed).map((key) => {
     const rule = getNavigationPointRule_(key) || defaultNavigationRule;
     const unlocked = Boolean(userNavigationRows.some((row) => String(row.referencia) === `nav:${key}`));
     const categoryMatch = /^hoja_vida_categoria:([a-z0-9-]+)$/.exec(key);
@@ -2030,6 +2069,26 @@ function buildNavigationAchievements_(rows, email) {
       desbloqueado: unlocked
     };
   });
+
+  const todayParts = getPointDateKey_().split("-").map(Number);
+  const tomorrowDate = new Date(Date.UTC(todayParts[0], todayParts[1] - 1, todayParts[2] + 1));
+  const tomorrowKey = `${tomorrowDate.getUTCFullYear()}-${String(tomorrowDate.getUTCMonth() + 1).padStart(2, "0")}-${String(tomorrowDate.getUTCDate()).padStart(2, "0")}`;
+  const dailyLoginRule = getPointRuleByKeys_(["dailyLogin", "daily_login", "dailylogin", "inicio_sesion"]);
+  achievements.unshift({
+    id: "navegacion_inicio_sesion_manana",
+    grupo: "Inicio de sesión",
+    categoria: "navegacion",
+    nombre: "Iniciar sesión mañana",
+    meta: 1,
+    puntos: dailyLoginRule ? Number(dailyLoginRule.puntos) || 0 : 0,
+    progreso: 0,
+    unidad: "vez",
+    fecha: tomorrowKey,
+    tipo: "fecha",
+    desbloqueado: false
+  });
+
+  return achievements;
 }
 
 function countUniquePointReferences_(rows, email, action) {
@@ -2602,6 +2661,7 @@ function uploadEventPhoto_(payload) {
   lock.waitLock(10000);
   try {
     const layout = getEventLayout_(getEventSheet_());
+    ensureEventLayoutColumns_(layout, ["categoria", "subcategoria", "etiquetas", "ciudad", "lugar", "imagen", "afiche", "fotos"]);
     if (rowNumber > layout.sheet.getLastRow()) throw new Error("El evento no existe.");
     const values = layout.sheet.getRange(rowNumber, 1, 1, layout.lastColumn).getDisplayValues()[0];
     const legacyCategories = layout.columns.categorias >= 0
@@ -2635,6 +2695,12 @@ function uploadEventPhoto_(payload) {
     const fileName = `${prefix}${nextIndex}.webp`;
     const file = createDriveImageThenRename_(categoryFolder, bytes, payload.originalName || payload.fileName || "", fileName);
     const imageUrl = driveImageUrl_(file);
+    const fotosColumn = layout.columns.fotos >= 0 ? layout.columns.fotos : -1;
+    if (fotosColumn >= 0) {
+      const currentPhotos = parseEventSheetPhotos_(cellText_(values, fotosColumn));
+      if (!currentPhotos.some((url) => sameDriveImage_(url, imageUrl))) currentPhotos.push(imageUrl);
+      layout.sheet.getRange(rowNumber, fotosColumn + 1).setNumberFormat("@").setValue(currentPhotos.join("; "));
+    }
     const cache = CacheService.getScriptCache();
     [2, 3].forEach((depth) => {
       try { cache.remove(`cumulo_event_drive_${categoryFolder.getId()}_${depth}`); } catch (error) {}
@@ -2661,10 +2727,76 @@ function uploadContentImage_(payload) {
     const file = createDriveImageThenRename_(folder, bytes, payload.originalName || payload.fileName || "", target.fileName);
     const imageUrl = driveImageUrl_(file);
     writeDriveImageUrl_(target, imageUrl);
+    if (sheetName === "eventos" && target.folder) {
+      const cache = CacheService.getScriptCache();
+      [2, 3].forEach((depth) => {
+        try { cache.remove(`cumulo_event_drive_${target.folder.getId()}_${depth}`); } catch (error) {}
+      });
+    }
     return { ok: true, imageUrl, fileName: target.fileName, additional: Boolean(target.skipSheetWrite) };
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
+}
+
+function deleteContentImage_(payload) {
+  requireAdminSession_(payload.token);
+  const sheetName = normalizeKey_(payload.sheet);
+  const imageUrl = String(payload.imageUrl || "").trim();
+  if (!imageUrl) throw new Error("No se indicó la imagen a eliminar.");
+  const rowNumber = Number(payload.row);
+  if (sheetName === "eventos") {
+    const layout = getEventLayout_(getEventSheet_());
+    ensureEventLayoutColumns_(layout, ["imagen", "afiche", "fotos"]);
+    if (rowNumber < layout.firstDataRow || rowNumber > layout.sheet.getLastRow()) {
+      throw new Error("Evento no encontrado.");
+    }
+    const kind = normalizeKey_(payload.kind || "");
+    if (kind === "afiche" && layout.columns.afiche >= 0) {
+      const current = normalizeDriveImageUrl_(cellText_(layout.sheet.getRange(rowNumber, 1, 1, layout.lastColumn).getDisplayValues()[0], layout.columns.afiche));
+      if (sameDriveImage_(current, imageUrl)) {
+        layout.sheet.getRange(rowNumber, layout.columns.afiche + 1).setNumberFormat("@").setValue("");
+      }
+    } else if (kind === "principal" && layout.columns.imagen >= 0) {
+      const current = normalizeDriveImageUrl_(cellText_(layout.sheet.getRange(rowNumber, 1, 1, layout.lastColumn).getDisplayValues()[0], layout.columns.imagen));
+      if (sameDriveImage_(current, imageUrl)) {
+        layout.sheet.getRange(rowNumber, layout.columns.imagen + 1).setNumberFormat("@").setValue("");
+      }
+    } else if (layout.columns.fotos >= 0) {
+      const currentRaw = cellText_(layout.sheet.getRange(rowNumber, 1, 1, layout.lastColumn).getDisplayValues()[0], layout.columns.fotos);
+      const remaining = parseEventSheetPhotos_(currentRaw).filter((url) => !sameDriveImage_(url, imageUrl));
+      layout.sheet.getRange(rowNumber, layout.columns.fotos + 1).setNumberFormat("@").setValue(remaining.join("; "));
+    }
+    const fileId = driveImageIdFromUrl_(imageUrl);
+    if (fileId) {
+      try {
+        const file = DriveApp.getFileById(fileId);
+        if (file && !file.isTrashed()) file.setTrashed(true);
+      } catch (error) {}
+    }
+    return { ok: true };
+  }
+  if (sheetName !== "astrochaza") throw new Error("Sección no permitida para eliminar imágenes.");
+  const table = getContentTable_("astrochaza");
+  const row = table.rows.find((item) => item._row === rowNumber);
+  if (!row) throw new Error("Producto no encontrado.");
+  if (sameDriveImage_(row.imagen, imageUrl)) {
+    throw new Error("No se puede eliminar la imagen principal del producto.");
+  }
+  const fileId = driveImageIdFromUrl_(imageUrl);
+  if (fileId) {
+    try {
+      const file = DriveApp.getFileById(fileId);
+      if (file && !file.isTrashed()) file.setTrashed(true);
+    } catch (error) {}
+  }
+  const fotosColumn = table.headers.indexOf("fotos");
+  if (fotosColumn >= 0) {
+    const raw = String(table.sheet.getRange(rowNumber, fotosColumn + 1).getDisplayValues()[0][0] || "");
+    const remaining = parseEventSheetPhotos_(raw).filter((url) => !sameDriveImage_(url, imageUrl));
+    table.sheet.getRange(rowNumber, fotosColumn + 1).setNumberFormat("@").setValue(remaining.join("; "));
+  }
+  return { ok: true };
 }
 
 function uploadYouTubeThumbnail_(payload) {
@@ -2796,11 +2928,12 @@ function getDriveImageUploadTarget_(sheetName, payload) {
     return {
       sheetName, sheet: layout.sheet, headers: layout.headers, columns: layout.columns,
       rowNumber: existingIndex >= 0 ? existingIndex + 2 : Math.max(layout.sheet.getLastRow() + 1, 2),
-      existing: existingIndex >= 0, row, fileName: driveImageFileName_(sheetName, event.getTitle(), date)
+      existing: existingIndex >= 0, row, fileName: calendarEventPosterFileName_(date, metadata.subcategoria)
     };
   }
   if (sheetName === "eventos") {
     const layout = getEventLayout_(getEventSheet_());
+    ensureEventLayoutColumns_(layout, ["categoria", "subcategoria", "etiquetas", "ciudad", "lugar", "imagen", "afiche", "fotos"]);
     const rowNumber = Number(payload.row);
     const values = layout.sheet.getRange(rowNumber, 1, 1, layout.lastColumn).getDisplayValues()[0];
     const legacyCategories = layout.columns.categorias >= 0
@@ -2813,16 +2946,31 @@ function getDriveImageUploadTarget_(sheetName, payload) {
       cellText_(values, layout.columns.etiquetas)
     );
     if (!classification.categoria || !classification.subcategoria) {
-      throw new Error("Completa la categoría y la subcategoría del evento antes de subir el afiche.");
+      throw new Error("Completa la categoría y la subcategoría del evento antes de subir imágenes.");
     }
     const eventDate = parseEventDriveDateIso_(cellText_(values, layout.columns.fecha));
+    if (!eventDate) throw new Error("La fecha del evento no es válida para nombrar las imágenes.");
     const subcategorySlug = eventSlug_(classification.subcategoria) || "evento";
-    const fileName = eventDate ? `${eventDate}_${subcategorySlug}.webp` : `${subcategorySlug}.webp`;
+    const fileName = `${eventDate}_${subcategorySlug}.webp`;
+    const isPrincipal = normalizeKey_(payload.kind) === "principal";
+    if (isPrincipal) {
+      const typeFolder = getEventDriveTypeFolder_(classification.categoria);
+      if (!typeFolder) throw new Error("No se encontró la carpeta de la categoría en Drive.");
+      const folder = getOrCreateEventDriveCategoryFolder_(typeFolder, classification.subcategoria);
+      return {
+        sheetName,
+        sheet: layout.sheet,
+        rowNumber,
+        imageColumn: layout.columns.imagen,
+        folder,
+        fileName
+      };
+    }
     return {
       sheetName,
       sheet: layout.sheet,
       rowNumber,
-      imageColumn: layout.columns.imagen,
+      imageColumn: layout.columns.afiche >= 0 ? layout.columns.afiche : layout.columns.imagen,
       folder: getEventDrivePosterFolder_(classification.categoria, classification.subcategoria),
       fileName
     };
@@ -2840,14 +2988,20 @@ function getDriveImageUploadTarget_(sheetName, payload) {
   return { sheetName, sheet: table.sheet, rowNumber, imageColumn: table.headers.indexOf("imagen"), fileName: driveImageFileName_(sheetName, title, "") };
 }
 
-function renameCalendarEventPoster_(eventId, title, date, descriptionPosterUrl) {
+function calendarEventPosterFileName_(date, subcategoria) {
+  const datePrefix = date ? `${formatImageDate_(date)}_` : "";
+  const subcategorySlug = eventSlug_(canonicalEventSubcategory_(subcategoria) || subcategoria || "") || "evento";
+  return `${datePrefix}${subcategorySlug}.webp`;
+}
+
+function renameCalendarEventPoster_(eventId, title, date, descriptionPosterUrl, subcategoria) {
   const posterUrl = (getUpcomingEventPosterMap_()[eventId]) || descriptionPosterUrl || "";
   const fileId = driveImageIdFromUrl_(posterUrl);
   if (!fileId) return;
   try {
     const file = DriveApp.getFileById(fileId);
     if (file.isTrashed()) return;
-    const targetName = driveImageFileName_("calendario", title, date);
+    const targetName = calendarEventPosterFileName_(date, subcategoria);
     if (file.getName() !== targetName) file.setName(targetName);
   } catch (e) {}
 }
@@ -3093,19 +3247,7 @@ function findEventDriveMedia_(event, entries) {
   if (!matched.length) return { poster: "", photos: [], folderId: "" };
   const candidates = matched.map((item) => item.entry);
   candidates.sort((a, b) => String(a.name).localeCompare(String(b.name), "es", { numeric: true }));
-  let poster = candidates.find((entry) => entry.posterMarker) || null;
-  if (!poster) {
-    const dateTitle = `${dateCompact}${titleSlugCompact}`;
-    const dateSubcategory = `${dateCompact}${subcategorySlugCompact}`;
-    const nonPhoto = candidates.filter((entry) => !entry.photoMarker);
-    poster = nonPhoto.find((entry) => {
-      const base = entry.baseName.replace(/\s+/g, "");
-      return (dateCompact && (base === dateTitle || base === dateSubcategory || base === dateCompact)) ||
-        (titleCompact && base === titleCompact);
-    }) || null;
-    if (!poster && nonPhoto.length) poster = nonPhoto[0];
-    if (!poster && candidates.length === 1) poster = candidates[0];
-  }
+  const poster = candidates.find((entry) => entry.posterMarker) || null;
   const posterId = poster ? poster.id : "";
   const photos = [];
   candidates.forEach((entry) => {
@@ -3177,12 +3319,14 @@ function applyEventDriveMedia_(events) {
         : [];
     }
     const driveMedia = findEventDriveMedia_(event, entriesCache[cacheKey]);
-    const sheetPoster = event.afiche || event.imagen || "";
     const afichesPoster = findEventDrivePosterFile_(event);
-    const poster = afichesPoster || driveMedia.poster || sheetPoster;
+    const poster = afichesPoster || event.afiche || "";
+    const principal = event.imagen || "";
     const photos = [];
+    if (principal && (!poster || !sameDriveImage_(principal, poster))) photos.push(principal);
     driveMedia.photos.forEach((url) => {
-      if (!poster || !sameDriveImage_(url, poster)) photos.push(url);
+      if (poster && sameDriveImage_(url, poster)) return;
+      if (!photos.some((existing) => sameDriveImage_(existing, url))) photos.push(url);
     });
     parseEventSheetPhotos_(event.fotos).forEach((url) => {
       if (poster && sameDriveImage_(url, poster)) return;
@@ -3190,8 +3334,8 @@ function applyEventDriveMedia_(events) {
     });
     return {
       ...event,
-      imagen: poster || event.imagen || "",
-      afiche: poster || event.afiche || "",
+      imagen: principal,
+      afiche: poster,
       fotos: photos
     };
   });
@@ -3612,7 +3756,7 @@ function updateCalendarEventInternal_(payload, lock, lockAlreadyHeld, allowEmpty
       posterUrl: current.posterUrl,
       description
     }));
-    renameCalendarEventPoster_(eventId, title, eventDate, current.posterUrl);
+    renameCalendarEventPoster_(eventId, title, eventDate, current.posterUrl, classification.subcategoria);
     return { ok: true, eventId, title };
   } finally {
     if (!lockAlreadyHeld && lock.hasLock()) lock.releaseLock();
@@ -3872,6 +4016,7 @@ function sincronizarEventosCalendario() {
 }
 
 const EVENT_ARCHIVE_START_KEY = "cumulo_eventos_archivo_desde";
+const ABSENCE_PENALTY_START_KEY = "cumulo_inasistencia_penalizacion_desde";
 
 function configureEventArchiveTrigger_(resetStartDate) {
   ScriptApp.getProjectTriggers().forEach((trigger) => {
@@ -3931,10 +4076,121 @@ function archivarEventosFinalizados() {
       creados += 1;
     });
     props.setProperty(EVENT_ARCHIVE_START_KEY, today);
+    try {
+      aplicarPenalizacionesInasistencia_();
+    } catch (error) {}
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
   return { ok: true, creados };
+}
+
+function getDateKeyWithOffset_(timeZone, offsetDays) {
+  const zone = timeZone || Session.getScriptTimeZone() || "America/Bogota";
+  const todayKey = Utilities.formatDate(new Date(), zone, "yyyy-MM-dd");
+  const parts = todayKey.split("-").map(Number);
+  const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + offsetDays));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
+}
+
+function normalizeInscriptionDateKey_(value) {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return Utilities.formatDate(value, Session.getScriptTimeZone() || "America/Bogota", "yyyy-MM-dd");
+  }
+  const raw = String(value == null ? "" : value).trim();
+  if (!raw) return "";
+  const parsed = parseEventDriveDateIso_(raw);
+  if (parsed) return parsed;
+  return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : "";
+}
+
+function aplicarPenalizacionesInasistencia_() {
+  const timeZone = Session.getScriptTimeZone() || "America/Bogota";
+  const today = getDateKeyWithOffset_(timeZone, 0);
+  const yesterday = getDateKeyWithOffset_(timeZone, -1);
+  const props = PropertiesService.getScriptProperties();
+  let startDate = props.getProperty(ABSENCE_PENALTY_START_KEY);
+  if (!startDate) {
+    startDate = yesterday;
+    props.setProperty(ABSENCE_PENALTY_START_KEY, startDate);
+  }
+
+  const layout = getFormLayout_(INSCRIPTION_SHEET_NAME, INSCRIPTION_HEADERS);
+  const sheet = layout.sheet;
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return { ok: true, penalizados: 0 };
+  const emailColumn = layout.columns.correo;
+  const activityColumn = layout.columns.actividad;
+  const dateColumn = layout.columns.fecha;
+  const nameColumn = layout.columns.nombre;
+  if (emailColumn === undefined || activityColumn === undefined || dateColumn === undefined) {
+    return { ok: true, penalizados: 0 };
+  }
+
+  const attendedKeys = new Set();
+  const attendanceSheet = getSpreadsheet_().getSheetByName(ATTENDANCE_SHEET_NAME);
+  if (attendanceSheet && attendanceSheet.getLastRow() >= 2) {
+    const attHeaders = attendanceSheet.getRange(1, 1, 1, attendanceSheet.getLastColumn()).getDisplayValues()[0].map(normalizeHeader_);
+    const attEmail = attHeaders.indexOf("correo");
+    const attDate = attHeaders.indexOf("fecha");
+    const attActivity = attHeaders.indexOf("actividad");
+    if (attEmail >= 0 && attDate >= 0 && attActivity >= 0) {
+      attendanceSheet.getRange(2, 1, attendanceSheet.getLastRow() - 1, attHeaders.length).getDisplayValues().forEach((row) => {
+        const email = normalizeEmail_(row[attEmail]);
+        const activityKey = normalizeKey_(row[attActivity]);
+        const date = normalizeInscriptionDateKey_(row[attDate]);
+        if (email && activityKey && date) attendedKeys.add(`${email}|${activityKey}|${date}`);
+      });
+    }
+  }
+
+  const penaltyRule = getPointRuleByKeys_(["absencePenalty", "absence_penalty", "penalizacionInasistencia", "penalizacion_inasistencia", "inasistencia"]) || {
+    clave: "absencePenalty",
+    puntos: -500,
+    accion: "penalizacion_inasistencia",
+    detalle: "Inasistencia a evento inscrito",
+    motivo: "Se te restaron 500 puntos por no asistir a un evento al que te inscribiste."
+  };
+  const penaltyAmount = Math.abs(Math.round(Number(penaltyRule.puntos) || 0));
+  if (!penaltyAmount) return { ok: true, penalizados: 0 };
+
+  const existingPenalties = new Set(
+    getPointRows_()
+      .filter((row) => String(row.referencia || "").indexOf("penalizacion_inasistencia:") === 0)
+      .map((row) => `${row.correo}|${row.referencia}`)
+  );
+  const rows = sheet.getRange(2, 1, lastRow - 1, layout.headers.length).getDisplayValues();
+  let penalizados = 0;
+  rows.forEach((row) => {
+    const email = normalizeEmail_(row[emailColumn]);
+    const actividad = String(row[activityColumn] || "").trim();
+    const fecha = normalizeInscriptionDateKey_(row[dateColumn]);
+    if (!email || !actividad || !fecha) return;
+    if (fecha < startDate || fecha >= today) return;
+    const activityKey = normalizeKey_(actividad);
+    if (attendedKeys.has(`${email}|${activityKey}|${fecha}`)) return;
+    const reference = `penalizacion_inasistencia:${fecha}|${activityKey}`;
+    if (existingPenalties.has(`${email}|${reference}`)) return;
+    const detail = getRuleDetalle_(penaltyRule, { actividad, fecha }) || `Inasistencia a "${actividad}" del ${fecha}`;
+    const username = resolvePointUsername_(email, nameColumn !== undefined ? String(row[nameColumn] || "").trim() : "");
+    const result = recordPoint_(
+      email,
+      penaltyRule.accion || "penalizacion_inasistencia",
+      -penaltyAmount,
+      reference,
+      detail,
+      { username, allowNegative: true }
+    );
+    if (result && result.added) {
+      existingPenalties.add(`${email}|${reference}`);
+      penalizados += 1;
+    }
+  });
+  return { ok: true, penalizados };
+}
+
+function aplicarPenalizacionesInasistencia() {
+  return aplicarPenalizacionesInasistencia_();
 }
 
 function authorizeCalendarAccess() {
@@ -4027,13 +4283,19 @@ function getEventsFromLayout_(layout) {
         cellText_(values, layout.columns.etiquetas)
       );
       if (!nombre || !fechaTexto || (!classification.categoria && !classification.subcategoria)) return null;
-      const posterImage = posterValues[index] || (posterColumn >= 0 ? cellText_(values, posterColumn) : "");
+      const posterImage = posterColumn >= 0
+        ? (posterValues[index] || cellText_(values, posterColumn))
+        : "";
       const sheetPhotos = parseEventSheetPhotos_(cellText_(values, layout.columns.fotos));
-      const imagen = normalizeDriveImageUrl_(
+      const fotoPrincipal = normalizeDriveImageUrl_(
         imageValues[index] ||
         cellText_(values, layout.columns.imagen) ||
-        posterImage ||
+        ""
+      );
+      const imagen = normalizeDriveImageUrl_(
+        fotoPrincipal ||
         sheetPhotos[0] ||
+        posterImage ||
         ""
       );
       return {
@@ -4045,7 +4307,8 @@ function getEventsFromLayout_(layout) {
         lugar: cellText_(values, layout.columns.lugar),
         categorias: [classification.categoria, classification.subcategoria].filter(Boolean),
         imagen,
-        afiche: imagen,
+        fotoPrincipal,
+        afiche: normalizeDriveImageUrl_(posterImage),
         descripcion: cellText_(values, layout.columns.descripcion),
         fotos: sheetPhotos,
         carpetaDrive: cellText_(values, layout.columns.carpetaDrive),
@@ -4568,6 +4831,27 @@ function migrarReglasPuntosCategorias_() {
     existingRuleKeys.fullname = true;
     updated += 1;
   }
+  const hasAbsencePenaltyRule = existingRuleKeys.absencepenalty || existingRuleKeys.absence_penalty || existingRuleKeys.penalizacioninasistencia || existingRuleKeys.penalizacion_inasistencia || existingRuleKeys.inasistencia;
+  if (!hasAbsencePenaltyRule) {
+    const row = new Array(headers.length).fill("");
+    const set = (header, value) => {
+      const column = col(header);
+      if (column >= 0) row[column] = value;
+    };
+    set("clave", "absencePenalty");
+    set("tipo", "Participación");
+    set("puntos", -500);
+    set("accion_log", "penalizacion_inasistencia");
+    set("referencia_log", "penalizacion_inasistencia");
+    set("detalle_log", "Inasistencia a evento inscrito");
+    set("motivo", "Se te restaron 500 puntos por no asistir a un evento al que te inscribiste.");
+    set("activa", "Sí");
+    set("meta", "");
+    const rowNumber = Math.max(sheet.getLastRow() + 1, 2);
+    sheet.getRange(rowNumber, 1, 1, headers.length).setNumberFormat("@").setValues([row]);
+    existingRuleKeys.absencepenalty = true;
+    updated += 1;
+  }
   if (updated) CacheService.getScriptCache().remove(POINT_RULES_CACHE_KEY);
   return { ok: true, updated };
 }
@@ -4591,6 +4875,7 @@ function getPointRulesConfig_() {
   let needsMigration = false;
   let hasGenericNavigationRule = false;
   let hasFullNameRule = false;
+  let hasAbsencePenaltyRule = false;
 
   const sheet = getSpreadsheet_().getSheetByName(POINT_RULES_SHEET_NAME);
   if (sheet && sheet.getLastRow() >= 2) {
@@ -4601,6 +4886,7 @@ function getPointRulesConfig_() {
     rows.forEach((r) => {
       const rawClaveKey = col("clave") >= 0 ? normalizeKey_(r[col("clave")]) : "";
       if (["fullname", "nombrecompleto", "full_name", "nombre_completo"].indexOf(rawClaveKey) >= 0) hasFullNameRule = true;
+      if (["absencepenalty", "absence_penalty", "penalizacioninasistencia", "penalizacion_inasistencia", "inasistencia"].indexOf(rawClaveKey) >= 0) hasAbsencePenaltyRule = true;
       const activeRaw = col("activa") >= 0 ? normalizeKey_(r[col("activa")]) : "si";
       if (["no", "false", "0", "inactiva", "oculto"].indexOf(activeRaw) >= 0) return;
       const clave = col("clave") >= 0 ? String(r[col("clave")] || "").trim() : "";
@@ -4664,6 +4950,7 @@ function getPointRulesConfig_() {
   }
   if (hasGenericNavigationRule && Object.keys(navigationRules).length === 0) needsMigration = true;
   if (sheet && sheet.getLastRow() >= 2 && !hasFullNameRule) needsMigration = true;
+  if (sheet && sheet.getLastRow() >= 2 && !hasAbsencePenaltyRule) needsMigration = true;
 
   if (needsMigration && !pointRulesMigrationRunning) {
     pointRulesMigrationRunning = true;
@@ -4686,7 +4973,9 @@ function getPointRulesConfig_() {
 }
 
 function parseEventCapacity_(value) {
-  const cupos = Number(String(value || "").trim());
+  const raw = String(value == null ? "" : value).trim();
+  if (!raw) return null;
+  const cupos = Number(raw);
   if (!Number.isInteger(cupos) || cupos < 1) throw new Error("Cupos no válidos.");
   return cupos;
 }

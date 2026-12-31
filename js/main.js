@@ -647,7 +647,7 @@
     return payload;
   };
 
-  const uploadContentImage = async ({ sheet, row, identity = "", eventId = "", file, token, additional = false }) => {
+  const uploadContentImage = async ({ sheet, row, identity = "", eventId = "", file, token, additional = false, kind = "" }) => {
     if (!(file instanceof File)) throw new Error("Selecciona un archivo de imagen.");
     const webpFile = await convertImageToWebP(file);
     const imageBase64 = await readFileBase64(webpFile);
@@ -658,9 +658,37 @@
       identity,
       eventId,
       additional: Boolean(additional),
+      kind: String(kind || ""),
       originalName: file.name || "",
       mimeType: webpFile.type,
       imageBase64,
+      token,
+      operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
+    });
+  };
+
+  const submitQuizResponse = async ({ email, usuario = "", tipo, referencia = "", titulo = "", respuesta }) => {
+    if (!respuesta || !String(respuesta).trim()) throw new Error("Escribe tu respuesta.");
+    return postAppsScript({
+      action: "submitQuizResponse",
+      correo: email,
+      usuario,
+      tipo,
+      referencia,
+      titulo,
+      respuesta,
+      operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
+    });
+  };
+
+  const deleteContentImage = async ({ sheet, row, identity = "", imageUrl, token }) => {
+    if (!imageUrl) throw new Error("No se indicó la imagen a eliminar.");
+    return postAppsScript({
+      action: "deleteContentImage",
+      sheet,
+      row,
+      identity,
+      imageUrl,
       token,
       operationId: `${Date.now()}${Math.random().toString(36).slice(2)}`
     });
@@ -1363,6 +1391,141 @@
     });
   };
 
+  let quizDialog = null;
+  let activeQuiz = null;
+  let quizElements = null;
+  const countQuizWords = (value) => String(value || "").trim().split(/\s+/).filter(Boolean).length;
+  const setQuizStatus = (message, type = "error") => {
+    if (!quizElements) return;
+    quizElements.status.textContent = message;
+    quizElements.status.dataset.type = type;
+    quizElements.status.hidden = !message;
+  };
+  const ensureQuizDialog = () => {
+    if (quizDialog) return quizDialog;
+    quizDialog = document.createElement("dialog");
+    quizDialog.className = "profile-dialog profile-dialog--quiz quiz-dialog";
+    quizDialog.setAttribute("aria-labelledby", "quizDialogTitle");
+    quizDialog.innerHTML = `
+      <div class="profile-dialog__panel">
+        <header class="profile-dialog__header">
+          <div>
+            <p class="profile-dialog__eyebrow">Cuestionario</p>
+            <h2 class="profile-dialog__title" id="quizDialogTitle">Responde el cuestionario</h2>
+          </div>
+          <button class="profile-dialog__close" type="button" aria-label="Cerrar" data-quiz-close>×</button>
+        </header>
+        <form class="profile-form" data-quiz-form>
+          <p class="quiz-dialog__question" data-quiz-question></p>
+          <label class="profile-form__field">Tu respuesta
+            <textarea name="respuesta" data-quiz-response rows="7" placeholder="Escribe aquí tu respuesta..." required></textarea>
+          </label>
+          <p class="quiz-dialog__counter" data-quiz-counter aria-live="polite">0/50</p>
+          <p class="quiz-dialog__warning" data-quiz-warning>
+            <svg class="quiz-dialog__warning-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.6 2.4 17.2A2 2 0 0 0 4.1 20h15.8a2 2 0 0 0 1.7-2.8L13.7 3.6a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+            <span data-quiz-warning-text>Advertencia: Tu respuesta se evaluará y si notamos que es trampa te quitaremos los puntos.</span>
+          </p>
+          <p class="profile-dialog__status" data-quiz-status role="status" hidden></p>
+          <button class="btn btn--primary btn--block" type="submit" hidden>Enviar respuesta</button>
+        </form>
+      </div>
+    `;
+    document.body.appendChild(quizDialog);
+    quizElements = {
+      title: quizDialog.querySelector("#quizDialogTitle"),
+      question: quizDialog.querySelector("[data-quiz-question]"),
+      warning: quizDialog.querySelector("[data-quiz-warning-text]"),
+      counter: quizDialog.querySelector("[data-quiz-counter]"),
+      form: quizDialog.querySelector("[data-quiz-form]"),
+      textarea: quizDialog.querySelector("[data-quiz-response]"),
+      status: quizDialog.querySelector("[data-quiz-status]"),
+      submit: quizDialog.querySelector('[type="submit"]')
+    };
+    const updateQuizCounter = () => {
+      const words = countQuizWords(quizElements.textarea.value);
+      quizElements.counter.textContent = `${words}/50`;
+      quizElements.counter.classList.toggle("is-ready", words >= 50);
+      if (!quizElements.submit.disabled || quizElements.submit.textContent === "Enviar respuesta") {
+        quizElements.submit.hidden = words < 50;
+      }
+    };
+    quizElements.textarea.addEventListener("input", () => {
+      updateQuizCounter();
+      if (quizElements.status.dataset.type === "error") setQuizStatus("");
+    });
+    quizDialog.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (target && (target.closest("[data-quiz-close]") || target === quizDialog)) quizDialog.close();
+    });
+    quizElements.form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const respuesta = String(quizElements.textarea.value || "").trim();
+      const palabras = countQuizWords(respuesta);
+      if (palabras < 50) {
+        setQuizStatus(`La respuesta debe tener al menos 50 palabras. Llevas ${palabras}.`, "error");
+        quizElements.textarea.focus();
+        return;
+      }
+      const profile = typeof window.Cumulo.getCurrentProfile === "function"
+        ? window.Cumulo.getCurrentProfile()
+        : null;
+      if (!profile || !profile.email) {
+        setQuizStatus("Inicia sesión para enviar tu respuesta.", "error");
+        return;
+      }
+      if (activeQuiz && typeof activeQuiz.checkEligibility === "function") {
+        const eligibility = activeQuiz.checkEligibility();
+        if (eligibility && eligibility.allowed === false) {
+          setQuizStatus(eligibility.message || "Aún no puedes enviar tu respuesta.", "error");
+          return;
+        }
+      }
+      const originalLabel = quizElements.submit.textContent;
+      quizElements.submit.disabled = true;
+      quizElements.submit.textContent = "Enviando…";
+      setQuizStatus("Enviando respuesta.", "info");
+      try {
+        const result = await submitQuizResponse({
+          email: profile.email,
+          usuario: profile.username || profile.nombre || "",
+          tipo: activeQuiz && activeQuiz.kind || "",
+          referencia: activeQuiz && activeQuiz.referenceId || "",
+          titulo: activeQuiz && activeQuiz.referenceTitle || "",
+          respuesta
+        });
+        if (!result || result.ok !== true) {
+          throw new Error(result && result.error ? result.error : "No se pudo enviar la respuesta.");
+        }
+        setQuizStatus("Respuesta enviada. La evaluaremos.", "success");
+        quizElements.submit.textContent = "Respuesta enviada";
+        quizElements.textarea.readOnly = true;
+        if (activeQuiz && typeof activeQuiz.onSubmitted === "function") activeQuiz.onSubmitted(result);
+      } catch (error) {
+        setQuizStatus(error && error.message ? error.message : "No se pudo enviar la respuesta.", "error");
+        quizElements.submit.disabled = false;
+        quizElements.submit.textContent = originalLabel;
+      }
+    });
+    return quizDialog;
+  };
+  const openQuizDialog = (options = {}) => {
+    const dialog = ensureQuizDialog();
+    activeQuiz = options;
+    quizElements.title.textContent = options.title || "Responde el cuestionario";
+    quizElements.question.textContent = options.question || "";
+    quizElements.warning.textContent = options.warning || "Tu respuesta se evaluará y si notamos que es trampa te quitaremos los puntos.";
+    quizElements.textarea.value = "";
+    quizElements.textarea.readOnly = false;
+    quizElements.submit.disabled = false;
+    quizElements.submit.textContent = "Enviar respuesta";
+    quizElements.counter.textContent = "0/50";
+    quizElements.counter.classList.remove("is-ready");
+    quizElements.submit.hidden = true;
+    setQuizStatus("");
+    if (!dialog.open) dialog.showModal();
+    window.setTimeout(() => quizElements.textarea.focus(), 30);
+  };
+
   window.Cumulo = {
     CONFIG,
     fetchEvents,
@@ -1378,6 +1541,8 @@
     redeemPointsByCode,
     submitErrorReport,
     submitDonationReceipt,
+    submitQuizResponse,
+    openQuizDialog,
     uploadEventPhoto,
     updateContent,
     createContent,
@@ -1394,6 +1559,7 @@
     normalizeEventTags,
     normalizeEvent,
     uploadContentImage,
+    deleteContentImage,
     uploadYouTubeThumbnail,
     escapeHTML,
     normalizeImageSrc,

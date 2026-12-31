@@ -5,6 +5,14 @@
   const cards = new Map();
   let enabled = false;
   let activeRecord = null;
+  let pendingDeletedPhotos = [];
+  let pendingEventImageDeletes = [];
+  const getGalleryPhotos = (values) => {
+    const rawPhotos = Array.isArray(values && values.fotos)
+      ? values.fotos
+      : String(values && values.fotos || "").split(/[;\n]+/).map((value) => value.trim()).filter(Boolean);
+    return rawPhotos.filter((url) => typeof url === "string" && url);
+  };
   const getEventTypeLabels = () => (
     typeof window.Cumulo.getEventTypeOptions === "function" ? window.Cumulo.getEventTypeOptions() : []
   );
@@ -57,7 +65,7 @@
       { name: "ciudad", label: "Ciudad", required: true },
       { name: "lugar", label: "Lugar", required: true },
       { name: "description", label: "Descripción", type: "textarea", required: true },
-      { name: "cupos", label: "Cupos disponibles", type: "number", min: 1, required: true }
+      { name: "cupos", label: "Cupos disponibles (opcional)", type: "number", min: 1, required: false }
     ]
   };
   const imageUploadSheets = new Set(["actividades", "astrochaza", "eventos", "calendario"]);
@@ -135,13 +143,61 @@
     return `<label class="profile-form__field">${escapeHTML(field.label)}<input name="${field.name}" type="${type}" value="${escapeHTML(value)}"${min}${required}></label>`;
   };
 
+  const renderEventImagesUpload = (record) => {
+    const values = record.values || {};
+    const imageAlt = values.nombre || "el evento";
+    const aficheUrl = values.afiche || "";
+    const principalUrl = values.fotoPrincipal !== undefined ? values.fotoPrincipal : (values.imagen || "");
+    const trashIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg>';
+    const renderItem = (kind, title, url, inputName, addLabel, changeLabel) => {
+      const label = url ? changeLabel : addLabel;
+      return `<div class="content-editor__event-image-item">
+        <span>${title}</span>
+        <div class="content-editor__image-frame">
+          <img data-content-editor-event-image="${kind}" data-original-src="${escapeHTML(url)}" src="${escapeHTML(url)}" alt="${title} de ${escapeHTML(imageAlt)}"${url ? "" : " hidden"}>
+          <button class="content-editor__image-delete" type="button" data-delete-event-image="${kind}" aria-label="Eliminar ${title.toLowerCase()}" title="Eliminar ${title.toLowerCase()}"${url ? "" : " hidden"}>${trashIcon}</button>
+        </div>
+        <label class="btn btn--ghost btn--sm file-upload">
+          <input name="${inputName}" type="file" accept="image/*">
+          <span data-file-upload-label data-default-label="${escapeHTML(label)}">${escapeHTML(label)}</span>
+        </label>
+      </div>`;
+    };
+    return `<div class="content-editor__thumbnail content-editor__image-upload content-editor__event-images">
+      <span>${record.create ? "Imágenes del evento" : "Imágenes"}</span>
+      <div class="content-editor__event-image-grid">
+        ${renderItem("afiche", "Afiche", aficheUrl, "contentAfiche", "Agregar afiche", "Cambiar afiche")}
+        ${renderItem("principal", "Foto principal", principalUrl, "contentPrincipal", "Agregar foto principal", "Cambiar foto principal")}
+      </div>
+    </div>`;
+  };
+
   const renderImageUpload = (record) => {
     if (!imageUploadSheets.has(record.sheet)) return "";
+    if (record.sheet === "eventos") return renderEventImagesUpload(record);
     const values = record.values || {};
     const isEvent = record.sheet === "eventos";
+    const isProduct = record.sheet === "astrochaza";
     const imageUrl = values.imagen || values.afiche || values.posterUrl || "";
     const imageAlt = values.nombre || values.titulo || values.title || "la ficha";
     const imagePreview = `<img data-content-editor-image data-original-src="${escapeHTML(imageUrl)}" src="${escapeHTML(imageUrl)}" alt="${isEvent ? "Afiche" : "Imagen"} de ${escapeHTML(imageAlt)}"${imageUrl ? "" : " hidden"}>`;
+    if (isProduct && !record.create) {
+      const photos = getGalleryPhotos(values);
+      const extraPreviews = photos.map((url, index) => (
+        `<img src="${escapeHTML(url)}" data-existing-photo-url="${escapeHTML(url)}" alt="Imagen adicional ${index + 1} de ${escapeHTML(imageAlt)}"${index === photos.length - 1 ? ' class="is-selected"' : ""}>`
+      )).join("");
+      return `<div class="content-editor__thumbnail content-editor__image-upload">
+        <span>Imágenes</span>
+        <div class="content-editor__photo-grid" data-content-editor-photo-grid>${imagePreview}${extraPreviews}</div>
+        <div class="content-editor__image-actions">
+          <label class="btn btn--ghost btn--sm file-upload">
+            <input name="contentPhotos" type="file" accept="image/*" multiple>
+            <span data-file-upload-label data-default-label="Subir más imágenes">Subir más imágenes</span>
+          </label>
+          <button class="btn btn--ghost btn--sm" type="button" data-delete-product-photo${photos.length ? "" : " disabled"}>Eliminar una imagen</button>
+        </div>
+      </div>`;
+    }
     const label = isEvent
       ? (imageUrl ? "Cambiar afiche" : "Agregar afiche")
       : (imageUrl ? "Cambiar imagen" : "Subir imagen");
@@ -156,25 +212,20 @@
   };
 
   const renderAdditionalPhotosUpload = (record) => {
-    if (!["astrochaza", "eventos"].includes(record.sheet)) return "";
-    const isEvent = record.sheet === "eventos";
+    if (record.sheet !== "eventos") return "";
     const values = record.values || {};
-    const rawPhotos = Array.isArray(values.fotos)
-      ? values.fotos
-      : String(values.fotos || "").split(/[;\n]+/).map((value) => value.trim()).filter(Boolean);
-    const photos = rawPhotos.filter((url) => typeof url === "string" && url);
+    const photos = getGalleryPhotos(values);
     const previews = photos.map((url, index) => (
       `<img src="${escapeHTML(url)}" alt="Foto adicional ${index + 1} de ${escapeHTML(values.nombre || "la ficha")}">`
     )).join("");
-    const label = isEvent ? "Agregar fotografías" : (photos.length ? "Agregar más fotos" : "Subir fotos adicionales");
+    const label = "Agregar fotografías";
     return `<div class="content-editor__thumbnail content-editor__extra-photos">
-      <span>${isEvent ? "Fotografías" : "Fotos adicionales"}</span>
+      <span>Fotografías</span>
       <div class="content-editor__photo-grid" data-content-editor-photo-grid${photos.length ? "" : " hidden"}>${previews}</div>
       <label class="btn btn--ghost btn--sm file-upload">
         <input name="contentPhotos" type="file" accept="image/*" multiple>
         <span data-file-upload-label data-default-label="${escapeHTML(label)}">${escapeHTML(label)}</span>
       </label>
-      ${isEvent ? "" : "<small>Se guardan como fotos 2, 3, 4. del producto.</small>"}
     </div>`;
   };
 
@@ -197,6 +248,56 @@
         imagePreview.hidden = false;
       });
     }
+    const bindEventImageInput = (kind, inputName) => {
+      const input = form.querySelector(`[name="${inputName}"]`);
+      const preview = form.querySelector(`[data-content-editor-event-image="${kind}"]`);
+      const deleteButton = form.querySelector(`[data-delete-event-image="${kind}"]`);
+      if (!input || !preview) return;
+      const updateDeleteVisibility = () => {
+        if (deleteButton) deleteButton.hidden = !preview.dataset.originalSrc || !preview.hidden;
+      };
+      input.addEventListener("change", () => {
+        const file = input.files && input.files[0];
+        if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+        delete preview.dataset.objectUrl;
+        pendingEventImageDeletes = pendingEventImageDeletes.filter((item) => item.kind !== kind);
+        if (!file) {
+          const original = preview.dataset.originalSrc || "";
+          preview.src = original;
+          preview.hidden = !original;
+          updateDeleteVisibility();
+          return;
+        }
+        preview.dataset.objectUrl = URL.createObjectURL(file);
+        preview.src = preview.dataset.objectUrl;
+        preview.hidden = false;
+        if (deleteButton) deleteButton.hidden = true;
+      });
+      if (deleteButton) {
+        deleteButton.addEventListener("click", () => {
+          const existing = preview.dataset.originalSrc || "";
+          if (!existing) return;
+          if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+          delete preview.dataset.objectUrl;
+          input.value = "";
+          pendingEventImageDeletes = pendingEventImageDeletes.filter((item) => item.kind !== kind);
+          pendingEventImageDeletes.push({ kind, imageUrl: existing });
+          preview.dataset.originalSrc = "";
+          preview.src = "";
+          preview.hidden = true;
+          deleteButton.hidden = true;
+          const label = input.closest(".content-editor__event-image-item")?.querySelector("[data-file-upload-label]");
+          if (label) {
+            const fallback = kind === "afiche" ? "Agregar afiche" : "Agregar foto principal";
+            label.dataset.defaultLabel = fallback;
+            label.textContent = fallback;
+          }
+        });
+      }
+      updateDeleteVisibility();
+    };
+    bindEventImageInput("afiche", "contentAfiche");
+    bindEventImageInput("principal", "contentPrincipal");
     const photosInput = form.querySelector('[name="contentPhotos"]');
     const photosGrid = form.querySelector("[data-content-editor-photo-grid]");
     if (photosInput && photosGrid) {
@@ -221,6 +322,31 @@
           photosGrid.appendChild(preview);
         });
       });
+    }
+    const deleteProductPhotoButton = form.querySelector("[data-delete-product-photo]");
+    if (deleteProductPhotoButton && photosGrid) {
+      const selectExtraPhoto = (image) => {
+        photosGrid.querySelectorAll("[data-existing-photo-url]").forEach((item) => {
+          item.classList.toggle("is-selected", item === image);
+        });
+        deleteProductPhotoButton.disabled = !image;
+      };
+      photosGrid.addEventListener("click", (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        const image = target ? target.closest("[data-existing-photo-url]") : null;
+        if (!image) return;
+        selectExtraPhoto(image);
+      });
+      deleteProductPhotoButton.addEventListener("click", () => {
+        const selected = photosGrid.querySelector("[data-existing-photo-url].is-selected");
+        if (!selected) return;
+        const imageUrl = selected.dataset.existingPhotoUrl || "";
+        if (imageUrl && !pendingDeletedPhotos.includes(imageUrl)) pendingDeletedPhotos.push(imageUrl);
+        selected.remove();
+        const remaining = Array.from(photosGrid.querySelectorAll("[data-existing-photo-url]"));
+        selectExtraPhoto(remaining.length ? remaining[remaining.length - 1] : null);
+      });
+      selectExtraPhoto(photosGrid.querySelector("[data-existing-photo-url].is-selected"));
     }
   };
 
@@ -315,6 +441,8 @@
           ? "Editar evento"
           : "Editar ficha";
     note.hidden = true;
+    pendingDeletedPhotos = [];
+    pendingEventImageDeletes = [];
     const currentThumbnail = record.values.miniatura || (record.values.id ? `https://i.ytimg.com/vi/${encodeURIComponent(record.values.id)}/hqdefault.jpg` : "");
     const thumbnailLabel = currentThumbnail ? "Cambiar imagen" : "Subir imagen";
     const thumbnail = record.sheet === "youtube"
@@ -365,6 +493,8 @@
     title.textContent = sheet === "actividades" ? "Agregar nuevo servicio" : "Agregar nuevo producto";
     note.textContent = "";
     note.hidden = true;
+    pendingDeletedPhotos = [];
+    pendingEventImageDeletes = [];
     editorFields.innerHTML = renderImageUpload(activeRecord) + renderAdditionalPhotosUpload(activeRecord) + activeRecord.fields.map((field) => renderField(activeRecord.values, field)).join("");
     bindImagePreview();
     submitButton.textContent = "Crear ficha";
@@ -435,11 +565,14 @@
       return;
     }
     fields.forEach((field) => {
+      const rawFieldValue = formData.get(field.name);
       const nextValue = field.type === "checkboxes"
         ? formData.getAll(field.name).map((value) => String(value).trim())
-        : ["precio", "cupos"].includes(field.name)
-          ? Number(formData.get(field.name))
-          : String(formData.get(field.name) || "").trim();
+        : field.name === "precio"
+          ? Number(rawFieldValue)
+          : field.name === "cupos"
+            ? (String(rawFieldValue || "").trim() === "" ? "" : Number(rawFieldValue))
+            : String(rawFieldValue || "").trim();
       const currentValue = activeRecord.create ? "" : getFieldValue(activeRecord.values, field);
       const comparableNext = Array.isArray(nextValue) ? nextValue.slice().sort().join(", ") : String(nextValue);
       const comparableCurrent = Array.isArray(currentValue) ? currentValue.slice().sort().join(", ") : String(currentValue);
@@ -455,7 +588,14 @@
     const youtubeThumbnailFile = activeRecord.sheet === "youtube" && youtubeThumbnailInput && youtubeThumbnailInput.files
       ? youtubeThumbnailInput.files[0]
       : null;
-    if (!activeRecord.create && !Object.keys(updates).length && !imageFile && !photoFiles.length && !youtubeThumbnailFile) {
+    const aficheInput = form.querySelector('[name="contentAfiche"]');
+    const aficheFile = aficheInput && aficheInput.files ? aficheInput.files[0] : null;
+    const principalInput = form.querySelector('[name="contentPrincipal"]');
+    const principalFile = principalInput && principalInput.files ? principalInput.files[0] : null;
+    const deletedPhotoUrls = pendingDeletedPhotos.slice();
+    const eventImageDeletes = pendingEventImageDeletes.slice();
+    if (!activeRecord.create && !Object.keys(updates).length && !imageFile && !aficheFile && !principalFile &&
+        !photoFiles.length && !youtubeThumbnailFile && !deletedPhotoUrls.length && !eventImageDeletes.length) {
       submitButton.disabled = false;
       submitButton.textContent = originalLabel;
       setStatus("No hay cambios para guardar.", "success");
@@ -503,6 +643,28 @@
         }
         changesSaved = true;
       }
+      for (const deletion of eventImageDeletes) {
+        const result = await window.Cumulo.deleteContentImage({
+          sheet: "eventos",
+          row: activeRecord.row,
+          identity: activeRecord.identity,
+          imageUrl: deletion.imageUrl,
+          kind: deletion.kind,
+          token
+        });
+        if (!result || result.ok !== true) {
+          throw new Error(result && result.error ? result.error : "Apps Script no confirmó la eliminación de la imagen.");
+        }
+        if (deletion.kind === "afiche") activeRecord.values.afiche = "";
+        else if (deletion.kind === "principal") {
+          activeRecord.values.imagen = "";
+          activeRecord.values.fotoPrincipal = "";
+        }
+        pendingEventImageDeletes = pendingEventImageDeletes.filter((item) => (
+          item.kind !== deletion.kind || item.imageUrl !== deletion.imageUrl
+        ));
+        changesSaved = true;
+      }
       if (imageFile) {
         const result = await window.Cumulo.uploadContentImage({
           sheet: activeRecord.sheet,
@@ -514,6 +676,39 @@
         });
         if (!result || result.ok !== true) {
           throw new Error(result && result.error ? result.error : "Apps Script no confirmó la imagen.");
+        }
+        changesSaved = true;
+      }
+      if (aficheFile) {
+        const result = await window.Cumulo.uploadContentImage({
+          sheet: "eventos",
+          row: activeRecord.row,
+          identity: activeRecord.identity,
+          file: aficheFile,
+          token,
+          kind: "afiche"
+        });
+        if (!result || result.ok !== true) {
+          throw new Error(result && result.error ? result.error : "Apps Script no confirmó el afiche.");
+        }
+        if (result.imageUrl) activeRecord.values.afiche = result.imageUrl;
+        changesSaved = true;
+      }
+      if (principalFile) {
+        const result = await window.Cumulo.uploadContentImage({
+          sheet: "eventos",
+          row: activeRecord.row,
+          identity: activeRecord.identity,
+          file: principalFile,
+          token,
+          kind: "principal"
+        });
+        if (!result || result.ok !== true) {
+          throw new Error(result && result.error ? result.error : "Apps Script no confirmó la foto principal.");
+        }
+        if (result.imageUrl) {
+          activeRecord.values.imagen = result.imageUrl;
+          activeRecord.values.fotoPrincipal = result.imageUrl;
         }
         changesSaved = true;
       }
@@ -547,6 +742,22 @@
             throw new Error(result && result.error ? result.error : "Apps Script no confirmó la foto adicional.");
           }
         }
+        changesSaved = true;
+      }
+      for (const photoUrl of deletedPhotoUrls) {
+        const result = await window.Cumulo.deleteContentImage({
+          sheet: activeRecord.sheet,
+          row: activeRecord.row,
+          identity: activeRecord.identity,
+          imageUrl: photoUrl,
+          token
+        });
+        if (!result || result.ok !== true) {
+          throw new Error(result && result.error ? result.error : "Apps Script no confirmó la eliminación de la imagen.");
+        }
+        activeRecord.values.fotos = getGalleryPhotos(activeRecord.values)
+          .filter((url) => url !== photoUrl);
+        pendingDeletedPhotos = pendingDeletedPhotos.filter((url) => url !== photoUrl);
         changesSaved = true;
       }
       if (youtubeThumbnailFile) {
@@ -593,9 +804,11 @@
   });
 
   dialog.addEventListener("close", () => {
-    form.querySelectorAll("[data-content-editor-image], [data-content-editor-thumbnail], [data-new-photo-preview]").forEach((preview) => {
+    form.querySelectorAll("[data-content-editor-image], [data-content-editor-event-image], [data-content-editor-thumbnail], [data-new-photo-preview]").forEach((preview) => {
       if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
     });
+    pendingDeletedPhotos = [];
+    pendingEventImageDeletes = [];
     activeRecord = null;
   });
 

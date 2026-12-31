@@ -11,7 +11,6 @@
   const pageLabel = document.getElementById("bookPage");
   const bookFooter = document.getElementById("bookFooter");
   const bookQuiz = document.getElementById("bookQuiz");
-  const bookQuizMessage = document.getElementById("bookQuizMessage");
   const section = document.getElementById("libreria-virtual");
 
   if (!canvas || !stage || !viewportEl || !window.pdfjsLib) return;
@@ -25,13 +24,15 @@
   let busy = false;
   let renderToken = 0;
   let lastStageWidth = 0;
+  let reachedLastPage = false;
+  let bookDownloaded = false;
 
   const updateControls = () => {
     if (!pdf) return;
     if (pageLabel) pageLabel.textContent = `${currentPage} / ${pdf.numPages}`;
+    if (currentPage >= pdf.numPages) reachedLastPage = true;
     const showQuiz = currentPage > 1;
     if (bookQuiz) bookQuiz.hidden = !showQuiz;
-    if (!showQuiz && bookQuizMessage) bookQuizMessage.hidden = true;
   };
 
   const computeDisplaySize = () => {
@@ -196,9 +197,31 @@
     }
   });
 
+  document.querySelectorAll("a.book__download").forEach((link) => {
+    link.addEventListener("click", () => {
+      bookDownloaded = true;
+    });
+  });
+
   if (bookQuiz) {
     bookQuiz.addEventListener("click", () => {
-      if (bookQuizMessage) bookQuizMessage.hidden = false;
+      window.Cumulo.openQuizDialog({
+        kind: "libro",
+        referenceId: "astronomia_al_viento",
+        referenceTitle: "Astronomía al viento",
+        title: "Cuestionario del libro",
+        question: "Escribe a continuación en mínimo 50 palabras qué aprendiste en este libro y cómo lo mencionaron.",
+        warning: "Tu respuesta se evaluará y si notamos que es trampa te quitaremos los puntos.",
+        checkEligibility: () => {
+          if (!reachedLastPage) {
+            return { allowed: false, message: "Debes llegar a la última página del libro para enviar tu respuesta." };
+          }
+          if (!bookDownloaded) {
+            return { allowed: false, message: "Debes descargar el libro para enviar tu respuesta." };
+          }
+          return { allowed: true };
+        }
+      });
     });
   }
 

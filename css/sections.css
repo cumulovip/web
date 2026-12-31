@@ -903,7 +903,50 @@
 
 .cv-filters .select {
   width: 100%;
+  padding-right: 1.35rem;
+  padding-left: 0.65rem;
   border-radius: 12px;
+  background-color: #0b1024;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%23cbd5e1' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.35rem center;
+  background-size: 0.75rem 0.5rem;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.cv-tag-toggle {
+  grid-area: tagToggle;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+  background: rgba(13, 18, 40, 0.55);
+  color: var(--text-soft);
+  cursor: pointer;
+  transition: color var(--transition), border-color var(--transition), background var(--transition);
+}
+
+.cv-tag-toggle svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.cv-tag-toggle:hover,
+.cv-tag-toggle:focus-visible {
+  border-color: rgba(165, 180, 252, 0.52);
+  background: rgba(99, 102, 241, 0.18);
+  color: var(--text);
+}
+
+.cv-tag-toggle.is-active {
+  border-color: rgba(250, 204, 21, 0.55);
+  background: rgba(250, 204, 21, 0.14);
+  color: var(--yellow-soft);
 }
 
 .cv-filters__toggle {
@@ -991,13 +1034,14 @@
 .upcoming-events-toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 1rem;
   margin-bottom: 0.9rem;
 }
 
 .upcoming-events-toolbar .section-lead {
-  margin: 0;
+  margin: 0 auto;
+  text-align: center;
 }
 
 #hoja-de-vida .section-head {
@@ -1011,19 +1055,17 @@
 }
 
 #cvEventsGrid.events-grid--masonry {
-  display: block;
-  columns: 240px;
-  column-gap: 1.15rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 1.15rem;
 }
 
-#cvEventsGrid.events-grid--masonry .event-card {
-  display: inline-block;
-  width: 100%;
-  margin-bottom: 1.15rem;
-  break-inside: avoid;
-  -webkit-column-break-inside: avoid;
-  page-break-inside: avoid;
-  vertical-align: top;
+#cvEventsGrid.events-grid--masonry .events-masonry__column {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1.15rem;
 }
 
 #upcomingEventsGrid {
@@ -1634,6 +1676,21 @@
   transform: translate(-50%, -50%) scale(0.8474576);
 }
 
+.youtube-player.youtube-player--vertical {
+  width: min(100%, 360px);
+  max-width: 360px;
+  aspect-ratio: 9 / 16;
+}
+
+.youtube-player.youtube-player--vertical iframe {
+  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+}
+
 .youtube-player__poster {
   display: block;
   padding: 0;
@@ -1851,6 +1908,20 @@
   height: 100%;
   object-fit: cover;
   transition: transform 0.5s ease;
+}
+
+.video-card--short .video-card__media {
+  aspect-ratio: 9 / 16;
+  background: #05060f;
+}
+
+.video-card--short .video-card__media iframe {
+  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
 }
 
 .video-card:hover .video-card__media img {
@@ -2557,6 +2628,12 @@
   color: var(--muted);
   font-size: 0.72rem;
   text-align: center;
+}
+
+.cart-panel__note--before-buy {
+  margin: 0 0 0.65rem;
+  color: var(--yellow-soft);
+  font-weight: 600;
 }
 
 .cart-panel__footer .btn.is-disabled {
@@ -3308,6 +3385,12 @@ body.view-inicio .footer-partners {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .video-grid.is-list-view .video-card--short {
+    max-width: 240px;
+    margin-inline: auto;
+  }
+
+  #youtubeGrid.is-thumbnail-view .video-card-shell:not(:has(.video-card--short)),
   #youtubeGrid.is-thumbnail-view .video-card-shell--expanded {
     grid-column: 1 / -1;
   }
@@ -3321,8 +3404,7 @@ body.view-inicio .footer-partners {
     grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
       "search count count"
-      "categories categories categories"
-      ". toggle sort";
+      "categories toggle sort";
     align-items: center;
     gap: 0.75rem 0.45rem;
     margin-bottom: 1.25rem;
@@ -3368,7 +3450,7 @@ body.view-inicio .footer-partners {
   .youtube-sort {
     grid-area: sort;
     position: relative;
-    justify-self: start;
+    justify-self: end;
     justify-content: center;
     width: 2rem;
     height: 2rem;
@@ -3415,11 +3497,23 @@ body.view-inicio .footer-partners {
   }
 
   .cv-toolbar {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
-      "switch switch"
-      "count search";
+      "switch switch switch"
+      "count search tagToggle";
     gap: 0.6rem 0.45rem;
+  }
+
+  .cv-tag-toggle {
+    display: inline-flex;
+    justify-self: end;
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .cv-tag-toggle svg {
+    width: 0.85rem;
+    height: 0.85rem;
   }
 
   .cv-toolbar .cv-filters__search {
@@ -3435,9 +3529,22 @@ body.view-inicio .footer-partners {
     gap: 0.35rem 0.25rem;
   }
 
+  .cv-filters.is-tag-open {
+    grid-template-areas:
+      "category category category city city city year year year reset layout sort"
+      "tag tag tag tag tag tag tag tag tag tag tag tag";
+  }
+
+  .cv-filters.is-tag-open .cv-filters__group--tag {
+    display: flex;
+    grid-area: tag;
+  }
+
   .cv-filters .select {
-    padding-right: 1.45rem;
-    padding-left: 0.55rem;
+    padding-right: 1.15rem;
+    padding-left: 0.45rem;
+    background-position: right 0.3rem center;
+    background-size: 0.65rem 0.45rem;
     font-size: 0.75rem;
   }
 
@@ -4126,12 +4233,11 @@ body.view-inicio .footer-partners {
   }
 
   #cvEventsGrid.events-grid--masonry {
-    columns: 2;
-    column-gap: 0.75rem;
+    gap: 0.75rem;
   }
 
-  #cvEventsGrid.events-grid--masonry .event-card {
-    margin-bottom: 0.75rem;
+  #cvEventsGrid.events-grid--masonry .events-masonry__column {
+    gap: 0.75rem;
   }
 }
 
@@ -4139,10 +4245,6 @@ body.view-inicio .footer-partners {
   .events-grid:not(.is-list-view),
   .astrochaza-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  #cvEventsGrid.events-grid--masonry {
-    columns: 3;
   }
 }
 

@@ -264,9 +264,12 @@
         firstSheetPhoto = match ? match[0] : text.split(/[;\n]+/)[0].trim();
       }
     });
+    const principalImage = normalizeImageSrc(event.fotoPrincipal !== undefined ? event.fotoPrincipal : (event.imagen || ""));
+    const posterImage = normalizeImageSrc(event.afiche || "");
     const eventImage = normalizeImageSrc(event.imagen || event.afiche || firstSheetPhoto || "");
     const hasExtraPhotos = sheetPhotoUrls.some((url) => url && url !== eventImage);
-    const isPosterOnly = !isSemillero && Boolean(eventImage) && !hasExtraPhotos;
+    const isPosterOnly = !isSemillero && Boolean(eventImage) && !hasExtraPhotos &&
+      Boolean(posterImage) && (!principalImage || principalImage === posterImage);
     if (isPosterOnly) card.classList.add("event-card--poster-only");
     const imageMarkup = eventImage
       ? `<img src="${escapeHTML(eventImage)}" data-image-source="${escapeHTML(eventImage)}" alt="${escapeHTML(title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="${isSemillero ? "800" : "1200"}" height="${isSemillero ? "1200" : "800"}" onerror="window.Cumulo.handleImageError(this${isSemillero ? ", 'placeholder'" : ""})">`
@@ -371,7 +374,29 @@
     const clearButton = document.getElementById("cvClearFilters");
     const searchInput = document.getElementById("cvSearch");
     const sortSelect = document.getElementById("cvSort");
+    const tagToggleButton = document.getElementById("cvTagToggle");
+    const filtersContainer = document.getElementById("cvFilters");
     const filters = { city: "", year: "", category: "", tag: "", type: "externos", search: "" };
+    let tagFilterOpen = false;
+    const syncTagToggle = () => {
+      if (!tagToggleButton) return;
+      tagToggleButton.classList.toggle("is-active", tagFilterOpen || Boolean(filters.tag));
+      tagToggleButton.setAttribute("aria-pressed", String(tagFilterOpen));
+      tagToggleButton.setAttribute("aria-label", tagFilterOpen ? "Ocultar filtro de etiquetas" : "Mostrar filtro de etiquetas");
+    };
+    if (tagToggleButton) {
+      tagToggleButton.addEventListener("click", () => {
+        tagFilterOpen = !tagFilterOpen;
+        if (filtersContainer) filtersContainer.classList.toggle("is-tag-open", tagFilterOpen);
+        if (!tagFilterOpen && filters.tag) {
+          filters.tag = "";
+          if (tagSelect) tagSelect.value = "";
+          renderEvents();
+        } else {
+          syncTagToggle();
+        }
+      });
+    }
     let events = [];
     let eventSourceData = null;
     let eventDialog = null;
@@ -555,11 +580,24 @@
         clearButton.disabled = !filters.city && !filters.year && !filters.category && !filters.tag &&
           !normalizeSearchText(filters.search) && filters.type === "externos";
       }
+      syncTagToggle();
+    };
+
+    let lastMasonryColumns = 0;
+    let masonryResizeTimer = 0;
+    const getMasonryColumnCount = () => {
+      const viewport = window.innerWidth || 1280;
+      if (viewport <= 560) return 2;
+      if (viewport <= 760) return 3;
+      const containerWidth = Math.min(viewport - 40, 1180);
+      const gap = 18;
+      return Math.max(1, Math.floor((containerWidth + gap) / (240 + gap)));
     };
 
     const renderEvents = () => {
       syncFilterOptions();
-      grid.classList.toggle("events-grid--masonry", filters.type === "externos");
+      const isMasonry = filters.type === "externos";
+      grid.classList.toggle("events-grid--masonry", isMasonry);
       const hasSearch = Boolean(normalizeSearchText(filters.search));
       const sort = sortSelect ? sortSelect.value : "date-desc";
       const filtered = sortEvents(events.filter((event) => (
@@ -570,17 +608,38 @@
       }
       syncControls();
       if (!filtered.length) {
+        lastMasonryColumns = 0;
         renderState(grid, {
           title: hasSearch ? "Sin eventos para tu búsqueda" : "Sin eventos para estos filtros",
           message: hasSearch ? "Prueba con otro término o limpia la búsqueda." : "Prueba seleccionando otra ciudad, año, categoría o etiqueta."
         });
         return;
       }
-      const fragment = document.createDocumentFragment();
-      filtered.forEach((event, index) => fragment.appendChild(createEventCard(event, index)));
-      grid.replaceChildren(fragment);
+      const cards = filtered.map((event, index) => createEventCard(event, index));
+      if (isMasonry) {
+        const columnCount = getMasonryColumnCount();
+        lastMasonryColumns = columnCount;
+        const columns = Array.from({ length: columnCount }, () => {
+          const column = document.createElement("div");
+          column.className = "events-masonry__column";
+          return column;
+        });
+        cards.forEach((card, index) => columns[index % columnCount].appendChild(card));
+        grid.replaceChildren(...columns);
+      } else {
+        lastMasonryColumns = 0;
+        grid.replaceChildren(...cards);
+      }
       observeReveals(grid);
     };
+
+    window.addEventListener("resize", () => {
+      if (filters.type !== "externos" || !events.length) return;
+      window.clearTimeout(masonryResizeTimer);
+      masonryResizeTimer = window.setTimeout(() => {
+        if (getMasonryColumnCount() !== lastMasonryColumns) renderEvents();
+      }, 150);
+    });
 
     if (citySelect) {
       citySelect.addEventListener("change", () => {
