@@ -594,16 +594,28 @@
     `;
   };
 
-  const renderRedeemView = () => `
-    <section class="points-section">
-      <div class="points-redeem">
-        <span class="points-redeem__badge" aria-hidden="true">${REDEEM_ICON}</span>
-        <h3 class="points-redeem__title">Canjea tus puntos</h3>
-        <p class="points-redeem__lead">Cada punto equivale a <strong>1 peso colombiano</strong>.</p>
-        <p class="points-redeem__hint">Agrega productos al carrito y los puntos disponibles se aplicarán como descuento. Al comprar por WhatsApp se generará un código de 6 dígitos válido por 1 día; un administrador lo verificará para restar todos tus puntos.</p>
-      </div>
-    </section>
-  `;
+  const renderRedeemView = () => {
+    const isAdmin = Boolean(
+      window.Cumulo &&
+      typeof window.Cumulo.isCurrentUserAdmin === "function" &&
+      window.Cumulo.isCurrentUserAdmin()
+    );
+    const viaticos = Math.max(0, Math.round(Number(summary && summary.viaticos) || 0));
+    const viaticosMarkup = isAdmin
+      ? `<p class="points-redeem__viaticos"><strong>Tienes $${escapeHTML(formatPoints(viaticos))} de viáticos.</strong> Recuerda que puedes usar este saldo para las salidas de Cúmulo o puedes solicitar tu saldo cuando quieras a la Tesorería cuando lo necesites.</p>`
+      : "";
+    return `
+      <section class="points-section">
+        <div class="points-redeem">
+          <span class="points-redeem__badge" aria-hidden="true">${REDEEM_ICON}</span>
+          <h3 class="points-redeem__title">Canjea tus puntos</h3>
+          <p class="points-redeem__lead">Cada punto equivale a <strong>1 peso colombiano</strong>.</p>
+          <p class="points-redeem__hint">Agrega productos al carrito y los puntos disponibles se aplicarán como descuento. Al comprar por WhatsApp se generará un código de 6 dígitos válido por 1 día; un administrador lo verificará para restar todos tus puntos.</p>
+          ${viaticosMarkup}
+        </div>
+      </section>
+    `;
+  };
 
   const renderPointsView = () => {
     if (loading && !summary) {
@@ -863,7 +875,18 @@
     }
   };
 
-  const getNavigationPointsEstimate = () => {
+  const getLocalNavigationRule = (key) => {
+    const rules = summary && summary.navegacionReglas && typeof summary.navegacionReglas === "object"
+      ? summary.navegacionReglas
+      : null;
+    if (!rules) return null;
+    const normalized = String(key || "").trim().toLowerCase();
+    return rules[normalized] || null;
+  };
+
+  const getNavigationPointsEstimate = (key) => {
+    const rule = getLocalNavigationRule(key);
+    if (rule && Number(rule.puntos) > 0) return Math.round(Number(rule.puntos));
     const saved = Number(localState.navigationPoints);
     if (Number.isFinite(saved) && saved > 0) return Math.round(saved);
     const history = summary && Array.isArray(summary.historial) ? summary.historial : [];
@@ -875,6 +898,9 @@
   };
 
   const getNavigationReason = (key) => {
+    const rule = getLocalNavigationRule(key);
+    const explicit = String(rule && rule.motivo || "").trim();
+    if (explicit) return explicit;
     if (key.indexOf("social:") === 0) return `abrir ${key.slice(7)}`;
     if (key.indexOf("hoja_vida_categoria:") === 0) return "cambiar el filtro de categoría";
     const labels = {
@@ -964,7 +990,7 @@
     if (claimedNavigation.has(navigationKey) || awardedOnce.has(`nav:${navigationKey}`)) {
       return syncPendingNavigations(email);
     }
-    const points = getNavigationPointsEstimate();
+    const points = getNavigationPointsEstimate(navigationKey);
     const reason = getNavigationReason(navigationKey);
     claimedNavigation.add(navigationKey);
     awardedOnce.add(`nav:${navigationKey}`);
@@ -1095,6 +1121,12 @@
   window.addEventListener("online", syncPendingForProfile);
   window.addEventListener("focus", syncPendingForProfile);
   window.addEventListener("pagehide", syncPendingForProfile);
+  window.addEventListener("cumulo:admin-status-changed", () => {
+    if (currentProfile) render();
+  });
+  window.addEventListener("cumulo:admin-mode-changed", () => {
+    if (currentProfile) render();
+  });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) syncPendingForProfile();
   });

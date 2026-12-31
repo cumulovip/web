@@ -24,7 +24,7 @@ const REDEMPTION_CODE_TTL_MS = 24 * 60 * 60 * 1000;
 
 const POINT_RULES_SHEET_NAME = "reglas_puntos";
 const CATEGORIES_SHEET_NAME = "categorias";
-const POINT_RULES_CACHE_KEY = "cumulo_point_rules_v3";
+const POINT_RULES_CACHE_KEY = "cumulo_point_rules_v4";
 const CATEGORIES_CACHE_KEY = "cumulo_categories_v2";
 
 // La configuración funcional se obtiene de las hojas reglas_puntos y categorias.
@@ -41,7 +41,7 @@ const DRIVE_IMAGE_FOLDERS = {
   eventos: "1g7Y8Q_l5djyPIgRQI2XYQZwdekjR6RhT"
 };
 const TREASURY_SPREADSHEET_ID = "1DiLPsYMqv1W87csd2GT_xUMr4h4pRkvdEFZd64lI0R0";
-const TREASURY_SHEET_NAME = "VIÁTICOS";
+const TREASURY_SHEET_NAME = "viaticos";
 const EVENT_DRIVE_MEDIA_ROOT_ID = "1rguIxLBTdVY82JgRCD7_yzS6qmL6_R_c";
 const EVENT_DRIVE_MEDIA_CATEGORY_FOLDERS = {
   "Actividades del semillero": "1cJThF-SS121BYCmkUVb68Xd4BYBCwNU5",
@@ -1192,9 +1192,9 @@ function registerPointAction_(payload) {
       awarded = syncResult.awarded;
       firstLogin = syncResult.firstLogin;
     } else if (type === "navegacion") {
-      const rule = getRequiredPointRule_("navigation");
       const navigation = resolveNavigationReward_(payload.clave || payload.key || "");
       if (!navigation) throw new Error("Acción de navegación no válida.");
+      const rule = getNavigationPointRule_(navigation.clave) || getRequiredPointRule_("navigation");
       const username = resolvePointUsername_(email, fallbackName);
       const replacements = {
         detalle_nav: navigation.detalle,
@@ -1495,6 +1495,13 @@ function getPointRuleByKeys_(keys) {
   return null;
 }
 
+function getNavigationPointRule_(key) {
+  const config = getPointRulesConfig_();
+  const normalized = String(key || "").trim().toLowerCase();
+  if (!normalized) return null;
+  return (config.navigationRules && config.navigationRules[normalized]) || null;
+}
+
 function getRuleFieldText_(rule, field, replacements) {
   const source = rule && rule[field] != null ? String(rule[field]).trim() : "";
   if (!source) return "";
@@ -1706,7 +1713,7 @@ function parseTreasuryMoney_(value) {
 
 function getTreasuryViaticosMap_() {
   const cache = CacheService.getScriptCache();
-  const cacheKey = "cumulo_treasury_viaticos_v2";
+  const cacheKey = "cumulo_treasury_viaticos_v3";
   const cached = cache.get(cacheKey);
   if (cached) {
     try {
@@ -1744,6 +1751,14 @@ function getTreasuryViaticosMap_() {
     return {};
   }
   return totals;
+}
+
+function probarAccesoTesoreria() {
+  const spreadsheet = SpreadsheetApp.openById(TREASURY_SPREADSHEET_ID);
+  const sheet = spreadsheet.getSheetByName(TREASURY_SHEET_NAME) ||
+    spreadsheet.getSheets().find((candidate) => normalizeKey_(candidate.getName()) === normalizeKey_(TREASURY_SHEET_NAME));
+  if (!sheet) throw new Error(`No se encontró la hoja ${TREASURY_SHEET_NAME} en el archivo de tesorería.`);
+  return { ok: true, hoja: sheet.getName(), filas: sheet.getLastRow() };
 }
 
 function getTreasuryViaticosPoints_(email) {
@@ -1825,8 +1840,19 @@ function getPointsSummary_(email) {
     seenNavigation[key] = true;
     navegacion.push(key);
   });
+  const navegacionReglas = {};
+  Object.keys(rulesConfig.navigationRules || {}).forEach((key) => {
+    const rule = rulesConfig.navigationRules[key];
+    if (!rule) return;
+    navegacionReglas[key] = {
+      puntos: Number(rule.puntos) || 0,
+      detalle: rule.detalle || "",
+      motivo: rule.motivo || ""
+    };
+  });
   return {
     usuario: names[normalizedEmail], total, viaticos, historial, historialTotal: userRows.length, navegacion,
+    navegacionReglas,
     logros: buildPointsAchievements_(rows, normalizedEmail, rulesConfig),
     ranking: rankings.global,
     rankings
@@ -1899,23 +1925,23 @@ function buildNavigationAchievements_(rows, email) {
     if (claimed[filterKey] === undefined) claimed[filterKey] = null;
   });
 
-  const navigationRule = getRequiredPointRule_("navigation");
-  const navPoints = Number(navigationRule.puntos);
+  const defaultNavigationRule = getRequiredPointRule_("navigation");
   return Object.keys(claimed).map((key) => {
+    const rule = getNavigationPointRule_(key) || defaultNavigationRule;
     const unlocked = Boolean(userNavigationRows.some((row) => String(row.referencia) === `nav:${key}`));
     const categoryMatch = /^hoja_vida_categoria:([a-z0-9-]+)$/.exec(key);
-    let name = claimed[key] || navigationKeyToLabel_(key);
+    let name = claimed[key] || rule.detalle || navigationKeyToLabel_(key);
     if (categoryMatch) {
       const category = getCategoriesConfig_().items.find((item) => item.slug === categoryMatch[1]);
-      if (category) name = `Filtrar la categoría ${category.nombre}`;
+      if (category) name = rule.detalle || `Filtrar la categoría ${category.nombre}`;
     }
     return {
       id: `navegacion_${key.replace(/[^a-z0-9]+/g, "_")}`,
-      grupo: navigationRule.categoriaLabel || navigationRule.categoria || "",
-      categoria: navigationRule.categoria || "",
+      grupo: rule.categoriaLabel || rule.categoria || "",
+      categoria: rule.categoria || "",
       nombre: name,
       meta: 1,
-      puntos: navPoints,
+      puntos: Number(rule.puntos),
       progreso: unlocked ? 1 : 0,
       unidad: "vez",
       desbloqueado: unlocked
@@ -2530,7 +2556,7 @@ function uploadContentImage_(payload) {
   lock.waitLock(10000);
   try {
     const target = getDriveImageUploadTarget_(sheetName, payload);
-    const folder = DriveApp.getFolderById(DRIVE_IMAGE_FOLDERS[sheetName]);
+    const folder = target.folder || DriveApp.getFolderById(DRIVE_IMAGE_FOLDERS[sheetName]);
     const file = createDriveImageThenRename_(folder, bytes, payload.originalName || payload.fileName || "", target.fileName);
     const imageUrl = driveImageUrl_(file);
     writeDriveImageUrl_(target, imageUrl);
@@ -2570,6 +2596,76 @@ function uploadYouTubeThumbnail_(payload) {
   }
 }
 
+function findDriveRootFolderByName_(name) {
+  const targetKey = normalizeKey_(name);
+  if (!targetKey) return null;
+  try {
+    const folders = DriveApp.getFoldersByName(String(name || "").trim());
+    while (folders.hasNext()) {
+      const folder = folders.next();
+      if (folder && !folder.isTrashed() && normalizeKey_(folder.getName()) === targetKey) return folder;
+    }
+  } catch (error) {}
+  return null;
+}
+
+function findDriveChildFolderByName_(parent, name) {
+  if (!parent) return null;
+  const targetKey = normalizeKey_(name);
+  const targetSlug = eventSlug_(name);
+  if (!targetKey) return null;
+  return getDriveChildFolders_(parent).find((folder) => (
+    normalizeKey_(folder.getName()) === targetKey ||
+    eventSlug_(folder.getName()) === targetSlug
+  )) || null;
+}
+
+function getEventDrivePosterRootFolder_() {
+  const existing = findDriveRootFolderByName_("afiches");
+  if (existing) return existing;
+  const photosRoot = getDriveFolderByIdSafe_(EVENT_DRIVE_MEDIA_ROOT_ID);
+  if (photosRoot) {
+    try {
+      const parents = photosRoot.getParents();
+      if (parents.hasNext()) return parents.next().createFolder("afiches");
+    } catch (error) {}
+  }
+  return DriveApp.createFolder("afiches");
+}
+
+function getEventDrivePosterFolder_(categoria, subcategoria) {
+  const root = getEventDrivePosterRootFolder_();
+  const typeName = normalizeEventType_(categoria) || String(categoria || "").trim();
+  if (!typeName) throw new Error("La categoría del evento no es válida para guardar el afiche.");
+  const typeFolder = findDriveChildFolderByName_(root, typeName) || root.createFolder(typeName);
+  const subcategoryName = canonicalEventSubcategory_(subcategoria) || String(subcategoria || "").trim();
+  if (!subcategoryName) throw new Error("La subcategoría del evento no es válida para guardar el afiche.");
+  return findDriveChildFolderByName_(typeFolder, subcategoryName) || typeFolder.createFolder(subcategoryName);
+}
+
+function findEventDrivePosterFile_(event) {
+  const root = findDriveRootFolderByName_("afiches");
+  if (!root) return "";
+  const typeName = normalizeEventType_(event.categoria) || String(event.categoria || "").trim();
+  const typeFolder = findDriveChildFolderByName_(root, typeName);
+  if (!typeFolder) return "";
+  const subcategoryName = canonicalEventSubcategory_(event.subcategoria) || String(event.subcategoria || "").trim();
+  const subcategoryFolder = findDriveChildFolderByName_(typeFolder, subcategoryName);
+  if (!subcategoryFolder) return "";
+  const dateIso = parseEventDriveDateIso_(event.fechaTexto);
+  const subcategorySlug = eventSlug_(subcategoryName) || "evento";
+  const expectedName = dateIso ? `${dateIso}_${subcategorySlug}.webp` : `${subcategorySlug}.webp`;
+  try {
+    const files = subcategoryFolder.getFiles();
+    while (files.hasNext()) {
+      const file = files.next();
+      if (!file || file.isTrashed()) continue;
+      if (String(file.getName() || "").toLowerCase() === expectedName.toLowerCase()) return driveImageUrl_(file);
+    }
+  } catch (error) {}
+  return "";
+}
+
 function getDriveImageUploadTarget_(sheetName, payload) {
   if (sheetName === "calendario") {
     const eventId = String(payload.eventId || "").trim();
@@ -2605,10 +2701,28 @@ function getDriveImageUploadTarget_(sheetName, payload) {
     const layout = getEventLayout_(getEventSheet_());
     const rowNumber = Number(payload.row);
     const values = layout.sheet.getRange(rowNumber, 1, 1, layout.lastColumn).getDisplayValues()[0];
+    const legacyCategories = layout.columns.categorias >= 0
+      ? splitLegacyCategories_(cellText_(values, layout.columns.categorias))
+      : [];
+    const classification = normalizeEventClassification_(
+      cellText_(values, layout.columns.categoria),
+      cellText_(values, layout.columns.subcategoria),
+      legacyCategories,
+      cellText_(values, layout.columns.etiquetas)
+    );
+    if (!classification.categoria || !classification.subcategoria) {
+      throw new Error("Completa la categoría y la subcategoría del evento antes de subir el afiche.");
+    }
     const eventDate = parseEventDriveDateIso_(cellText_(values, layout.columns.fecha));
+    const subcategorySlug = eventSlug_(classification.subcategoria) || "evento";
+    const fileName = eventDate ? `${eventDate}_${subcategorySlug}.webp` : `${subcategorySlug}.webp`;
     return {
-      sheetName, sheet: layout.sheet, rowNumber, imageColumn: layout.columns.imagen,
-      fileName: driveImageFileName_(sheetName, cellText_(values, layout.columns.nombre), eventDate)
+      sheetName,
+      sheet: layout.sheet,
+      rowNumber,
+      imageColumn: layout.columns.imagen,
+      folder: getEventDrivePosterFolder_(classification.categoria, classification.subcategoria),
+      fileName
     };
   }
   const table = getContentTable_(sheetName);
@@ -2962,7 +3076,8 @@ function applyEventDriveMedia_(events) {
     }
     const driveMedia = findEventDriveMedia_(event, entriesCache[cacheKey]);
     const sheetPoster = event.afiche || event.imagen || "";
-    const poster = driveMedia.poster || sheetPoster;
+    const afichesPoster = findEventDrivePosterFile_(event);
+    const poster = afichesPoster || driveMedia.poster || sheetPoster;
     const photos = [];
     driveMedia.photos.forEach((url) => {
       if (!poster || !sameDriveImage_(url, poster)) photos.push(url);
@@ -4104,11 +4219,94 @@ function isExplicitPointMessage_(value) {
     /\bpuntos?\b/i.test(text);
 }
 
+function extractNavigationRuleKey_(clave, referencia, action) {
+  const rawRef = String(referencia || "").trim().toLowerCase();
+  const rawClave = String(clave || "").trim().toLowerCase();
+  const rawAction = normalizeKey_(action);
+  let key = "";
+  if (rawRef.indexOf("nav:") === 0) key = rawRef.slice(4);
+  else if (rawClave.indexOf("nav:") === 0) key = rawClave.slice(4);
+  else if (rawClave.indexOf("navigation:") === 0) key = rawClave.slice(11);
+  else if (rawAction === "navegacion" && normalizeKey_(clave) !== "navigation") key = rawClave;
+  key = key.trim();
+  if (!key || /[{}*]/.test(key) || key.indexOf("clave_nav") >= 0) return "";
+  return key;
+}
+
+function getNavigationRuleSeeds_() {
+  const seeds = [
+    { key: "portafolio_visitar", detalle: "Visitar el portafolio", reason: "visitar el portafolio" },
+    { key: "hoja_vida_visitar", detalle: "Visitar la Hoja de vida", reason: "visitar la Hoja de vida" },
+    { key: "eventos_visitar", detalle: "Visitar los próximos eventos", reason: "visitar los próximos eventos" },
+    { key: "grabaciones_visitar", detalle: "Visitar las grabaciones", reason: "visitar las grabaciones" },
+    { key: "productos_visitar", detalle: "Visitar los productos", reason: "visitar los productos" },
+    { key: "libreria_visitar", detalle: "Visitar la Librería virtual", reason: "visitar la Librería virtual" },
+    { key: "puntos_abrir", detalle: "Abrir tus puntos", reason: "abrir tus puntos" },
+    { key: "ranking_abrir", detalle: "Abrir el ranking", reason: "abrir el ranking" },
+    { key: "perfil_abrir", detalle: "Abrir tu perfil", reason: "abrir tu perfil" },
+    { key: "pasaporte_abrir", detalle: "Abrir tu pasaporte", reason: "abrir tu pasaporte" },
+    { key: "whatsapp_abrir", detalle: "Abrir WhatsApp", reason: "abrir WhatsApp" },
+    { key: "hoja_vida_ficha", detalle: "Abrir una ficha de la Hoja de vida", reason: "abrir una ficha de la Hoja de vida" },
+    { key: "hoja_vida_semillero_girar", detalle: "Girar una tarjeta del semillero", reason: "girar una tarjeta del semillero" },
+    { key: "hoja_vida_ciudad", detalle: "Cambiar el filtro de ciudad", reason: "cambiar el filtro de ciudad" },
+    { key: "hoja_vida_anio", detalle: "Cambiar el filtro de año", reason: "cambiar el filtro de año" },
+    { key: "hoja_vida_semillero", detalle: "Cambiar a las actividades del semillero", reason: "cambiar a las actividades del semillero" },
+    { key: "hoja_vida_buscar", detalle: "Buscar en la Hoja de vida", reason: "buscar en la Hoja de vida" },
+    { key: "productos_carrito", detalle: "Abrir el carrito de productos", reason: "abrir el carrito de productos" },
+    { key: "productos_agregar", detalle: "Agregar un producto al carrito", reason: "agregar un producto al carrito" },
+    { key: "productos_abrir", detalle: "Abrir un producto", reason: "abrir un producto" },
+    { key: "productos_buscar", detalle: "Buscar productos", reason: "buscar productos" },
+    { key: "productos_ordenar", detalle: "Ordenar productos", reason: "ordenar productos" },
+    { key: "eventos_girar", detalle: "Girar la tarjeta de un próximo evento", reason: "girar la tarjeta de un próximo evento" },
+    { key: "libreria_pagina", detalle: "Pasar de la primera página del libro", reason: "pasar de la primera página del libro" },
+    { key: "grabaciones_layout", detalle: "Cambiar la vista de grabaciones", reason: "cambiar la vista de grabaciones" },
+    { key: "grabaciones_playlist_astrolecturas", detalle: "Abrir la playlist Astrolecturas", reason: "abrir la playlist Astrolecturas" },
+    { key: "grabaciones_buscar", detalle: "Buscar grabaciones", reason: "buscar grabaciones" }
+  ];
+  (getCategoriesConfig_().items || []).forEach((category) => {
+    seeds.push({
+      key: `hoja_vida_categoria:${category.slug}`,
+      detalle: `Filtrar la categoría ${category.nombre}`,
+      reason: `filtrar la categoría ${category.nombre}`
+    });
+  });
+  const socialLabels = {
+    instagram: "Instagram",
+    x: "X/Twitter",
+    threads: "Threads",
+    youtube: "YouTube",
+    canal: "Canal de Cúmulo",
+    email: "Correo",
+    form: "Formulario",
+    whatsapp: "WhatsApp"
+  };
+  Object.keys(socialLabels).forEach((key) => {
+    seeds.push({
+      key: `social:${key}`,
+      detalle: `Abrir ${socialLabels[key]}`,
+      reason: `abrir ${socialLabels[key]}`
+    });
+  });
+  const unique = {};
+  seeds.forEach((seed) => {
+    if (!unique[seed.key]) unique[seed.key] = seed;
+  });
+  return Object.keys(unique).map((key) => unique[key]);
+}
+
 function migrarReglasPuntosCategorias_() {
   const sheet = getSpreadsheet_().getSheetByName(POINT_RULES_SHEET_NAME);
   if (!sheet || sheet.getLastRow() < 2) return { ok: true, updated: 0 };
-  const lastColumn = Math.max(sheet.getLastColumn(), 1);
-  const headers = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0].map(normalizeHeader_);
+  const requiredHeaders = ["clave", "tipo", "puntos", "accion_log", "referencia_log", "detalle_log", "motivo", "activa", "meta"];
+  let lastColumn = Math.max(sheet.getLastColumn(), 1);
+  let headers = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0].map(normalizeHeader_);
+  if (headers.length === 1 && !headers[0]) headers = [];
+  requiredHeaders.forEach((header) => {
+    if (headers.indexOf(header) >= 0) return;
+    sheet.getRange(1, headers.length + 1).setNumberFormat("@").setValue(header);
+    headers.push(header);
+    lastColumn = Math.max(lastColumn, headers.length);
+  });
   const col = (name) => headers.indexOf(name);
   const tipoCol = col("tipo");
   if (tipoCol < 0) return { ok: true, updated: 0 };
@@ -4116,14 +4314,35 @@ function migrarReglasPuntosCategorias_() {
   const puntosCol = col("puntos");
   const claveCol = col("clave");
   const accionCol = col("accion_log");
+  const referenciaCol = col("referencia_log");
+  const detalleCol = col("detalle_log");
   const range = sheet.getRange(2, 1, sheet.getLastRow() - 1, lastColumn);
   const display = range.getDisplayValues();
   let updated = 0;
+  const existingNavigationKeys = {};
+  const navigationDefaults = {
+    points: 0,
+    category: "Navegación",
+    action: "navegacion"
+  };
+  const setCellIfChanged = (rowNumber, rowValues, column, value) => {
+    if (column < 0) return false;
+    const current = String(rowValues[column] == null ? "" : rowValues[column]).trim();
+    const next = String(value == null ? "" : value).trim();
+    if (current === next) return false;
+    sheet.getRange(rowNumber, column + 1).setNumberFormat("@").setValue(next);
+    updated += 1;
+    return true;
+  };
   display.forEach((row, index) => {
     const rowNumber = index + 2;
     const clave = claveCol >= 0 ? String(row[claveCol] || "").trim() : "";
     const claveKey = normalizeKey_(clave);
-    const actionKey = accionCol >= 0 ? normalizeKey_(row[accionCol] || "") : "";
+    const actionRaw = accionCol >= 0 ? String(row[accionCol] || "").trim() : "";
+    const actionKey = normalizeKey_(actionRaw);
+    const referenciaRaw = referenciaCol >= 0 ? String(row[referenciaCol] || "").trim() : "";
+    const detalleRaw = detalleCol >= 0 ? String(row[detalleCol] || "").trim() : "";
+    const motivoRaw = motivoCol >= 0 ? String(row[motivoCol] || "").trim() : "";
     const currentTipo = tipoCol >= 0 ? String(row[tipoCol] || "").trim() : "";
     const currentTipoKey = normalizeKey_(currentTipo);
     let category = "";
@@ -4140,25 +4359,62 @@ function migrarReglasPuntosCategorias_() {
       actionKey === "video"
     ) category = "Retos";
     else category = "Participación";
-
-    if (currentTipo !== category) {
-      sheet.getRange(rowNumber, tipoCol + 1).setNumberFormat("@").setValue(category);
-      updated += 1;
+    const points = puntosCol >= 0
+      ? Math.round(Number(String(row[puntosCol] || "").replace(",", ".")) || 0)
+      : 0;
+    const placeholderText = `${referenciaRaw} ${detalleRaw} ${motivoRaw}`;
+    const isGenericNavigation = claveKey === "navigation" ||
+      (actionKey === "navegacion" && /[{}]/.test(placeholderText));
+    if (isGenericNavigation) {
+      if (points > 0) navigationDefaults.points = points;
+      if (category) navigationDefaults.category = category;
+      navigationDefaults.action = actionRaw || navigationDefaults.action;
     }
-
-    if (motivoCol >= 0) {
-      const currentMotivo = String(row[motivoCol] || "").trim();
-      const points = puntosCol >= 0
-        ? Math.round(Number(String(row[puntosCol] || "").replace(",", ".")) || 0)
-        : 0;
-      const isExplicit = isExplicitPointMessage_(currentMotivo);
-      if (currentMotivo && !isExplicit) {
-        const phrase = `Ganaste ${points} ${points === 1 ? "punto" : "puntos"} por ${currentMotivo.replace(/[.!?]+$/, "")}.`;
-        sheet.getRange(rowNumber, motivoCol + 1).setNumberFormat("@").setValue(phrase);
-        updated += 1;
-      }
+    setCellIfChanged(rowNumber, row, tipoCol, category);
+    if (isGenericNavigation) {
+      const genericDetalle = detalleRaw && !/[{}]/.test(detalleRaw) ? detalleRaw : "Navegar por la página";
+      const genericMotivo = motivoRaw && isExplicitPointMessage_(motivoRaw) && !/[{}]/.test(motivoRaw)
+        ? motivoRaw
+        : `Ganaste ${points} ${points === 1 ? "punto" : "puntos"} por navegar por la página.`;
+      setCellIfChanged(rowNumber, row, referenciaCol, "nav:*");
+      setCellIfChanged(rowNumber, row, detalleCol, genericDetalle);
+      setCellIfChanged(rowNumber, row, motivoCol, genericMotivo);
+    } else if (motivoRaw && !isExplicitPointMessage_(motivoRaw)) {
+      setCellIfChanged(
+        rowNumber,
+        row,
+        motivoCol,
+        `Ganaste ${points} ${points === 1 ? "punto" : "puntos"} por ${motivoRaw.replace(/[.!?]+$/, "")}.`
+      );
     }
+    const navKey = extractNavigationRuleKey_(clave, referenciaRaw, actionRaw);
+    if (navKey) existingNavigationKeys[navKey] = true;
   });
+
+  const navigationPoints = navigationDefaults.points > 0 ? navigationDefaults.points : 0;
+  if (navigationPoints > 0) {
+    getNavigationRuleSeeds_().forEach((seed) => {
+      if (existingNavigationKeys[seed.key]) return;
+      const row = new Array(headers.length).fill("");
+      const set = (header, value) => {
+        const column = col(header);
+        if (column >= 0) row[column] = value;
+      };
+      set("clave", seed.key);
+      set("tipo", navigationDefaults.category);
+      set("puntos", navigationPoints);
+      set("accion_log", navigationDefaults.action);
+      set("referencia_log", `nav:${seed.key}`);
+      set("detalle_log", seed.detalle);
+      set("motivo", `Ganaste ${navigationPoints} ${navigationPoints === 1 ? "punto" : "puntos"} por ${seed.reason}.`);
+      set("activa", "Sí");
+      set("meta", "");
+      const rowNumber = Math.max(sheet.getLastRow() + 1, 2);
+      sheet.getRange(rowNumber, 1, 1, headers.length).setNumberFormat("@").setValues([row]);
+      existingNavigationKeys[seed.key] = true;
+      updated += 1;
+    });
+  }
   if (updated) CacheService.getScriptCache().remove(POINT_RULES_CACHE_KEY);
   return { ok: true, updated };
 }
@@ -4178,7 +4434,9 @@ function getPointRulesConfig_() {
   const achievements = { asistencia: [], videos: [], racha: [] };
   const actionCategories = {};
   const achievementCategories = {};
+  const navigationRules = {};
   let needsMigration = false;
+  let hasGenericNavigationRule = false;
 
   const sheet = getSpreadsheet_().getSheetByName(POINT_RULES_SHEET_NAME);
   if (sheet && sheet.getLastRow() >= 2) {
@@ -4206,6 +4464,7 @@ function getPointRulesConfig_() {
       const motivoRaw = col("motivo") >= 0 ? String(r[col("motivo")] || "").trim() : "";
       if (!categoryKey && (!tipoKey || tipoKey === "accion" || tipoKey === "logro")) needsMigration = true;
       if (motivoRaw && !isExplicitPointMessage_(motivoRaw)) needsMigration = true;
+      if (/[{}]/.test(`${referenciaRaw} ${detalleRaw} ${motivoRaw}`)) needsMigration = true;
 
       if (isAchievement) {
         if (!Number.isFinite(meta) || meta <= 0) return;
@@ -4239,9 +4498,15 @@ function getPointRulesConfig_() {
         actions[clave] = action;
         actionCategories[normalizeKey_(action.accion)] = categoryKey;
         actionCategories[normalizeKey_(clave)] = categoryKey;
+        const navKey = extractNavigationRuleKey_(clave, referenciaRaw, action.accion);
+        if (navKey) navigationRules[navKey] = action;
+        if (normalizeKey_(clave) === "navigation" || normalizeKey_(action.accion) === "navegacion") {
+          hasGenericNavigationRule = true;
+        }
       }
     });
   }
+  if (hasGenericNavigationRule && Object.keys(navigationRules).length === 0) needsMigration = true;
 
   if (needsMigration && !pointRulesMigrationRunning) {
     pointRulesMigrationRunning = true;
@@ -4258,7 +4523,7 @@ function getPointRulesConfig_() {
     pointRulesMigrationRunning = false;
   }
 
-  const config = { actions, achievements, actionCategories, achievementCategories };
+  const config = { actions, achievements, actionCategories, achievementCategories, navigationRules };
   cache.put(POINT_RULES_CACHE_KEY, JSON.stringify(config), 300);
   return config;
 }
