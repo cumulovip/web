@@ -7,7 +7,7 @@ const UPCOMING_EVENT_HEADERS = ["idEvento", "titulo", "fecha", "hora", "horaFin"
 const EVENT_TYPES = ["Eventos externos", "Actividades del semillero"];
 const EVENT_SUBCATEGORY_MAP = {
   "Eventos externos": ["Conferencias", "Eventos astronómicos", "Festivales", "Visitas a colegios", "Visitas a universidades"],
-  "Actividades del semillero": ["Astrolecturas", "Astrocine", "Capacitaciones", "Talleres", "Visitas a observatorios", "Observación por telescopio"]
+  "Actividades del semillero": ["Astrolecturas", "Astrocine", "Conferencias", "Talleres", "Visitas a observatorios", "Observación por telescopio"]
 };
 const EVENT_TAGS = ["Galileo", "Atlas", "Apolo", "Domo", "Astrochaza", "Evento pago", "Dobson", "SvBony", "Invitaciones a eventos", "Viajes"];
 const INSCRIPTION_SHEET_NAME = "inscripciones";
@@ -24,7 +24,7 @@ const REDEMPTION_CODE_TTL_MS = 24 * 60 * 60 * 1000;
 
 const POINT_RULES_SHEET_NAME = "reglas_puntos";
 const CATEGORIES_SHEET_NAME = "categorias";
-const POINT_RULES_CACHE_KEY = "cumulo_point_rules_v2";
+const POINT_RULES_CACHE_KEY = "cumulo_point_rules_v3";
 const CATEGORIES_CACHE_KEY = "cumulo_categories_v2";
 
 // La configuración funcional se obtiene de las hojas reglas_puntos y categorias.
@@ -66,6 +66,7 @@ const YOUTUBE_CHANNEL_ID = "UCJqcsfZ0hc9-4fkVA_ezvQQ";
 const ADMIN_SESSION_TTL_SECONDS = 21600;
 const EVENT_MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const YT_STATS_LAST_SYNC_KEY = "cumulo_youtube_stats_last_sync";
+const CALENDAR_SHEET_SNAPSHOT_KEY = "cumulo_calendar_sheet_event_ids_v1";
 
 
 // Las automatizaciones se instalan una sola vez desde el editor de Apps Script
@@ -77,6 +78,7 @@ function instalarAutomatizacionesCumulo() {
   // Validar hojas y permisos antes de crear los disparadores.
   getYouTubeLayout_(getYouTubeSheet_());
   getUpcomingEventPosterSheet_();
+  saveCalendarSheetSnapshot_(getUpcomingCalendarSheetEventIds_());
   authorizeYouTubeApi_();
   authorizeCalendarAccess();
 
@@ -85,7 +87,9 @@ function instalarAutomatizacionesCumulo() {
     "actualizarYouTubeAlEditar",
     "sincronizarEventosCalendario",
     "archivarEventosFinalizados",
-    "sincronizarCalendarioAlEditar"
+    "sincronizarCalendarioAlEditar",
+    "sincronizarCalendarioAlCambiar",
+    "actualizarReglasPuntosAlEditar"
   ]);
   ScriptApp.getProjectTriggers().forEach((trigger) => {
     if (handlersToReplace.has(trigger.getHandlerFunction())) ScriptApp.deleteTrigger(trigger);
@@ -95,11 +99,13 @@ function instalarAutomatizacionesCumulo() {
   // cambios de título/descripción hechos en la hoja.
   ScriptApp.newTrigger("sincronizacionYouTubeAutomatica").timeBased().everyHours(6).create();
   ScriptApp.newTrigger("actualizarYouTubeAlEditar").forSpreadsheet(spreadsheet).onEdit().create();
+  ScriptApp.newTrigger("actualizarReglasPuntosAlEditar").forSpreadsheet(spreadsheet).onEdit().create();
 
   // Calendar: recoger eventos periódicamente, además de enviar cambios
   // realizados en la hoja de eventos hacia Calendar.
   ScriptApp.newTrigger("sincronizarEventosCalendario").timeBased().everyMinutes(15).create();
   ScriptApp.newTrigger("sincronizarCalendarioAlEditar").forSpreadsheet(spreadsheet).onEdit().create();
+  ScriptApp.newTrigger("sincronizarCalendarioAlCambiar").forSpreadsheet(spreadsheet).onChange().create();
 
   // Revisar eventos finalizados cada 15 minutos para archivarlos sin esperar
   // al día siguiente. No reiniciar el punto inicial si ya estaba configurado.
@@ -130,6 +136,102 @@ function asegurarTriggerYouTubeAutomatico_() {
   });
   if (!hasAuto) {
     ScriptApp.newTrigger("sincronizacionYouTubeAutomatica").timeBased().everyHours(6).create();
+  }
+}
+
+function getUpcomingCalendarSheetEventIds_() {
+  const layout = getUpcomingEventPosterSheet_();
+  const sheet = layout.sheet;
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2 || layout.columns.idevento === undefined || layout.columns.idevento < 0) return [];
+  const values = sheet.getRange(2, layout.columns.idevento + 1, lastRow - 1, 1).getDisplayValues();
+  return Array.from(new Set(
+    values
+      .map((row) => String(row[0] || "").trim())
+      .filter(Boolean)
+  ));
+}
+
+function getCalendarSheetSnapshot_() {
+  const raw = PropertiesService.getScriptProperties().getProperty(CALENDAR_SHEET_SNAPSHOT_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map((id) => String(id || "").trim()).filter(Boolean) : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function saveCalendarSheetSnapshot_(eventIds) {
+  const unique = Array.from(new Set(
+    (Array.isArray(eventIds) ? eventIds : [])
+      .map((id) => String(id || "").trim())
+      .filter(Boolean)
+  ));
+  PropertiesService.getScriptProperties().setProperty(CALENDAR_SHEET_SNAPSHOT_KEY, JSON.stringify(unique));
+}
+
+function reconcileDeletedCalendarEvents_() {
+  const currentIds = getUpcomingCalendarSheetEventIds_();
+  const previousIds = getCalendarSheetSnapshot_();
+  if (previousIds === null) {
+    saveCalendarSheetSnapshot_(currentIds);
+    return 0;
+  }
+  const currentSet = new Set(currentIds);
+  const removedIds = previousIds.filter((id) => !currentSet.has(id));
+  let deleted = 0;
+  if (removedIds.length) {
+    const calendar = CalendarApp.getCalendarById(GOOGLE_CALENDAR_ID);
+    if (calendar) {
+      removedIds.forEach((id) => {
+        try {
+          const calendarEvent = calendar.getEventById(id);
+          if (!calendarEvent) return;
+          calendarEvent.deleteEvent();
+          deleted += 1;
+        } catch (error) {}
+      });
+    }
+  }
+  saveCalendarSheetSnapshot_(currentIds);
+  return deleted;
+}
+
+function ensureCalendarChangeTrigger_() {
+  try {
+    const spreadsheet = getSpreadsheet_();
+    const triggers = ScriptApp.getProjectTriggers();
+    const exists = triggers.some((trigger) => trigger.getHandlerFunction() === "sincronizarCalendarioAlCambiar");
+    if (exists) return;
+    ScriptApp.newTrigger("sincronizarCalendarioAlCambiar").forSpreadsheet(spreadsheet).onChange().create();
+  } catch (error) {}
+}
+
+function sincronizarCalendarioAlCambiar(event) {
+  if (!event || !event.source) return;
+  migrateLegacySheetNames_();
+  const changeType = String(event.changeType || "").toUpperCase();
+  if (changeType === "FORMAT") return;
+  let sheet = null;
+  try {
+    sheet = event.source.getActiveSheet();
+  } catch (error) {
+    sheet = event.source.getSheetByName(UPCOMING_EVENT_SHEET_NAME);
+  }
+  if (!sheet || normalizeHeader_(sheet.getName()) !== normalizeHeader_(UPCOMING_EVENT_SHEET_NAME)) return;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const deleted = reconcileDeletedCalendarEvents_();
+    if (deleted) {
+      sheet.getParent().toast(`${deleted} evento(s) eliminado(s) de Google Calendar.`, "Cúmulo", 6);
+    }
+  } catch (error) {
+    sheet.getParent().toast(error.message || "No se pudo sincronizar la eliminación con Google Calendar.", "Error de sincronización", 10);
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
   }
 }
 
@@ -171,6 +273,7 @@ function sincronizarCalendarioAlEditar(event) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   let syncedRows = 0;
+  let deletedEvents = 0;
   const failures = [];
   try {
     const timeZone = sheet.getParent().getSpreadsheetTimeZone();
@@ -236,15 +339,26 @@ function sincronizarCalendarioAlEditar(event) {
         failures.push(`Fila ${rowNumber}: ${error.message || String(error)}`);
       }
     }
+    deletedEvents = reconcileDeletedCalendarEvents_();
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
 
   if (failures.length) {
     sheet.getParent().toast(failures.slice(0, 2).join(" | "), "Error de sincronización", 10);
-  } else if (syncedRows) {
-    sheet.getParent().toast(`${syncedRows} fila(s) sincronizada(s) con Google Calendar.`, "Cúmulo", 5);
+  } else if (syncedRows || deletedEvents) {
+    const messages = [];
+    if (syncedRows) messages.push(`${syncedRows} fila(s) sincronizada(s) con Google Calendar.`);
+    if (deletedEvents) messages.push(`${deletedEvents} evento(s) eliminado(s) de Google Calendar.`);
+    sheet.getParent().toast(messages.join(" "), "Cúmulo", 6);
   }
+}
+
+function actualizarReglasPuntosAlEditar(event) {
+  if (!event || !event.range) return;
+  const sheet = event.range.getSheet();
+  if (normalizeHeader_(sheet.getName()) !== normalizeHeader_(POINT_RULES_SHEET_NAME)) return;
+  CacheService.getScriptCache().remove(POINT_RULES_CACHE_KEY);
 }
 
 function actualizarYouTubeAlEditar(event) {
@@ -1028,26 +1142,28 @@ function submitErrorReport_(payload) {
     ].join("\n")
   });
 
-  let rule = null;
-  try {
-    const actions = getPointRulesConfig_().actions;
-    rule = actions.errorReport || actions.reportError || actions.reporte_error || actions.report || null;
-  } catch (error) {
-    rule = null;
+  const rule = getPointRuleByKeys_(["reportError", "errorReport", "reporte_error", "report", "reporte", "reportar_error"]);
+  if (!rule) {
+    throw new Error(`No existe una regla activa para el reporte de error en la hoja ${POINT_RULES_SHEET_NAME}.`);
   }
-  const points = rule && Number.isFinite(Number(rule.puntos)) ? Number(rule.puntos) : 10;
-  const actionName = (rule && rule.accion) || "reporte_error";
   const reference = `reporte_error:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`;
   const lock = LockService.getScriptLock();
   let pointResult = null;
   lock.waitLock(10000);
   try {
-    pointResult = recordPoint_(email, actionName, points, reference, "Reportó un error o corrección en la página", { username });
+    pointResult = recordPoint_(
+      email,
+      rule.accion,
+      Number(rule.puntos),
+      reference,
+      getRuleDetalle_(rule),
+      { username }
+    );
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
   const awards = [];
-  collectPointAward_(awards, pointResult, "reportar un error en la página");
+  collectPointAward_(awards, pointResult, getRuleMotivo_(rule));
   return {
     ok: true,
     message: "Reporte enviado.",
@@ -1074,39 +1190,33 @@ function registerPointAction_(payload) {
       awarded = syncResult.awarded;
       firstLogin = syncResult.firstLogin;
     } else if (type === "navegacion") {
-      const rules = getPointRulesConfig_().actions;
       const rule = getRequiredPointRule_("navigation");
       const navigation = resolveNavigationReward_(payload.clave || payload.key || "");
       if (!navigation) throw new Error("Acción de navegación no válida.");
       const username = resolvePointUsername_(email, fallbackName);
-      const detail = applyPointRuleTemplate_(rule.detalle, {
+      const replacements = {
         detalle_nav: navigation.detalle,
         clave_nav: navigation.clave,
         motivo_nav: navigation.motivo
-      }, navigation.detalle);
-      const reason = applyPointRuleTemplate_(rule.motivo, {
-        detalle_nav: navigation.detalle,
-        clave_nav: navigation.clave,
-        motivo_nav: navigation.motivo
-      }, navigation.motivo);
-      const result = recordPoint_(email, rule.accion || "navegacion", rule.puntos, `nav:${navigation.clave}`, detail, { username });
+      };
+      const detail = getRuleDetalle_(rule, replacements);
+      const reason = getRuleMotivo_(rule, replacements);
+      const result = recordPoint_(email, rule.accion, rule.puntos, `nav:${navigation.clave}`, detail, { username });
       if (collectPointAward_(awards, result, reason)) awarded += result.points;
     } else if (type === "video") {
-      const rules = getPointRulesConfig_().actions;
       const rule = getRequiredPointRule_("video");
       const videoId = String(payload.videoId || payload.id || "").trim();
       if (!videoId || videoId.length > 100 || !/^[\w-]+$/.test(videoId)) throw new Error("El video no es válido.");
       const title = String(payload.titulo || "").trim().slice(0, 180);
       const username = resolvePointUsername_(email, fallbackName);
-      const videoAction = rule.accion || "video";
+      const videoAction = rule.accion;
       const rows = getPointRows_();
       const hasOpenedVideo = rows.some((row) => (
         row.correo === email &&
         (row.accion === videoAction || String(row.referencia || "").indexOf("video:") === 0)
       ));
-      const detail = title
-        ? `${hasOpenedVideo ? "Abrió la grabación" : "Abrió por primera vez la grabación"}: ${title}`
-        : (rule.detalle || "Abrió una grabación");
+      const replacements = { titulo, video_id: videoId };
+      const detail = getRuleDetalle_(rule, replacements);
       const result = recordPoint_(
         email,
         videoAction,
@@ -1115,7 +1225,7 @@ function registerPointAction_(payload) {
         detail,
         { username, allowZero: hasOpenedVideo }
       );
-      if (!hasOpenedVideo && collectPointAward_(awards, result, rule.motivo || "abrir por primera vez una grabación")) {
+      if (!hasOpenedVideo && collectPointAward_(awards, result, getRuleMotivo_(rule, replacements))) {
         awarded += result.points;
       }
       awarded += evaluateVideoAchievements_(email, username, awards);
@@ -1126,23 +1236,21 @@ function registerPointAction_(payload) {
       const available = rows.filter((row) => row.correo === email).reduce((sum, row) => sum + row.puntos, 0);
       if (pointsToRedeem > available) throw new Error("No tienes puntos suficientes para este canje.");
       const username = resolvePointUsername_(email, fallbackName);
-      const detail = String(payload.detalle || "").trim().slice(0, 240) || "Canje de puntos en Astrochaza";
+      const detail = String(payload.detalle || "").trim().slice(0, 240);
       const reference = `canje:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`;
       const result = recordPoint_(email, "canje", -pointsToRedeem, reference, detail, { username, allowNegative: true });
       return { ok: true, puntos: getPointsSummary_(email), awarded: 0, awards: [], firstLogin: false, redeemed: result.points };
     } else if (type === "libro") {
-      const rules = getPointRulesConfig_().actions;
       const rule = getRequiredPointRule_("book");
       const username = resolvePointUsername_(email, fallbackName);
-      const result = recordPoint_(email, rule.accion || "libro", rule.puntos, "libro:astronomia_al_viento", rule.detalle || "Descargó el libro Astronomía al viento", { username });
-      if (collectPointAward_(awards, result, rule.motivo || "descargar el libro Astronomía al viento")) awarded += result.points;
+      const result = recordPoint_(email, rule.accion, rule.puntos, "libro:astronomia_al_viento", getRuleDetalle_(rule), { username });
+      if (collectPointAward_(awards, result, getRuleMotivo_(rule))) awarded += result.points;
     } else if (["compra whatsapp", "compra_whatsapp", "compra"].indexOf(type) >= 0) {
-      const rules = getPointRulesConfig_().actions;
       const rule = getRequiredPointRule_("cartPurchase");
       const username = resolvePointUsername_(email, fallbackName);
       const reference = `compra_whatsapp:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`;
-      const result = recordPoint_(email, rule.accion || "compra_whatsapp", rule.puntos, reference, rule.detalle || "Compró productos por WhatsApp", { username });
-      if (collectPointAward_(awards, result, rule.motivo || "comprar productos por WhatsApp")) awarded += result.points;
+      const result = recordPoint_(email, rule.accion, rule.puntos, reference, getRuleDetalle_(rule), { username });
+      if (collectPointAward_(awards, result, getRuleMotivo_(rule))) awarded += result.points;
     } else {
       throw new Error("Tipo de punto no válido.");
     }
@@ -1276,7 +1384,7 @@ function requestRedemptionCode_(payload) {
     if (!code) throw new Error("No se pudo generar el código de canje. Inténtalo de nuevo.");
 
     const username = resolvePointUsername_(email, payload.usuario || "");
-    const detail = String(payload.detalle || "").trim().slice(0, 240) || "Canje de puntos en Astrochaza";
+    const detail = String(payload.detalle || "").trim().slice(0, 240);
     appendFormRow_(REDEMPTION_CODES_SHEET_NAME, REDEMPTION_CODES_HEADERS, {
       codigo: code,
       correo: email,
@@ -1376,6 +1484,29 @@ function getRequiredPointRule_(key) {
   return rule;
 }
 
+function getPointRuleByKeys_(keys) {
+  const actions = getPointRulesConfig_().actions;
+  for (let index = 0; index < keys.length; index += 1) {
+    const rule = actions[keys[index]];
+    if (rule && Number.isFinite(Number(rule.puntos))) return rule;
+  }
+  return null;
+}
+
+function getRuleFieldText_(rule, field, replacements) {
+  const source = rule && rule[field] != null ? String(rule[field]).trim() : "";
+  if (!source) return "";
+  return String(applyPointRuleTemplate_(source, replacements || {}, source) || "").trim();
+}
+
+function getRuleDetalle_(rule, replacements) {
+  return getRuleFieldText_(rule, "detalle", replacements) || getRuleFieldText_(rule, "motivo", replacements);
+}
+
+function getRuleMotivo_(rule, replacements) {
+  return getRuleFieldText_(rule, "motivo", replacements) || getRuleFieldText_(rule, "detalle", replacements);
+}
+
 function collectPointAward_(awards, result, reason) {
   if (!result || !result.added) return false;
   if (Array.isArray(awards)) awards.push({ puntos: result.points, motivo: String(reason || "").trim() });
@@ -1391,12 +1522,17 @@ function awardEventActivityPoint_(email, fallbackName, action, eventId, activida
   const rule = isAttendance
     ? getRequiredPointRule_("attendance")
     : getRequiredPointRule_("registration");
-  const points = rule.puntos;
-  const label = isAttendance ? "Asistencia" : "Inscripción";
-  const reason = isAttendance ? `asistir a ${actividad || "un evento"}` : `inscribirte a ${actividad || "un evento"}`;
+  const replacements = { actividad, fecha };
   const username = resolvePointUsername_(normalizedEmail, fallbackName);
-  const result = recordPoint_(normalizedEmail, rule.accion || action, points, `${action}:${eventKey}`, `${label}: ${actividad} (${fecha})`, { username });
-  let awarded = collectPointAward_(awards, result, reason) ? result.points : 0;
+  const result = recordPoint_(
+    normalizedEmail,
+    rule.accion,
+    rule.puntos,
+    `${action}:${eventKey}`,
+    getRuleDetalle_(rule, replacements),
+    { username }
+  );
+  let awarded = collectPointAward_(awards, result, getRuleMotivo_(rule, replacements)) ? result.points : 0;
   if (isAttendance) awarded += evaluateAttendanceAchievements_(normalizedEmail, username, awards);
   return awarded;
 }
@@ -1408,24 +1544,31 @@ function syncProfilePoints_(email, fallbackName, awards) {
   const today = getPointDateKey_();
   let awarded = 0;
   let firstLogin = false;
-  const addPoint = (action, points, reference, detail, reason) => {
-    const result = recordPoint_(normalizedEmail, action, points, reference, detail, { username });
-    if (!collectPointAward_(awards, result, reason)) return false;
+  const addPoint = (rule, reference, replacements) => {
+    const result = recordPoint_(
+      normalizedEmail,
+      rule.accion,
+      rule.puntos,
+      reference,
+      getRuleDetalle_(rule, replacements),
+      { username }
+    );
+    if (!collectPointAward_(awards, result, getRuleMotivo_(rule, replacements))) return false;
     awarded += result.points;
     return true;
   };
-  const rules = getPointRulesConfig_().actions;
   const dailyRule = getRequiredPointRule_("dailyLogin");
   const firstRule = getRequiredPointRule_("firstLogin");
   const phoneRule = getRequiredPointRule_("phone");
-  addPoint(dailyRule.accion || "inicio_sesion", dailyRule.puntos, `inicio_sesion:${today}`, dailyRule.detalle || "Inicio de sesión diario", dailyRule.motivo || "iniciar sesión hoy");
+  const dateReplacements = { fecha: today };
+  addPoint(dailyRule, `inicio_sesion:${today}`, dateReplacements);
   const rows = getPointRows_();
-  const hasFirstLogin = rows.some((row) => row.correo === normalizedEmail && (row.accion === "primer_inicio_sesion" || row.referencia === "primer_inicio_sesion"));
+  const hasFirstLogin = rows.some((row) => row.correo === normalizedEmail && (row.accion === firstRule.accion || row.referencia === "primer_inicio_sesion"));
   if (!hasFirstLogin) {
-    firstLogin = addPoint(firstRule.accion || "primer_inicio_sesion", firstRule.puntos, "primer_inicio_sesion", firstRule.detalle || "Primer inicio de sesión", firstRule.motivo || "iniciar sesión por primera vez");
+    firstLogin = addPoint(firstRule, "primer_inicio_sesion", dateReplacements);
   }
   const phone = profile ? String(profile.telefono || "").trim() : "";
-  if (phone) addPoint(phoneRule.accion || "telefono", phoneRule.puntos, "telefono_registrado", phoneRule.detalle || "Teléfono agregado al perfil", phoneRule.motivo || "agregar tu teléfono al perfil");
+  if (phone) addPoint(phoneRule, "telefono_registrado", { telefono: phone });
   awarded += evaluateStreakAchievements_(normalizedEmail, username, awards);
   return { awarded, firstLogin };
 }
@@ -1440,11 +1583,11 @@ function evaluateAttendanceAchievements_(email, username, awards) {
   achAttendance.forEach((item) => {
     const { meta, puntos } = item;
     if (count < meta) return;
-    const reference = item.referencia || `logro_asistencia_${meta}`;
+    const reference = item.referencia || `logro_${item.clave}`;
     if (existing.has(reference)) return;
-    const detail = item.detalle || `Logro: ${meta} eventos asistidos`;
-    const reason = item.motivo || `desbloquear el logro: ${meta} eventos asistidos`;
-    const result = recordPoint_(normalizedEmail, item.accion || "logro", puntos, reference, detail, { username });
+    const detail = item.detalle || item.motivo || item.clave;
+    const reason = item.motivo || item.detalle || item.clave;
+    const result = recordPoint_(normalizedEmail, item.accion, puntos, reference, detail, { username });
     if (collectPointAward_(awards, result, reason)) awarded += result.points;
     existing.add(reference);
   });
@@ -1461,11 +1604,11 @@ function evaluateVideoAchievements_(email, username, awards) {
   achVideos.forEach((item) => {
     const { meta, puntos } = item;
     if (count < meta) return;
-    const reference = item.referencia || `logro_video_${meta}`;
+    const reference = item.referencia || `logro_${item.clave}`;
     if (existing.has(reference)) return;
-    const detail = item.detalle || `Logro: ${meta} grabaciones abiertas`;
-    const reason = item.motivo || `desbloquear el logro: ${meta} grabaciones abiertas`;
-    const result = recordPoint_(normalizedEmail, item.accion || "logro", puntos, reference, detail, { username });
+    const detail = item.detalle || item.motivo || item.clave;
+    const reason = item.motivo || item.detalle || item.clave;
+    const result = recordPoint_(normalizedEmail, item.accion, puntos, reference, detail, { username });
     if (collectPointAward_(awards, result, reason)) awarded += result.points;
     existing.add(reference);
   });
@@ -1482,11 +1625,11 @@ function evaluateStreakAchievements_(email, username, awards) {
   achStreak.forEach((item) => {
     const { meta, puntos } = item;
     if (longest < meta) return;
-    const reference = item.referencia || `logro_racha_${meta}`;
+    const reference = item.referencia || `logro_${item.clave}`;
     if (existing.has(reference)) return;
-    const detail = item.detalle || `Logro: racha de ${meta} días seguidos`;
-    const reason = item.motivo || `desbloquear el logro: racha de ${meta} días seguidos`;
-    const result = recordPoint_(normalizedEmail, item.accion || "logro", puntos, reference, detail, { username });
+    const detail = item.detalle || item.motivo || item.clave;
+    const reason = item.motivo || item.detalle || item.clave;
+    const result = recordPoint_(normalizedEmail, item.accion, puntos, reference, detail, { username });
     if (collectPointAward_(awards, result, reason)) awarded += result.points;
     existing.add(reference);
   });
@@ -1607,15 +1750,18 @@ function getPointsSummary_(email) {
   const normalizedEmail = normalizeEmail_(email);
   if (!normalizedEmail || !isValidEmail_(normalizedEmail)) throw new Error("Ingresa un correo válido.");
   const rows = getPointRows_();
+  const rulesConfig = getPointRulesConfig_();
   const profileNames = getProfileNamesLookup_();
   const userRows = rows.filter((row) => row.correo === normalizedEmail);
   const viaticos = getTreasuryViaticosPoints_(normalizedEmail);
   const total = userRows.reduce((sum, row) => sum + row.puntos, 0) + viaticos;
   const historyRows = userRows.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.row - a.row);
   const historial = historyRows.filter((row) => row.puntos !== 0).slice(0, 100).map((row) => ({
-    fecha: row.fecha, accion: row.accion, puntos: row.puntos, detalle: row.detalle, categoria: getPointCategory_(row)
+    fecha: row.fecha, accion: row.accion, puntos: row.puntos, detalle: row.detalle,
+    categoria: getPointCategory_(row, rulesConfig)
   }));
   const rankingYear = String(PASSPORT_YEAR);
+  const rankingStartDate = `${Number(rankingYear) - 1}-12-31`;
   const rankingTotals = {
     global: {},
     [rankingYear]: {},
@@ -1634,8 +1780,11 @@ function getPointsSummary_(email) {
     if (!row.correo || !isValidEmail_(row.correo)) return;
     seedRankingEmail(row.correo);
     const points = Number(row.puntos) || 0;
+    const rowDate = String(row.fecha || "").trim().slice(0, 10);
     rankingTotals.global[row.correo] += points;
-    if (String(row.fecha || "").trim().slice(0, 4) === rankingYear) rankingTotals[rankingYear][row.correo] += points;
+    if (rowDate === rankingStartDate || rowDate.slice(0, 4) === rankingYear) {
+      rankingTotals[rankingYear][row.correo] += points;
+    }
     if (points > 0) rankingTotals.historico[row.correo] += points;
     if (!names[row.correo] && row.usuario) names[row.correo] = row.usuario;
   });
@@ -1670,44 +1819,58 @@ function getPointsSummary_(email) {
   });
   return {
     usuario: names[normalizedEmail], total, viaticos, historial, historialTotal: userRows.length, navegacion,
-    logros: buildPointsAchievements_(rows, normalizedEmail),
+    logros: buildPointsAchievements_(rows, normalizedEmail, rulesConfig),
     ranking: rankings.global,
     rankings
   };
 }
 
-function getPointCategory_(row) {
-  const action = String(row && row.accion || "").trim().toLowerCase();
-  if (action === "video" || action.indexOf("cuestionario") >= 0 || action.indexOf("quiz") >= 0) return "retos";
-  if (action === "logro") {
-    const reference = String(row.referencia || "");
-    if (reference.indexOf("logro_video_") === 0) return "retos";
-    if (reference.indexOf("logro_racha_") === 0) return "retos";
-    if (reference.indexOf("logro_asistencia_") === 0) return "participacion";
-    return "navegacion";
+function getPointCategory_(row, rulesConfig) {
+  const config = rulesConfig || getPointRulesConfig_();
+  const reference = String(row && row.referencia || "").trim();
+  if (reference && Object.prototype.hasOwnProperty.call(config.achievementCategories || {}, reference)) {
+    return config.achievementCategories[reference] || "";
   }
-  if (action === "navegacion" || action === "inicio_sesion" || action === "primer_inicio_sesion") return "navegacion";
-  return "participacion";
+  const actionKey = normalizeKey_(row && row.accion || "");
+  if (actionKey && Object.prototype.hasOwnProperty.call(config.actionCategories || {}, actionKey)) {
+    return config.actionCategories[actionKey] || "";
+  }
+  return "";
 }
 
-function buildPointsAchievements_(rows, email) {
+function getAchievementUnit_(clave) {
+  const key = String(clave || "");
+  if (key.indexOf("asistencia") === 0) return "eventos";
+  if (key.indexOf("video") === 0) return "grabaciones";
+  if (key.indexOf("racha") === 0) return "días";
+  return "";
+}
+
+function buildPointsAchievements_(rows, email, rulesConfig) {
   const attended = countUniquePointReferences_(rows, email, "asistencia");
   const videos = countUniquePointReferences_(rows, email, "video");
   const streak = getLongestLoginStreak_(getLoginDayKeys_(rows, email));
   const logros = [];
-  const ach = getPointRulesConfig_().achievements;
-  (ach.asistencia || []).forEach(({ meta, puntos }) => logros.push({
-    id: `asistencia_${meta}`, grupo: "Participación", categoria: "participacion",
-    nombre: `${meta} eventos asistidos`, meta, puntos, progreso: Math.min(attended, meta), unidad: "eventos", desbloqueado: attended >= meta
-  }));
-  (ach.videos || []).forEach(({ meta, puntos }) => logros.push({
-    id: `video_${meta}`, grupo: "Retos", categoria: "retos",
-    nombre: `${meta} grabaciones abiertas`, meta, puntos, progreso: Math.min(videos, meta), unidad: "grabaciones", desbloqueado: videos >= meta
-  }));
-  (ach.racha || []).forEach(({ meta, puntos }) => logros.push({
-    id: `racha_${meta}`, grupo: "Retos", categoria: "retos",
-    nombre: `${meta} días seguidos`, meta, puntos, progreso: Math.min(streak, meta), unidad: "días", desbloqueado: streak >= meta
-  }));
+  const config = rulesConfig || getPointRulesConfig_();
+  const ach = config.achievements;
+  const pushAchievements = (list, progress) => {
+    (list || []).forEach((item) => {
+      logros.push({
+        id: item.clave,
+        grupo: item.categoriaLabel || item.categoria || "",
+        categoria: item.categoria || "",
+        nombre: item.detalle || item.motivo || item.clave,
+        meta: item.meta,
+        puntos: item.puntos,
+        progreso: Math.min(progress, item.meta),
+        unidad: getAchievementUnit_(item.clave),
+        desbloqueado: progress >= item.meta
+      });
+    });
+  };
+  pushAchievements(ach.asistencia, attended);
+  pushAchievements(ach.videos, videos);
+  pushAchievements(ach.racha, streak);
   buildNavigationAchievements_(rows, email).forEach((achievement) => logros.push(achievement));
   return logros;
 }
@@ -1728,7 +1891,8 @@ function buildNavigationAchievements_(rows, email) {
     if (claimed[filterKey] === undefined) claimed[filterKey] = null;
   });
 
-  const navPoints = Number(getRequiredPointRule_("navigation").puntos);
+  const navigationRule = getRequiredPointRule_("navigation");
+  const navPoints = Number(navigationRule.puntos);
   return Object.keys(claimed).map((key) => {
     const unlocked = Boolean(userNavigationRows.some((row) => String(row.referencia) === `nav:${key}`));
     const categoryMatch = /^hoja_vida_categoria:([a-z0-9-]+)$/.exec(key);
@@ -1738,8 +1902,15 @@ function buildNavigationAchievements_(rows, email) {
       if (category) name = `Filtrar la categoría ${category.nombre}`;
     }
     return {
-      id: `navegacion_${key.replace(/[^a-z0-9]+/g, "_")}`, grupo: "Navegación", categoria: "navegacion",
-      nombre: name, meta: 1, puntos: navPoints, progreso: unlocked ? 1 : 0, unidad: "vez", desbloqueado: unlocked
+      id: `navegacion_${key.replace(/[^a-z0-9]+/g, "_")}`,
+      grupo: navigationRule.categoriaLabel || navigationRule.categoria || "",
+      categoria: navigationRule.categoria || "",
+      nombre: name,
+      meta: 1,
+      puntos: navPoints,
+      progreso: unlocked ? 1 : 0,
+      unidad: "vez",
+      desbloqueado: unlocked
     };
   });
 }
@@ -2251,6 +2422,23 @@ function createContent_(payload) {
   }
 }
 
+function sanitizeDriveUploadName_(value, fallback) {
+  const cleaned = String(value || "")
+    .replace(/[\\/:*?"<>|]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 180);
+  return cleaned || fallback || `imagen_${Date.now()}.webp`;
+}
+
+function createDriveImageThenRename_(folder, bytes, tempName, finalName) {
+  const initialName = sanitizeDriveUploadName_(tempName, `imagen_${Date.now()}.webp`);
+  const file = folder.createFile(Utilities.newBlob(bytes, "image/webp", initialName));
+  if (finalName && file.getName() !== finalName) file.setName(finalName);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return file;
+}
+
 function getOrCreateEventDriveCategoryFolder_(typeFolder, subcategoria) {
   if (!typeFolder) throw new Error("No se encontró la carpeta de la categoría en Drive.");
   const existing = findEventDriveCategoryFolder_(typeFolder, subcategoria);
@@ -2310,8 +2498,7 @@ function uploadEventPhoto_(payload) {
       if (match) nextIndex = Math.max(nextIndex, Number(match[1]) + 1);
     }
     const fileName = `${prefix}${nextIndex}.webp`;
-    const file = categoryFolder.createFile(Utilities.newBlob(bytes, "image/webp", fileName));
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    const file = createDriveImageThenRename_(categoryFolder, bytes, payload.originalName || payload.fileName || "", fileName);
     const imageUrl = driveImageUrl_(file);
     const cache = CacheService.getScriptCache();
     [2, 3].forEach((depth) => {
@@ -2336,8 +2523,7 @@ function uploadContentImage_(payload) {
   try {
     const target = getDriveImageUploadTarget_(sheetName, payload);
     const folder = DriveApp.getFolderById(DRIVE_IMAGE_FOLDERS[sheetName]);
-    const file = folder.createFile(Utilities.newBlob(bytes, "image/webp", target.fileName));
-    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    const file = createDriveImageThenRename_(folder, bytes, payload.originalName || payload.fileName || "", target.fileName);
     const imageUrl = driveImageUrl_(file);
     writeDriveImageUrl_(target, imageUrl);
     return { ok: true, imageUrl, fileName: target.fileName, additional: Boolean(target.skipSheetWrite) };
@@ -3571,6 +3757,8 @@ function syncUpcomingCalendarSheet_(events) {
   });
   if (layout.sheet.getLastRow() > 1) layout.sheet.getRange(2, 1, layout.sheet.getLastRow() - 1, layout.headers.length).clearContent();
   if (rows.length) layout.sheet.getRange(2, 1, rows.length, layout.headers.length).setNumberFormat("@").setValues(rows);
+  saveCalendarSheetSnapshot_(events.map((event) => event.eventId));
+  ensureCalendarChangeTrigger_();
 }
 
 function getEventsFromLayout_(layout) {
@@ -3783,7 +3971,6 @@ function canonicalEventSubcategory_(value) {
     "visitas-universidades": "Visitas a universidades",
     "visitas-a-universidad": "Visitas a universidades",
     "eventos-astronomicos": "Eventos astronómicos",
-    "capacitacion": "Capacitaciones",
     "taller": "Talleres",
     "visita-a-observatorio": "Visitas a observatorios",
     "visitas-a-observatorio": "Visitas a observatorios",
@@ -3908,6 +4095,8 @@ function getPointRulesConfig_() {
 
   const actions = {};
   const achievements = { asistencia: [], videos: [], racha: [] };
+  const actionCategories = {};
+  const achievementCategories = {};
 
   const sheet = getSpreadsheet_().getSheetByName(POINT_RULES_SHEET_NAME);
   if (sheet && sheet.getLastRow() >= 2) {
@@ -3919,39 +4108,58 @@ function getPointRulesConfig_() {
       const activeRaw = col("activa") >= 0 ? normalizeKey_(r[col("activa")]) : "si";
       if (["no", "false", "0", "inactiva", "oculto"].indexOf(activeRaw) >= 0) return;
       const clave = col("clave") >= 0 ? String(r[col("clave")] || "").trim() : "";
-      const tipo = col("tipo") >= 0 ? normalizeKey_(r[col("tipo")]) : "accion";
-      const puntos = Number(String(col("puntos") >= 0 ? r[col("puntos")] : 0).replace(",", "."));
+      const rawTipo = col("tipo") >= 0 ? String(r[col("tipo")] || "").trim() : "";
+      const tipoKey = normalizeKey_(rawTipo);
+      const puntos = Number(String(col("puntos") >= 0 ? r[col("puntos")] : "").replace(",", "."));
       if (!clave || !Number.isFinite(puntos)) return;
 
-      if (tipo === "logro") {
-        const meta = Number(String(col("meta") >= 0 ? r[col("meta")] : 0).replace(",", "."));
+      const metaRaw = col("meta") >= 0 ? String(r[col("meta")] || "").trim() : "";
+      const meta = Number(metaRaw.replace(",", "."));
+      const isAchievement = (Number.isFinite(meta) && meta > 0) || tipoKey === "logro";
+      const categoryKey = ["navegacion", "participacion", "retos"].indexOf(tipoKey) >= 0 ? tipoKey : "";
+      const categoryLabel = categoryKey ? rawTipo : "";
+      const accionRaw = col("accion_log") >= 0 ? String(r[col("accion_log")] || "").trim() : "";
+      const referenciaRaw = col("referencia_log") >= 0 ? String(r[col("referencia_log")] || "").trim() : "";
+      const detalleRaw = col("detalle_log") >= 0 ? String(r[col("detalle_log")] || "").trim() : "";
+      const motivoRaw = col("motivo") >= 0 ? String(r[col("motivo")] || "").trim() : "";
+
+      if (isAchievement) {
         if (!Number.isFinite(meta) || meta <= 0) return;
         const grupo = clave.indexOf("asistencia") === 0 ? "asistencia"
           : (clave.indexOf("video") === 0 ? "videos" : (clave.indexOf("racha") === 0 ? "racha" : ""));
-        if (grupo) {
-          achievements[grupo].push({
-            clave,
-            meta,
-            puntos,
-            accion: col("accion_log") >= 0 && String(r[col("accion_log")] || "").trim() || "logro",
-            referencia: col("referencia_log") >= 0 && String(r[col("referencia_log")] || "").trim() || `logro_${clave}`,
-            detalle: col("detalle_log") >= 0 && String(r[col("detalle_log")] || "").trim() || `Logro: ${clave}`,
-            motivo: col("motivo") >= 0 ? String(r[col("motivo")] || "").trim() : ""
-          });
-        }
-      } else {
-        actions[clave] = {
+        if (!grupo) return;
+        const referencia = referenciaRaw || `logro_${clave}`;
+        achievements[grupo].push({
+          clave,
+          meta,
           puntos,
-          accion: col("accion_log") >= 0 ? String(r[col("accion_log")] || "").trim() : clave,
-          referencia: col("referencia_log") >= 0 ? String(r[col("referencia_log")] || "").trim() : "",
-          detalle: col("detalle_log") >= 0 ? String(r[col("detalle_log")] || "").trim() : "",
-          motivo: col("motivo") >= 0 ? String(r[col("motivo")] || "").trim() : ""
+          accion: accionRaw || clave,
+          referencia,
+          detalle: detalleRaw || motivoRaw || clave,
+          motivo: motivoRaw,
+          categoria: categoryKey,
+          categoriaLabel: categoryLabel
+        });
+        achievementCategories[referencia] = categoryKey;
+      } else {
+        const action = {
+          clave,
+          puntos,
+          accion: accionRaw || clave,
+          referencia: referenciaRaw,
+          detalle: detalleRaw,
+          motivo: motivoRaw,
+          categoria: categoryKey,
+          categoriaLabel: categoryLabel
         };
+        actions[clave] = action;
+        actionCategories[normalizeKey_(action.accion)] = categoryKey;
+        actionCategories[normalizeKey_(clave)] = categoryKey;
       }
     });
   }
 
-  const config = { actions, achievements };
+  const config = { actions, achievements, actionCategories, achievementCategories };
   cache.put(POINT_RULES_CACHE_KEY, JSON.stringify(config), 300);
   return config;
 }

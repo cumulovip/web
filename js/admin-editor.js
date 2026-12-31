@@ -141,15 +141,13 @@
     const isEvent = record.sheet === "eventos";
     const imageUrl = values.imagen || values.afiche || values.posterUrl || "";
     const imageAlt = values.nombre || values.titulo || values.title || "la ficha";
-    const imagePreview = imageUrl
-      ? `<img data-content-editor-image src="${escapeHTML(imageUrl)}" alt="${isEvent ? "Afiche" : "Imagen"} de ${escapeHTML(imageAlt)}">`
-      : "";
+    const imagePreview = `<img data-content-editor-image data-original-src="${escapeHTML(imageUrl)}" src="${escapeHTML(imageUrl)}" alt="${isEvent ? "Afiche" : "Imagen"} de ${escapeHTML(imageAlt)}"${imageUrl ? "" : " hidden"}>`;
     const label = isEvent
       ? (imageUrl ? "Cambiar afiche" : "Agregar afiche")
       : (imageUrl ? "Cambiar imagen" : "Subir imagen");
     return `<div class="content-editor__thumbnail content-editor__image-upload">
       ${record.create ? "" : `<span>${isEvent ? "Afiche" : "Imagen"}</span>`}
-      ${imagePreview ? `<div class="content-editor__photo-grid">${imagePreview}</div>` : ""}
+      <div class="content-editor__photo-grid">${imagePreview}</div>
       <label class="btn btn--ghost btn--sm file-upload">
         <input name="contentImage" type="file" accept="image/*">
         <span data-file-upload-label data-default-label="${escapeHTML(label)}">${escapeHTML(label)}</span>
@@ -171,7 +169,7 @@
     const label = isEvent ? "Agregar fotografías" : (photos.length ? "Agregar más fotos" : "Subir fotos adicionales");
     return `<div class="content-editor__thumbnail content-editor__extra-photos">
       <span>${isEvent ? "Fotografías" : "Fotos adicionales"}</span>
-      ${previews ? `<div class="content-editor__photo-grid">${previews}</div>` : ""}
+      <div class="content-editor__photo-grid" data-content-editor-photo-grid${photos.length ? "" : " hidden"}>${previews}</div>
       <label class="btn btn--ghost btn--sm file-upload">
         <input name="contentPhotos" type="file" accept="image/*" multiple>
         <span data-file-upload-label data-default-label="${escapeHTML(label)}">${escapeHTML(label)}</span>
@@ -183,15 +181,47 @@
   const bindImagePreview = () => {
     const imageInput = form.querySelector('[name="contentImage"]');
     const imagePreview = form.querySelector("[data-content-editor-image]");
-    if (!imageInput || !imagePreview) return;
-    imageInput.addEventListener("change", () => {
-      const file = imageInput.files && imageInput.files[0];
-      if (imagePreview.dataset.objectUrl) URL.revokeObjectURL(imagePreview.dataset.objectUrl);
-      delete imagePreview.dataset.objectUrl;
-      if (!file) return;
-      imagePreview.dataset.objectUrl = URL.createObjectURL(file);
-      imagePreview.src = imagePreview.dataset.objectUrl;
-    });
+    if (imageInput && imagePreview) {
+      imageInput.addEventListener("change", () => {
+        const file = imageInput.files && imageInput.files[0];
+        if (imagePreview.dataset.objectUrl) URL.revokeObjectURL(imagePreview.dataset.objectUrl);
+        delete imagePreview.dataset.objectUrl;
+        if (!file) {
+          const original = imagePreview.dataset.originalSrc || "";
+          imagePreview.src = original;
+          imagePreview.hidden = !original;
+          return;
+        }
+        imagePreview.dataset.objectUrl = URL.createObjectURL(file);
+        imagePreview.src = imagePreview.dataset.objectUrl;
+        imagePreview.hidden = false;
+      });
+    }
+    const photosInput = form.querySelector('[name="contentPhotos"]');
+    const photosGrid = form.querySelector("[data-content-editor-photo-grid]");
+    if (photosInput && photosGrid) {
+      photosInput.addEventListener("change", () => {
+        photosGrid.querySelectorAll("[data-new-photo-preview]").forEach((preview) => {
+          if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+          preview.remove();
+        });
+        const files = Array.from(photosInput.files || []);
+        if (!files.length) {
+          photosGrid.hidden = !photosGrid.querySelector("img");
+          return;
+        }
+        photosGrid.hidden = false;
+        files.forEach((file) => {
+          const objectUrl = URL.createObjectURL(file);
+          const preview = document.createElement("img");
+          preview.dataset.newPhotoPreview = "true";
+          preview.dataset.objectUrl = objectUrl;
+          preview.src = objectUrl;
+          preview.alt = "Fotografía seleccionada";
+          photosGrid.appendChild(preview);
+        });
+      });
+    }
   };
 
   const dialog = document.createElement("dialog");
@@ -563,7 +593,7 @@
   });
 
   dialog.addEventListener("close", () => {
-    form.querySelectorAll("[data-content-editor-image], [data-content-editor-thumbnail]").forEach((preview) => {
+    form.querySelectorAll("[data-content-editor-image], [data-content-editor-thumbnail], [data-new-photo-preview]").forEach((preview) => {
       if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
     });
     activeRecord = null;

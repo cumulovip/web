@@ -33,7 +33,6 @@
     { value: "retos", label: "Retos" }
   ];
   const RANKING_FILTERS = [
-    { value: "global", label: "Global" },
     { value: "2027", label: "2027" },
     { value: "historico", label: "Histórico" }
   ];
@@ -89,7 +88,7 @@
   let view = "history";
   let historyFilter = "navegacion";
   let achievementFilter = "navegacion";
-  let rankingFilter = "global";
+  let rankingFilter = "2027";
   let requestSerial = 0;
   let syncingEmail = "";
   let pendingSync = null;
@@ -208,15 +207,16 @@
     }, duration);
   };
 
-  const notifyReportSubmitted = (points) => {
+  const notifyReportSubmitted = (points, motivo = "") => {
     const amount = Math.max(0, Math.round(Number(points) || 0));
+    const explicitMessage = String(motivo || "").trim().replace(/[.!?]+$/, "");
     const toast = document.createElement("div");
     toast.className = "points-toast is-achievement";
     toast.setAttribute("role", "status");
     toast.innerHTML = `
       <span class="points-toast__badge" aria-hidden="true">★</span>
       <span class="points-toast__info">
-        <span class="points-toast__message">Reporte enviado.${amount > 0 ? ` Ganaste ${escapeHTML(amount)} ${amount === 1 ? "punto" : "puntos"} por tu corrección.` : ""}</span>
+        <span class="points-toast__message">${explicitMessage ? `Reporte enviado. ${escapeHTML(explicitMessage)}.` : `Reporte enviado.${amount > 0 ? ` Ganaste ${escapeHTML(amount)} ${amount === 1 ? "punto" : "puntos"} por tu corrección.` : ""}`}</span>
         <span class="points-toast__sub">Gracias por ayudarnos a mejorar.</span>
       </span>
       ${amount > 0 ? `<span class="points-toast__points">+${escapeHTML(amount)}</span>` : ""}
@@ -236,15 +236,21 @@
       const amount = Math.round(Number(award.points));
       if (!Number.isFinite(amount) || amount <= 0) return;
       totalAmount += amount;
-      const reason = (award.reason || "participar en la página").replace(/[.!?]+$/, "");
+      const rawReason = String(award.reason || "").trim();
+      const reason = (rawReason || "participar en la página").replace(/[.!?]+$/, "");
       const isAchievement = /^(desbloquear el logro|logro)/i.test(reason);
+      const fullMessage = /^(?:ganaste|sumaste|obtuviste|recibiste|lograste|desbloqueaste|completaste|por\s)/i.test(rawReason) ||
+        /\bpuntos?\b/i.test(rawReason);
+      const message = fullMessage
+        ? `${rawReason.replace(/[.!?]+$/, "")}.`
+        : `Ganaste ${escapeHTML(amount)} ${amount === 1 ? "punto" : "puntos"} por ${escapeHTML(reason)}.`;
       const toast = document.createElement("div");
       toast.className = `points-toast${isAchievement ? " is-achievement" : ""}`;
       toast.setAttribute("role", "status");
       toast.innerHTML = `
         <span class="points-toast__badge" aria-hidden="true">★</span>
         <span class="points-toast__info">
-          <span class="points-toast__message">Ganaste ${escapeHTML(amount)} ${amount === 1 ? "punto" : "puntos"} por ${escapeHTML(reason)}.</span>
+          <span class="points-toast__message">${fullMessage ? escapeHTML(message) : message}</span>
           <span class="points-toast__sub">Sigue navegando para ganar más.</span>
         </span>
         <span class="points-toast__points">+${escapeHTML(amount)}</span>
@@ -550,9 +556,9 @@
 
   const renderRankingView = () => {
     const rankings = summary.rankings || {};
-    const ranking = rankings[rankingFilter] || (rankingFilter === "global" ? (summary.ranking || {}) : {});
+    const ranking = rankings[rankingFilter] || {};
     const activeFilter = RANKING_FILTERS.find((filter) => filter.value === rankingFilter) || RANKING_FILTERS[0];
-    const title = rankingFilter === "global" ? "Ranking global" : `Ranking ${activeFilter.label.toLowerCase()}`;
+    const title = rankingFilter === "historico" ? "Ranking histórico" : `Ranking ${activeFilter.label}`;
     const top = Array.isArray(ranking.top) ? ranking.top.slice(0, 5) : [];
     const current = ranking.usuario || null;
     const currentInTop = top.some((entry) => entry.esActual);

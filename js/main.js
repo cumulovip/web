@@ -79,7 +79,7 @@
         subcategories: [
           { value: "astrolecturas", label: "Astrolecturas", aliases: [] },
           { value: "astrocine", label: "Astrocine", aliases: [] },
-          { value: "capacitaciones", label: "Capacitaciones", aliases: ["Capacitación"] },
+          { value: "conferencias", label: "Conferencias", aliases: ["Conferencia", "Charla"] },
           { value: "talleres", label: "Talleres", aliases: ["Taller"] },
           { value: "visitas-a-observatorios", label: "Visitas a observatorios", aliases: ["Visita a observatorio", "Visitas a observatorio"] },
           { value: "observacion-por-telescopio", label: "Observación por telescopio", aliases: ["Observaciones por telescopio", "Observación con telescopio"] }
@@ -619,6 +619,7 @@
     return postAppsScript({
       action: "uploadEventPhoto",
       row,
+      originalName: file.name || "",
       mimeType: webpFile.type,
       imageBase64,
       token,
@@ -657,6 +658,7 @@
       identity,
       eventId,
       additional: Boolean(additional),
+      originalName: file.name || "",
       mimeType: webpFile.type,
       imageBase64,
       token,

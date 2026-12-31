@@ -54,8 +54,13 @@
   const greeting = document.createElement("div");
   greeting.className = "profile-menu__greeting";
   greeting.hidden = true;
+  const greetingIdentity = document.createElement("div");
+  greetingIdentity.className = "profile-menu__greeting-identity";
   const greetingText = document.createElement("span");
   greetingText.className = "profile-menu__greeting-text";
+  const greetingEmail = document.createElement("span");
+  greetingEmail.className = "profile-menu__greeting-email";
+  greetingIdentity.append(greetingText, greetingEmail);
   const editNameButton = document.createElement("button");
   editNameButton.className = "profile-menu__edit-name";
   editNameButton.type = "button";
@@ -64,7 +69,7 @@
   editPhoneButton.className = "profile-menu__edit-name";
   editPhoneButton.type = "button";
   editPhoneButton.textContent = "Editar teléfono";
-  greeting.append(greetingText, editNameButton, editPhoneButton);
+  greeting.append(greetingIdentity, editNameButton, editPhoneButton);
   dropdown.prepend(greeting);
   dropdown.append(adminRedeemButton, adminModeButton, reportErrorButton, logoutButton);
 
@@ -197,6 +202,7 @@
     );
     menuToggle.title = currentProfile ? "Abrir el menú" : "Iniciar sesión";
     greetingText.textContent = currentProfile ? `Hola ${currentProfile.username}` : "";
+    greetingEmail.textContent = currentProfile ? currentProfile.email : "";
     editPhoneButton.textContent = currentProfile && currentProfile.phone ? "Editar teléfono" : "Agregar teléfono";
     greeting.hidden = !currentProfile;
     reportErrorButton.hidden = !currentProfile;
@@ -870,8 +876,11 @@
           descripcion
         });
         const points = Number(result && result.awarded) || 0;
+        const reason = result && Array.isArray(result.awards) && result.awards[0]
+          ? result.awards[0].motivo || ""
+          : "";
         dialog.close();
-        window.CumuloPoints?.notifyReportSubmitted?.(points);
+        window.CumuloPoints?.notifyReportSubmitted?.(points, reason);
         window.CumuloPoints?.refresh?.();
       } catch (error) {
         setStatus(error.message, "error");
