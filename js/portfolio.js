@@ -257,7 +257,7 @@
     });
     const eventImage = normalizeImageSrc(event.imagen || event.afiche || firstSheetPhoto || "");
     const imageMarkup = eventImage
-      ? `<img src="${escapeHTML(eventImage)}" data-image-source="${escapeHTML(eventImage)}" alt="${escapeHTML(title)}" width="${isSemillero ? "800" : "1200"}" height="${isSemillero ? "1200" : "800"}" onerror="window.Cumulo.handleImageError(this${isSemillero ? ", 'placeholder'" : ""})">`
+      ? `<img src="${escapeHTML(eventImage)}" data-image-source="${escapeHTML(eventImage)}" alt="${escapeHTML(title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="${isSemillero ? "800" : "1200"}" height="${isSemillero ? "1200" : "800"}" onerror="window.Cumulo.handleImageError(this${isSemillero ? ", 'placeholder'" : ""})">`
       : "";
     if (isSemillero) {
       card.classList.add("event-card--semillero", "event-flip-card", "event-flip-card--semillero");

@@ -407,14 +407,14 @@
       if (photos.length === 1) {
         productDialogGallery.innerHTML = `
           <figure class="product-dialog__single">
-            <img src="${escapeHTML(photos[0])}" data-image-source="${escapeHTML(photos[0])}" alt="${escapeHTML(title)}" onerror="window.Cumulo.handleImageError(this)">
+            <img src="${escapeHTML(photos[0])}" data-image-source="${escapeHTML(photos[0])}" alt="${escapeHTML(title)}" referrerpolicy="no-referrer" onerror="window.Cumulo.handleImageError(this)">
           </figure>
         `;
         return;
       }
       const slides = photos.map((url, index) => `
         <figure class="event-carousel__slide" role="group" aria-roledescription="diapositiva" aria-label="${index + 1} de ${photos.length}">
-          <img src="${escapeHTML(url)}" data-image-source="${escapeHTML(url)}" alt="${escapeHTML(title)} - imagen ${index + 1}" loading="${index === 0 ? "eager" : "lazy"}" draggable="false" onerror="window.Cumulo.handleImageError(this)">
+          <img src="${escapeHTML(url)}" data-image-source="${escapeHTML(url)}" alt="${escapeHTML(title)} - imagen ${index + 1}" loading="${index === 0 ? "eager" : "lazy"}" decoding="async" referrerpolicy="no-referrer" draggable="false" onerror="window.Cumulo.handleImageError(this)">
         </figure>
       `).join("");
       const dots = photos.map((url, index) => `

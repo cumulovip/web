@@ -149,7 +149,7 @@
     const title = getEventTitle(event);
     const slides = photos.map((photo, index) => `
       <figure class="event-carousel__slide" role="group" aria-roledescription="diapositiva" aria-label="${index + 1} de ${photos.length}">
-        <img src="${escapeHTML(photo.url)}" data-image-source="${escapeHTML(photo.url)}" alt="${escapeHTML(photo.alt || `Imagen ${index + 1} de ${title}`)}" loading="${index === 0 ? "eager" : "lazy"}" onerror="window.Cumulo.handleImageError(this)">
+        <img src="${escapeHTML(photo.url)}" data-image-source="${escapeHTML(photo.url)}" alt="${escapeHTML(photo.alt || `Imagen ${index + 1} de ${title}`)}" loading="${index === 0 ? "eager" : "lazy"}" decoding="async" referrerpolicy="no-referrer" onerror="window.Cumulo.handleImageError(this)">
       </figure>
     `).join("");
     const dots = photos.map((photo, index) => `
@@ -251,7 +251,7 @@
     const posterPanel = hasPoster
       ? `
         <div class="event-detail__media-panel event-detail__media-panel--poster" data-event-poster role="tabpanel"${activeTab === "afiches" ? "" : " hidden"}>
-          <img src="${escapeHTML(poster.url)}" data-image-source="${escapeHTML(poster.url)}" alt="Afiche de ${escapeHTML(getEventTitle(event))}" loading="eager" onerror="window.Cumulo.handleImageError(this)">
+          <img src="${escapeHTML(poster.url)}" data-image-source="${escapeHTML(poster.url)}" alt="Afiche de ${escapeHTML(getEventTitle(event))}" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="window.Cumulo.handleImageError(this)">
         </div>
       `
       : "";

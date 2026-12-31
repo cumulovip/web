@@ -54,6 +54,7 @@ const LEGACY_SHEET_RENAMES = [
   ["youtube", "grabaciones"], ["calendario", "eventos"]
 ];
 let legacySheetNamesChecked = false;
+let pointRulesMigrationRunning = false;
 const YOUTUBE_HEADERS = ["id", "titulo", "descripcion", "fecha", "categoria", "coleccion", "visualizaciones", "miniatura", "enlace", "duracion", "fecha_subida"];
 const YOUTUBE_CATEGORIES = ["Conferencias", "Astrolecturas", "Domo", "VIP"];
 const YOUTUBE_PLAYLISTS = [
@@ -79,6 +80,7 @@ function instalarAutomatizacionesCumulo() {
   getYouTubeLayout_(getYouTubeSheet_());
   getUpcomingEventPosterSheet_();
   saveCalendarSheetSnapshot_(getUpcomingCalendarSheetEventIds_());
+  try { migrarReglasPuntosCategorias_(); } catch (error) {}
   authorizeYouTubeApi_();
   authorizeCalendarAccess();
 
@@ -1704,7 +1706,7 @@ function parseTreasuryMoney_(value) {
 
 function getTreasuryViaticosMap_() {
   const cache = CacheService.getScriptCache();
-  const cacheKey = "cumulo_treasury_viaticos_v1";
+  const cacheKey = "cumulo_treasury_viaticos_v2";
   const cached = cache.get(cacheKey);
   if (cached) {
     try {
@@ -1717,16 +1719,23 @@ function getTreasuryViaticosMap_() {
     const spreadsheet = SpreadsheetApp.openById(TREASURY_SPREADSHEET_ID);
     const sheet = spreadsheet.getSheetByName(TREASURY_SHEET_NAME) ||
       spreadsheet.getSheets().find((candidate) => normalizeKey_(candidate.getName()) === normalizeKey_(TREASURY_SHEET_NAME));
-    if (sheet && sheet.getLastRow() >= 1) {
-      const lastColumn = Math.max(sheet.getLastColumn(), 3);
-      const rows = sheet.getRange(1, 1, sheet.getLastRow(), lastColumn).getDisplayValues();
-      rows.forEach((row) => {
-        const email = normalizeEmail_(row[1]);
-        if (!email || !isValidEmail_(email)) return;
-        const amount = parseTreasuryMoney_(row[2]);
-        if (!Number.isFinite(amount) || amount === 0) return;
-        totals[email] = (totals[email] || 0) + amount;
-      });
+    if (sheet && sheet.getLastRow() >= 2) {
+      const lastColumn = Math.max(sheet.getLastColumn(), 1);
+      const headers = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0].map(normalizeHeader_);
+      const emailColumn = headers.indexOf("correo") >= 0 ? headers.indexOf("correo") : headers.indexOf("email");
+      const moneyColumn = headers.indexOf("viaticos") >= 0
+        ? headers.indexOf("viaticos")
+        : (headers.indexOf("viatico") >= 0 ? headers.indexOf("viatico") : headers.indexOf("monto"));
+      if (emailColumn >= 0 && moneyColumn >= 0) {
+        const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, lastColumn).getDisplayValues();
+        rows.forEach((row) => {
+          const email = normalizeEmail_(row[emailColumn]);
+          if (!email || !isValidEmail_(email)) return;
+          const amount = parseTreasuryMoney_(row[moneyColumn]);
+          if (!Number.isFinite(amount) || amount === 0) return;
+          totals[email] = (totals[email] || 0) + amount;
+        });
+      }
     }
     try {
       cache.put(cacheKey, JSON.stringify(totals), 300);
@@ -1742,7 +1751,6 @@ function getTreasuryViaticosPoints_(email) {
   if (!normalizedEmail || !isValidEmail_(normalizedEmail)) return 0;
   const totals = getTreasuryViaticosMap_();
   if (!Object.prototype.hasOwnProperty.call(totals, normalizedEmail)) return 0;
-  if (!isAdminEmail_(normalizedEmail)) return 0;
   return Math.max(0, Math.round(Number(totals[normalizedEmail]) || 0));
 }
 
@@ -2597,9 +2605,10 @@ function getDriveImageUploadTarget_(sheetName, payload) {
     const layout = getEventLayout_(getEventSheet_());
     const rowNumber = Number(payload.row);
     const values = layout.sheet.getRange(rowNumber, 1, 1, layout.lastColumn).getDisplayValues()[0];
+    const eventDate = parseEventDriveDateIso_(cellText_(values, layout.columns.fecha));
     return {
       sheetName, sheet: layout.sheet, rowNumber, imageColumn: layout.columns.imagen,
-      fileName: driveImageFileName_(sheetName, cellText_(values, layout.columns.nombre), cellText_(values, layout.columns.fecha))
+      fileName: driveImageFileName_(sheetName, cellText_(values, layout.columns.nombre), eventDate)
     };
   }
   const table = getContentTable_(sheetName);
@@ -2646,7 +2655,9 @@ function driveImageSlug_(title) {
 
 function driveImageFileName_(sheetName, title, date) {
   const slug = driveImageSlug_(title);
-  return (sheetName === "actividades" || sheetName === "astrochaza") ? `${slug}.webp` : `${formatImageDate_(date)}_${slug}.webp`;
+  if (sheetName === "actividades" || sheetName === "astrochaza") return `${slug}.webp`;
+  const datePrefix = date ? `${formatImageDate_(date)}_` : "";
+  return `${datePrefix}${slug}.webp`;
 }
 
 function escapeRegExp_(value) {
@@ -4086,6 +4097,76 @@ function ensureEventLayoutColumns_(layout, requiredHeaders) {
   });
 }
 
+function isExplicitPointMessage_(value) {
+  const text = String(value || "").trim();
+  if (!text) return false;
+  return /^(?:ganaste|sumaste|obtuviste|recibiste|lograste|desbloqueaste|completaste)\b/i.test(text) ||
+    /\bpuntos?\b/i.test(text);
+}
+
+function migrarReglasPuntosCategorias_() {
+  const sheet = getSpreadsheet_().getSheetByName(POINT_RULES_SHEET_NAME);
+  if (!sheet || sheet.getLastRow() < 2) return { ok: true, updated: 0 };
+  const lastColumn = Math.max(sheet.getLastColumn(), 1);
+  const headers = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0].map(normalizeHeader_);
+  const col = (name) => headers.indexOf(name);
+  const tipoCol = col("tipo");
+  if (tipoCol < 0) return { ok: true, updated: 0 };
+  const motivoCol = col("motivo");
+  const puntosCol = col("puntos");
+  const claveCol = col("clave");
+  const accionCol = col("accion_log");
+  const range = sheet.getRange(2, 1, sheet.getLastRow() - 1, lastColumn);
+  const display = range.getDisplayValues();
+  let updated = 0;
+  display.forEach((row, index) => {
+    const rowNumber = index + 2;
+    const clave = claveCol >= 0 ? String(row[claveCol] || "").trim() : "";
+    const claveKey = normalizeKey_(clave);
+    const actionKey = accionCol >= 0 ? normalizeKey_(row[accionCol] || "") : "";
+    const currentTipo = tipoCol >= 0 ? String(row[tipoCol] || "").trim() : "";
+    const currentTipoKey = normalizeKey_(currentTipo);
+    let category = "";
+    if (currentTipoKey === "navegacion") category = "Navegación";
+    else if (currentTipoKey === "participacion") category = "Participación";
+    else if (currentTipoKey === "retos") category = "Retos";
+    else if (
+      ["dailylogin", "firstlogin", "navigation", "inicio_sesion", "primer_inicio_sesion", "navegacion"].indexOf(claveKey) >= 0 ||
+      ["inicio_sesion", "primer_inicio_sesion", "navegacion"].indexOf(actionKey) >= 0
+    ) category = "Navegación";
+    else if (
+      claveKey.indexOf("video") === 0 ||
+      claveKey.indexOf("racha") === 0 ||
+      actionKey === "video"
+    ) category = "Retos";
+    else category = "Participación";
+
+    if (currentTipo !== category) {
+      sheet.getRange(rowNumber, tipoCol + 1).setNumberFormat("@").setValue(category);
+      updated += 1;
+    }
+
+    if (motivoCol >= 0) {
+      const currentMotivo = String(row[motivoCol] || "").trim();
+      const points = puntosCol >= 0
+        ? Math.round(Number(String(row[puntosCol] || "").replace(",", ".")) || 0)
+        : 0;
+      const isExplicit = isExplicitPointMessage_(currentMotivo);
+      if (currentMotivo && !isExplicit) {
+        const phrase = `Ganaste ${points} ${points === 1 ? "punto" : "puntos"} por ${currentMotivo.replace(/[.!?]+$/, "")}.`;
+        sheet.getRange(rowNumber, motivoCol + 1).setNumberFormat("@").setValue(phrase);
+        updated += 1;
+      }
+    }
+  });
+  if (updated) CacheService.getScriptCache().remove(POINT_RULES_CACHE_KEY);
+  return { ok: true, updated };
+}
+
+function migrarReglasPuntosCategorias() {
+  return migrarReglasPuntosCategorias_();
+}
+
 function getPointRulesConfig_() {
   const cache = CacheService.getScriptCache();
   const cached = cache.get(POINT_RULES_CACHE_KEY);
@@ -4097,6 +4178,7 @@ function getPointRulesConfig_() {
   const achievements = { asistencia: [], videos: [], racha: [] };
   const actionCategories = {};
   const achievementCategories = {};
+  let needsMigration = false;
 
   const sheet = getSpreadsheet_().getSheetByName(POINT_RULES_SHEET_NAME);
   if (sheet && sheet.getLastRow() >= 2) {
@@ -4122,6 +4204,8 @@ function getPointRulesConfig_() {
       const referenciaRaw = col("referencia_log") >= 0 ? String(r[col("referencia_log")] || "").trim() : "";
       const detalleRaw = col("detalle_log") >= 0 ? String(r[col("detalle_log")] || "").trim() : "";
       const motivoRaw = col("motivo") >= 0 ? String(r[col("motivo")] || "").trim() : "";
+      if (!categoryKey && (!tipoKey || tipoKey === "accion" || tipoKey === "logro")) needsMigration = true;
+      if (motivoRaw && !isExplicitPointMessage_(motivoRaw)) needsMigration = true;
 
       if (isAchievement) {
         if (!Number.isFinite(meta) || meta <= 0) return;
@@ -4157,6 +4241,21 @@ function getPointRulesConfig_() {
         actionCategories[normalizeKey_(clave)] = categoryKey;
       }
     });
+  }
+
+  if (needsMigration && !pointRulesMigrationRunning) {
+    pointRulesMigrationRunning = true;
+    try {
+      const migrated = migrarReglasPuntosCategorias_();
+      if (migrated && migrated.updated) {
+        cache.remove(POINT_RULES_CACHE_KEY);
+        pointRulesMigrationRunning = false;
+        return getPointRulesConfig_();
+      }
+    } catch (error) {
+      pointRulesMigrationRunning = false;
+    }
+    pointRulesMigrationRunning = false;
   }
 
   const config = { actions, achievements, actionCategories, achievementCategories };
